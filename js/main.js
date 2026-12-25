@@ -19,7 +19,8 @@ let dprCap=Math.min(1.5,devicePixelRatio||1),pfT=0,pfN=0,pfA=0,lowFx=false;
 function perfTick(dt){
   if(state!=='play'||paused||!renderer)return;pfA+=dt;pfN++;pfT+=dt;if(pfT<2.5)return;
   const avg=pfA/pfN;pfT=pfA=pfN=0;
-  if(avg>1/42&&GFX==='high'){setGfx('medium');msg('Graphics lowered to Medium for smoother play','')}
+  if(avg>1/42&&GFX==='high'&&!gfxLite){gfxLite=true}
+  else if(avg>1/42&&GFX==='high'){setGfx('medium');msg('Graphics lowered to Medium for smoother play','')}
   else if(avg>1/48&&dprCap>1){dprCap=Math.max(1,dprCap-.25);resize()}
   else if(avg>1/30&&dprCap<=1&&!lowFx){lowFx=true;sun.shadow.mapSize.set(512,512);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
   else if(avg<1/57&&dprCap<Math.min(1.5,devicePixelRatio||1)){dprCap=Math.min(1.5,dprCap+.25);resize()}

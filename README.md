@@ -19,9 +19,12 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
   - `net.js` – online 1v1: lockstep turns, lobby, room codes
   - `input.js` – touch, mouse and keyboard
   - `hud.js` – build tray and HUD
+  - `shade.js` – shared surface shading: procedural noise, roughness, soft shadows, light through leaves and crystal, rim light, caustics
   - `render.js` – renderer, materials, textures
   - `models.js` – faction emblems, units and buildings
   - `world.js` – terrain meshes, bridges, weather, per-frame sync
+  - `water.js` – water and ice surfaces, planar reflection
+  - `post.js` – ambient occlusion, volumetric fog, bloom, colour grading, quality levels
   - `main.js` – main loop and menu wiring
   - `glb.js` – loads the Blender models (`models/`)
   - `diag.js` – F3 performance overlay, GPU warning

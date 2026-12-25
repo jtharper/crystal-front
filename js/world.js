@@ -93,7 +93,8 @@ function tuftGeo(){return gk('tuft',()=>{const pos=[],col=[];
   const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,n.getX(i)*.3,1,n.getZ(i)*.3);g.normalizeNormals?0:0;return g})}
 const pineGeo=()=>gk('pine',()=>addAO(creased(new THREE.ConeGeometry(.5,1,9,2),60),-.5,.5,.5));
 const trunkGeo=()=>gk('trunk',()=>addAO(new THREE.CylinderGeometry(.42,.6,1,7),-.5,.5,.6));
-const fmat=()=>fogify(new THREE.MeshStandardMaterial({envMapIntensity:.25,color:0xffffff,roughness:.93,metalness:0,vertexColors:true}));
+const fmat=()=>fogify(new THREE.MeshStandardMaterial({envMapIntensity:.25,color:0xffffff,roughness:.93,metalness:0,vertexColors:true})),
+  leafMat=()=>{const m=fmat();m.onBeforeCompile=leafCompile;return m};
 /* one tree, as instanced parts in tree-local space (B is the tree's world transform) */
 function treeParts(M,B,push,r,lite){
   const C=(a,b,c)=>new THREE.Color(a,b,c),bark=C(.26+r()*.05,.19+r()*.04,.13);
@@ -106,7 +107,7 @@ function treeParts(M,B,push,r,lite){
 }
 function buildTreeSet(list,o){
   const G2={trunk:trunkGeo(),fol:foliageGeo(),pine:pineGeo()},by={trunk:[],fol:[],pine:[]};for(const it of list)by[it.k].push(it);
-  for(const k in by)if(by[k].length)chunkInst(G2[k],fmat(),by[k],o);
+  for(const k in by)if(by[k].length)chunkInst(G2[k],k==='trunk'?fmat():leafMat(),by[k],o);
 }
 function treeCollector(){
   const out=[],B=new THREE.Matrix4(),L=new THREE.Matrix4();
@@ -125,7 +126,7 @@ function rockGeo(){
 const pebbleGeo=()=>gk('pebble',()=>{const g=new THREE.IcosahedronGeometry(1,0),p=g.attributes.position,v=new THREE.Vector3();
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(.75+_hsh(Math.round(v.x*100),Math.round(v.y*100),Math.round(v.z*100))*.45);if(v.y<-.3)v.y=-.3;p.setXYZ(i,v.x,v.y,v.z)}
   g.computeVertexNormals();return addAO(g,-.3,.8,.6)});
-const rockMat=()=>fogify(new THREE.MeshStandardMaterial({envMapIntensity:.35,color:0xffffff,roughness:.94,metalness:0,map:TEX.rock,normalMap:TEX.rockN,normalScale:new THREE.Vector2(.9,.9),vertexColors:true}));
+const rockMat=()=>{const m=new THREE.MeshStandardMaterial({envMapIntensity:.35,color:0xffffff,roughness:.94,metalness:0,map:TEX.rock,normalMap:TEX.rockN,normalScale:new THREE.Vector2(.9,.9),vertexColors:true});m.onBeforeCompile=rockCompile;return m};
 function buildRocks(){
   const list=[],m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),pos=new THREE.Vector3(),sc=new THREE.Vector3();
   for(let i=0;i<MW*MH;i++){
@@ -155,10 +156,12 @@ function buildCrystals(){
   crysList=[];for(let i=0;i<MW*MH;i++)if(cry[i]>0)crysList.push(i);crysLast=null;
   const list=[];for(const i of crysList)for(let k=0;k<CPER;k++){const h=((i*2654435761+k*40503+977)>>>0),tint=((h>>6)%1000)/1000;
     list.push({m:crysMat(i,k,700,new THREE.Matrix4()),col:new THREE.Color(.72+tint*.22,.2+tint*.2,.92),hide:true})}
-  crysM=chunkInst(crystalGeo(),fogify(new THREE.MeshStandardMaterial({envMapIntensity:.9,color:0xffffff,emissive:0x6a18b8,emissiveIntensity:.62,roughness:.18,metalness:.1,flatShading:true,side:THREE.DoubleSide})),list,{cast:true});
+  const cm=new THREE.MeshStandardMaterial({envMapIntensity:.9,color:0xffffff,emissive:0x6a18b8,emissiveIntensity:.62,roughness:.18,metalness:.1,flatShading:true,side:THREE.DoubleSide});cm.onBeforeCompile=crystalCompile;
+  crysM=chunkInst(crystalGeo(),cm,list,{cast:true});
 }
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_v3=new THREE.Vector3(),_s2=new THREE.Vector3();
-let scat=[];
+/* noMirror: small ground scatter left out of the water reflection */
+let scat=[],noMirror=[];
 function buildDetail(){
   detTile=[];scat=[];const list=[];
   for(let n=0,NA=4800*MW*MH/4096;n<NA;n++){
@@ -173,6 +176,7 @@ function buildDetail(){
   /* pebbles and grass clumps share one index space for clearDetail */
   const pebI=[],grI=[];list.forEach((it,i)=>(it.peb?pebI:grI).push(i));
   const pc=chunkInst(pebbleGeo(),rockMat(),pebI.map(i=>list[i]),{cell:WW}),gc=chunkInst(tuftGeo(),fogify(new THREE.MeshStandardMaterial({envMapIntensity:.2,color:0xffffff,roughness:1,vertexColors:true})),grI.map(i=>list[i]),{cell:WW});
+  noMirror=[...pc.meshes,...gc.meshes];
   const where=[];pebI.forEach((i,j)=>where[i]=[pc,j]);grI.forEach((i,j)=>where[i]=[gc,j]);
   detM={set(i,m){const w=where[i];if(w)w[0].set(w[1],m)}};
   /* barrels and crates: small, non-blocking, cleared when a building goes on top */
@@ -196,7 +200,7 @@ function buildDetail(){
     const x=(tx+vr())*T,z=(ty+vr())*T,sc=2.4+vr()*3.2;_p.set(x,hAt(x,z)+sc*.3,z);_q.setFromEuler(_e.set(0,vr()*6.28,0));_s.set(sc*2.6,sc*1.6,sc*2.2);_m.compose(_p,_q,_s);
     const c=BCOL[(vr()*2)|0],v=.85+vr()*.3;bush.push({m:_m.clone(),tile:i,col:new THREE.Color(c[0]*v,c[1]*v,c[2]*v)});
   }
-  const ci=chunkInst(foliageGeo(),fmat(),bush,{cell:WW});scat.push({ci,tile:bush.map(b=>b.tile)});
+  const ci=chunkInst(foliageGeo(),leafMat(),bush,{cell:WW});scat.push({ci,tile:bush.map(b=>b.tile)});
 }
 function addScatter(geo,list,shadow,map,nmap){
   const ci=chunkInst(geo,fogify(new THREE.MeshStandardMaterial({envMapIntensity:.4,color:0xffffff,roughness:.7,metalness:.25,map:map||null,normalMap:nmap||null})),list,{cast:!!shadow,cell:WW});
@@ -231,47 +235,6 @@ function buildRuins(){
   }
   bake(grp);grp.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});world.add(grp);
   if(useP)RUIN_P.forEach((k,j)=>glbScatter(k,lists[j]));
-}
-let waterTex=null,waterAnim=false,shoreTex=null;
-/* photo water (two drifting layers + bump for moving reflections) and photo ice for frozen maps */
-const WTU={uWT:{value:null},uWN:{value:null},uIT:{value:null},uIN:{value:null},uWTime:{value:0},uWOn:{value:0}};
-(()=>{const L=new THREE.TextureLoader(),src={uWT:'tex/water_d.jpg',uWN:'tex/water_n.jpg',uIT:'tex/ice_d.jpg',uIN:'tex/ice_n.jpg'},ks=Object.keys(src);let n=0;
-  for(const k of ks){const t=L.load(src[k],()=>{if(++n===ks.length)WTU.uWOn.value=1});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;WTU[k].value=t}})();
-function waterMat(M){
-  const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:M.waterOp,roughness:M.ice?.32:.1,metalness:M.ice?.05:.12,envMapIntensity:M.ice?.6:.55,depthWrite:false});
-  const tint=new THREE.Color(M.water),ice=M.ice?1:0;
-  m.onBeforeCompile=sh=>{cfCompile(sh);Object.assign(sh.uniforms,WTU,{uShore:{value:shoreTex},uWTint:{value:new THREE.Vector3(tint.r,tint.g,tint.b)},uIce:{value:ice}});
-    sh.fragmentShader='uniform sampler2D uWT,uWN,uIT,uIN,uShore;uniform float uWTime,uWOn,uIce;uniform vec3 uWTint;\n'+sh.fragmentShader
-    .replace('#include <map_fragment>',`#include <map_fragment>
- float wD=texture2D(uShore,vCfW.xz/uCfSize).r;
- vec2 wUV=vCfW.xz/230.,wO1=vec2(uWTime*.010,uWTime*.004),wO2=vec2(-uWTime*.006,uWTime*.009),wUV2=mat2(.8,-.6,.6,.8)*wUV*1.37+vec2(.31,.67);
- vec3 wC;
- if(uIce>.5){wC=mix(texture2D(uIT,wUV*1.4).rgb,texture2D(uIT,wUV2*.9).rgb,.35)*vec3(1.02,1.05,1.1);}
- else{wC=(texture2D(uWT,wUV+wO1).rgb+texture2D(uWT,wUV2+wO2).rgb)*.5;wC*=mix(vec3(1.),uWTint/vec3(.311,.423,.561),.45);
-   wC=mix(wC*1.05+vec3(.02,.05,.04),wC*.62,smoothstep(.0,.6,wD));}
- float wF=uIce>.5?0.:smoothstep(.16,.02,wD)*smoothstep(.25,.6,dot(texture2D(uWT,wUV*2.3+wO2*1.5).rgb,vec3(.33)));
- diffuseColor.rgb=mix(diffuseColor.rgb*uWTint,mix(wC,vec3(.86,.9,.92),wF*.7),uWOn);
- diffuseColor.a=mix(diffuseColor.a,uIce>.5?.97:clamp(mix(.45,.94,smoothstep(.0,.45,wD))+wF*.5,0.,1.),uWOn);`)
-    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- if(uWOn>.5){vec3 n1,n2;
-  if(uIce>.5){n1=texture2D(uIN,wUV*1.4).xyz*2.-1.;n2=n1;}
-  else{n1=texture2D(uWN,wUV+wO1).xyz*2.-1.;n2=texture2D(uWN,wUV2+wO2).xyz*2.-1.;n2.xy=n2.xy*mat2(.8,-.6,.6,.8);}
-  vec3 wn=normalize(n1+n2);wn.xy*=uIce>.5?.8:1.3;
-  vec3 tx=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,tz=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;
-  tx=normalize(tx-normal*dot(normal,tx));tz=normalize(tz-normal*dot(normal,tz));
-  normal=normalize(tx*wn.x+tz*wn.y+normal*wn.z);}`)};
-  m.customProgramCacheKey=()=>'cfwater';
-  return m;
-}
-function buildWater(){
-  waterTex=null;if(shoreTex){shoreTex.dispose();shoreTex=null}if(!ter.some(t=>t===2))return;const M=curMap;
-  /* depth map: how far the river bed sits below the water line (shallows are lighter and see-through, foam at the shore) */
-  const R=256,c=document.createElement('canvas');c.width=c.height=R;const x=c.getContext('2d'),img=x.createImageData(R,R);
-  for(let j=0;j<R;j++)for(let i=0;i<R;i++){const d=Math.max(0,Math.min(1,(-2.6-hAt((i+.5)/R*WW,(j+.5)/R*WH))/9)),o=(j*R+i)*4;img.data[o]=img.data[o+1]=img.data[o+2]=d*255;img.data[o+3]=255}
-  x.putImageData(img,0,0);shoreTex=new THREE.CanvasTexture(c);shoreTex.flipY=false;shoreTex.minFilter=shoreTex.magFilter=THREE.LinearFilter;shoreTex.generateMipmaps=false;
-  waterAnim=!M.ice;
-  const wm=new THREE.Mesh(new THREE.PlaneGeometry(WW,WH),waterMat(M));
-  wm.rotation.x=-Math.PI/2;wm.position.set(WW/2,-2.6,WH/2);wm.receiveShadow=true;wm.renderOrder=2;world.add(wm);
 }
 /* ---------- bridges ---------- */
 function buildBridges(){
@@ -355,7 +318,8 @@ function applyBiome(){
   {const v=document.getElementById('wxVeil');if(v)v.className=pickWx==='storm'?'wx-'+wxKind():pickWx==='night'?'wx-night':''}
   scene.background.copy(hz);scene.fog.color.copy(hz);if(outPlane)outPlane.material.color.copy(hz);
   WXB.hemi=hemi.intensity;WXB.sun=sun.intensity;
-  if(typeof postGrade==='function')postGrade();
+  RFL.uSkyC.value.copy(hz).lerp(hemi.color,.55).multiplyScalar(pickWx==='night'?.55:pickWx==='storm'?.8:1);
+  shadeBiome();if(typeof postGrade==='function')postGrade();
 }
 function clearDetail(b){
   if(!detM)return;const inB=t=>{const x=t%MW,y=(t/MW)|0;return x>=b.tx&&x<b.tx+b.w&&y>=b.ty&&y<b.ty+b.h};
@@ -377,6 +341,8 @@ function refreshInst(){
 }
 function clampCam(){cam.x=Math.max(0,Math.min(WW,cam.x));cam.y=Math.max(0,Math.min(WH,cam.y))}
 let camH=0;
+/* the sun's offset from what it looks at, and the axes of its shadow map */
+const SUN_O=new THREE.Vector3(-300,650,260),SUN_R=new THREE.Vector3(0,1,0).cross(SUN_O).normalize(),SUN_U=SUN_O.clone().cross(SUN_R).normalize();
 function updateCamera(){
   const cp=Math.cos(PITCH),sp=Math.sin(PITCH);camH+=(hAt(cam.x,cam.y)-camH)*.15;
   camera.position.set(cam.x+Math.sin(yaw)*camDist*cp,camDist*sp+camH,cam.y+Math.cos(yaw)*camDist*cp);
@@ -385,7 +351,11 @@ function updateCamera(){
   if(DESK&&state!=='menu')camera.setViewOffset(W,H,155,0,W,H);else if(camera.view&&camera.view.enabled)camera.clearViewOffset();
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   {const sc=sun.shadow.camera,se=Math.max(680,Math.ceil(camDist*1.3/80)*80);if(sc.right!==se){sc.left=sc.bottom=-se;sc.right=sc.top=se;sc.far=Math.max(2400,se*3);sc.updateProjectionMatrix()}}
-  sun.position.set(cam.x-300,650+camH,cam.y+260);sun.target.position.set(cam.x,camH,cam.y);sun.target.updateMatrixWorld();
+  /* the shadow map moves in whole texels, so shadow edges stay still while the camera scrolls */
+  const sc=sun.shadow.camera,tx=(sc.right-sc.left)/sun.shadow.mapSize.x,p=_v3.set(cam.x,camH,cam.y),a=p.dot(SUN_R),b=p.dot(SUN_U);
+  p.addScaledVector(SUN_R,Math.floor(a/tx)*tx-a).addScaledVector(SUN_U,Math.floor(b/tx)*tx-b);
+  sun.position.copy(p).add(SUN_O);sun.target.position.copy(p);sun.target.updateMatrixWorld();
+  CFX.uCfPen.value=softSun()?.07*(sc.far-sc.near)/(sc.right-sc.left):0;
 }
 const dying=[],debris=[];
 const DG=new THREE.BoxGeometry(1,1,1);
@@ -869,12 +839,11 @@ function shadowTick(){const sm=renderer.shadowMap;if(sm.autoUpdate)sm.autoUpdate
 function draw(){
   if(!renderer)return;
   if(!world){renderScene();return}
-  updWeather(state==='menu'?Math.min(.05,fdt||.016):fdt);
-  if(state==='menu'){yaw+=fdt*.05;updateCamera();syncEntities();shadowTick();renderScene();ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);return}
-  if(waterAnim)WTU.uWTime.value+=fdt;
+  updWeather(state==='menu'?Math.min(.05,fdt||.016):fdt);CFX.uCfT.value+=fdt;if(waterAnim)WTU.uWTime.value+=fdt;
+  if(state==='menu'){yaw+=fdt*.05;updateCamera();syncEntities();shadowTick();reflectTick();renderScene();ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);return}
   updateCamera();syncEntities();syncProj();syncFx();syncSel();syncRange();syncGhost();
   cvs.style.cursor=place?'copy':mode==='amove'?'crosshair':mode==='repair'||mode==='sell'?'pointer':'default';
-  shadowTick();renderScene();
+  shadowTick();reflectTick();renderScene();
   drawOverlay();if(fcount%3===0)drawMini();
 }
 function drawMini(){
