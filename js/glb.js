@@ -31,12 +31,12 @@ function glbMat(name,f,ao){
    unit from ~15-20 draw calls (twice that with shadows) to 2-4. Hazard stripes, windows and glass keep their own materials. */
 const UB_FLAG={TEAM:1,TEAMLT:2,GLOW:3,WALL:4,TOWER:5},UB_SEP={haz:1,win:1,gwire:1,gdome:1},UB_PULSE={value:1};
 const ubTex=m=>{const t=m&&m.map;return !t?0:t===TEX.panel?1:t===TEX.concrete?2:t===TEX.ceram?3:t===TEX.brick?4:0};
-function ubGeo(list){
+function ubGeo(list,y0){
   let nv=0,ni=0;const ps=list.map(({g,name,src,flag})=>{const n=g.attributes.position.count,ic=g.index?g.index.count:n;nv+=n;ni+=ic;return {g,name,src,flag,n,ic}});
-  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),U2=new Float32Array(nv*2),C=new Float32Array(nv*3),Mt=new Float32Array(nv*4),E=new Float32Array(nv*3),I=new Uint32Array(ni);
+  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),U2=new Float32Array(nv*2),C=new Float32Array(nv*3),Mt=new Float32Array(nv*4),E=new Float32Array(nv*3),Hg=new Float32Array(nv),I=new Uint32Array(ni);
   let vo=0,io=0,hasU2=false;
   for(const c of ps){const a=c.g.attributes;
-    for(let i=0;i<c.n;i++){const j=vo+i;P[j*3]=a.position.getX(i);P[j*3+1]=a.position.getY(i);P[j*3+2]=a.position.getZ(i);
+    for(let i=0;i<c.n;i++){const j=vo+i;P[j*3]=a.position.getX(i);P[j*3+1]=a.position.getY(i);P[j*3+2]=a.position.getZ(i);Hg[j]=P[j*3+1]+(y0||0);
       if(a.normal){N[j*3]=a.normal.getX(i);N[j*3+1]=a.normal.getY(i);N[j*3+2]=a.normal.getZ(i)}
       if(a.uv){U[j*2]=a.uv.getX(i);U[j*2+1]=a.uv.getY(i)}if(a.uv2){U2[j*2]=a.uv2.getX(i);U2[j*2+1]=a.uv2.getY(i)}}
     if(a.uv2)hasU2=true;
@@ -47,7 +47,7 @@ function ubGeo(list){
     if(c.g.index){const ix=c.g.index;for(let i=0;i<c.ic;i++)I[io+i]=ix.getX(i)+vo}else for(let i=0;i<c.n;i++)I[io+i]=vo+i;
     vo+=c.n;io+=c.ic;c.g.dispose()}
   const out=new THREE.BufferGeometry(),A=(n,a,k)=>out.setAttribute(n,new THREE.BufferAttribute(a,k));
-  A('position',P,3);A('normal',N,3);A('uv',U,2);if(hasU2)A('uv2',U2,2);A('color',C,3);A('mat',Mt,4);A('emi',E,3);
+  A('position',P,3);A('normal',N,3);A('uv',U,2);if(hasU2)A('uv2',U2,2);A('color',C,3);A('mat',Mt,4);A('emi',E,3);A('hgt',Hg,1);
   out.setIndex(new THREE.BufferAttribute(I,1));out.computeBoundingSphere();out.computeBoundingBox();return out;
 }
 const UB_V=`
@@ -55,7 +55,7 @@ vColor = vec3(1.0);
 #ifdef USE_COLOR
  vColor *= color;
 #endif
-vMat = mat; vEmi = emi;
+vMat = mat; vEmi = emi; vObj = vec3(position.x, hgt, position.z);
 int ubF = int(mat.z + 0.5);
 if (ubF > 0) { vColor = uFC[ubF]; vMat.xy = uFR[ubF]; vMat.w = uFT[ubF]; vEmi = uFE[ubF] * (ubF == 3 ? uPulse : 1.0); }
 #ifdef USE_INSTANCING_COLOR
@@ -64,7 +64,13 @@ if (ubF > 0) { vColor = uFC[ubF]; vMat.xy = uFR[ubF]; vMat.w = uFT[ubF]; vEmi = 
 const UB_MAP=`
 vec4 ubW = vec4(step(abs(vMat.w-1.),.5), step(abs(vMat.w-2.),.5), step(abs(vMat.w-3.),.5), step(abs(vMat.w-4.),.5));
 { vec4 tx = texture2D(map,vUv)*ubW.x + texture2D(tConc,vUv)*ubW.y + texture2D(tCer,vUv)*ubW.z + texture2D(tBrk,vUv)*ubW.w + vec4(1.-dot(ubW,vec4(1.)));
-  diffuseColor *= mapTexelToLinear(tx); }`;
+  diffuseColor *= mapTexelToLinear(tx);
+  /* wear: roughness follows the surface texture (grooves dull, raised metal polished) and dust gathers low down, in patches */
+  cfRg = vMat.x;
+  if (uCfQ > .5) { vec4 n1 = texture2D(uNz, (vObj.xz + vObj.yy*vec2(.7,.5))/64.), n2 = texture2D(uNz, vObj.zy/23. + .3);
+    float l = dot(tx.rgb, vec3(.333)), du = smoothstep(.42,.72,n1.r*.7+n2.g*.3) * (.14 + .5*(1.-smoothstep(1.,15.,vObj.y))) * (vMat.z > 2.5 && vMat.z < 3.5 ? 0. : 1.) * (1.-uCfWet*.6);
+    diffuseColor.rgb = mix(diffuseColor.rgb*(.93+n2.r*.14), uCfDirt*(.7+l*.3), du);
+    cfRg = clamp(vMat.x + (.86-l)*.7 + (n1.g-.5)*.34 + du*.4 - uCfWet*.2, .09, 1.); } }`;
 const UB_NRM=`
 { vec2 nP=texture2D(normalMap,vUv).xy*2.-1., nC=texture2D(nConc,vUv).xy*2.-1., nE=texture2D(nCer,vUv).xy*2.-1., nB=texture2D(nBrk,vUv).xy*2.-1.;
   vec3 mapN = vec3(nP*.55*ubW.x + nC*.45*ubW.y + nE*.4*ubW.z + nB*.6*ubW.w, 1.);
@@ -78,10 +84,10 @@ function uberMat(f,ao){
     tConc:{value:TEX.concrete},tCer:{value:TEX.ceram},tBrk:{value:TEX.brick},nConc:{value:TEX.concreteN},nCer:{value:TEX.ceramN},nBrk:{value:TEX.brickN}};
   const m=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:TEX.panel,normalMap:TEX.panelN,aoMap:ao||null,aoMapIntensity:1,roughness:.5,metalness:0});
   m.onBeforeCompile=sh=>{(ao?aoCompile:cfCompile)(sh);Object.assign(sh.uniforms,U);
-    sh.vertexShader='attribute vec4 mat;\nattribute vec3 emi;\nvarying vec4 vMat;\nvarying vec3 vEmi;\nuniform vec3 uFC[6];\nuniform vec2 uFR[6];\nuniform vec3 uFE[6];\nuniform float uFT[6];\nuniform float uPulse;\n'+
+    sh.vertexShader='attribute vec4 mat;\nattribute vec3 emi;\nattribute float hgt;\nvarying vec4 vMat;\nvarying vec3 vEmi;\nvarying vec3 vObj;\nuniform vec3 uFC[6];\nuniform vec2 uFR[6];\nuniform vec3 uFE[6];\nuniform float uFT[6];\nuniform float uPulse;\n'+
       sh.vertexShader.replace('#include <color_vertex>',UB_V);
-    sh.fragmentShader='varying vec4 vMat;\nvarying vec3 vEmi;\nuniform sampler2D tConc;\nuniform sampler2D tCer;\nuniform sampler2D tBrk;\nuniform sampler2D nConc;\nuniform sampler2D nCer;\nuniform sampler2D nBrk;\n'+
-      sh.fragmentShader.replace('#include <map_fragment>',UB_MAP).replace('#include <roughnessmap_fragment>','float roughnessFactor = vMat.x;')
+    sh.fragmentShader='varying vec4 vMat;\nvarying vec3 vEmi;\nvarying vec3 vObj;\nfloat cfRg;\nuniform sampler2D tConc;\nuniform sampler2D tCer;\nuniform sampler2D tBrk;\nuniform sampler2D nConc;\nuniform sampler2D nCer;\nuniform sampler2D nBrk;\n'+
+      sh.fragmentShader.replace('#include <map_fragment>',UB_MAP).replace('#include <roughnessmap_fragment>','float roughnessFactor = cfRg;')
         .replace('#include <metalnessmap_fragment>','float metalnessFactor = vMat.y;').replace('#include <normal_fragment_maps>',UB_NRM)
         .replace('#include <emissivemap_fragment>','totalEmissiveRadiance = vEmi;')};
   m.customProgramCacheKey=()=>'uber'+(ao?1:0);
@@ -98,7 +104,7 @@ function ubOK(o){const m=o.material;if(!o.isMesh||o.userData.keep||o.name||!m||A
 function uberize(grp,f){
   const list=grp.children.filter(ubOK);if(list.length<3)return;
   const s=f&15,items=list.map(o=>{o.updateMatrix();const g=(o.geometry.index?o.geometry.clone():o.geometry.clone()).applyMatrix4(o.matrix);if(!g.attributes.normal)g.computeVertexNormals();return {g,src:o.material,flag:o.material===TG[s]?3:0}});
-  const m=new THREE.Mesh(ubGeo(items),uberMat(f,null));m.castShadow=m.receiveShadow=true;
+  const m=new THREE.Mesh(ubGeo(items,grp.parent?grp.position.y:0),uberMat(f,null));m.castShadow=m.receiveShadow=true;
   for(const o of list)grp.remove(o);grp.add(m);
 }
 /* the merged geometry of each part, in that part's own frame (cached per model, shared by every unit/skin) */
@@ -110,7 +116,7 @@ function ubParts(key,oy,pivots){
     if(o.isMesh){const m=new THREE.Matrix4().makeTranslation(0,oy,0).multiply(o.matrixWorld);if(part)m.premultiply(new THREE.Matrix4().makeTranslation(-piv[part].x,-piv[part].y,-piv[part].z));
       const name=o.material.name;if(UB_SEP[name])sep.push({part,top:top.name,g:o.geometry,m,name});else (buckets[part]||(buckets[part]={top:top.name,list:[]})).list.push({g:o.geometry.clone().applyMatrix4(m),name})}
     else if(!o.children.length&&o!==root){const p=new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);pts[o.name]=[p.x,p.y+oy,p.z]}});
-  const merged=Object.entries(buckets).map(([part,b])=>({part,top:b.top,geo:ubGeo(b.list)}));
+  const merged=Object.entries(buckets).map(([part,b])=>({part,top:b.top,geo:ubGeo(b.list,piv[part]?piv[part].y:0)}));
   return GLB.ug[ck]={piv,merged,sep,pts};
 }
 /* copy a loaded model into group g (game coords). Named nodes listed in `pivots` become their own groups (turret etc.).

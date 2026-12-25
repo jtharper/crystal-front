@@ -73,9 +73,12 @@ const CFS={value:1.12},CFZ={value:new THREE.Vector2(WW,WH)},CFU={value:visTex},C
 /* fog of war outside the map: 0 = unseen (in a match), 1 = lit (menu backdrop, build-menu pictures) */
 const CFE={value:1};
 function cfCompile(sh){
-  sh.uniforms.uCfVis=CFU;sh.uniforms.uCfTint=CFT;sh.uniforms.uSat=CFS;sh.uniforms.uCfSize=CFZ;sh.uniforms.uCfEdge=CFE;
+  Object.assign(sh.uniforms,CFX);sh.uniforms.uCfVis=CFU;sh.uniforms.uCfTint=CFT;sh.uniforms.uSat=CFS;sh.uniforms.uCfSize=CFZ;sh.uniforms.uCfEdge=CFE;
   sh.vertexShader='varying vec3 vCfW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vec4 cfp=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\n cfp=instanceMatrix*cfp;\n#endif\n vCfW=(modelMatrix*cfp).xyz;');
-  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+sh.fragmentShader.replace('#include <dithering_fragment>',
+  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+SHADE_PARS+sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+SHADE_RIM.replace('CF_RIM','.45'))
+    /* glowing parts keep brightness above white, which only the bloom pass sees */
+    .replace('#include <fog_fragment>','gl_FragColor.rgb+=uCfHdr*max(totalEmissiveRadiance-.2,0.);\n#include <fog_fragment>')
+    .replace('#include <dithering_fragment>',
     '{float sl=dot(gl_FragColor.rgb,vec3(.299,.587,.114));gl_FragColor.rgb=max(mix(vec3(sl),gl_FragColor.rgb,uSat),0.);}\n vec2 cfuv=vCfW.xz/uCfSize;float cfv=texture2D(uCfVis,cfuv).r;\n vec2 cfd=min(cfuv,1.-cfuv)*uCfSize/32.;cfv=mix(min(cfv,uCfEdge),cfv,clamp(min(cfd.x,cfd.y)+1.,0.,1.));\n float cfl=dot(gl_FragColor.rgb,vec3(.299,.587,.114));\n gl_FragColor.rgb=mix(vec3(pow(cfl,1.35))*uCfTint.rgb*uCfTint.a+.015,gl_FragColor.rgb,cfv);\n#include <dithering_fragment>');
 }
 function fogify(m){m.onBeforeCompile=cfCompile;return m}
@@ -101,12 +104,30 @@ function groundify(m,o){o=o||{};
  vec3 cfPt=diffuseColor.rgb*(.74+cfD2*.52);
  float cfPl=dot(cfPt,vec3(.299,.587,.114))/dot(cfMn,vec3(.299,.587,.114));
  vec3 cfPhoto=mix(cfPt*pow(cfPh/cfMn,vec3(.85)),cfPh*cfPl,uGCfg.y);
- diffuseColor.rgb=mix(cfPt*(.42+cfD1*1.16),cfPhoto*(.9+cfD1*.2),cfGW);`)
+ diffuseColor.rgb=mix(cfPt*(.42+cfD1*1.16),cfPhoto*(.9+cfD1*.2),cfGW);
+ /* large soft patches of tone and colour hide the repeating photo; damp banks, rain-soaked ground and puddles */
+ float cfWt=0.,cfPud=0.,cfRgh=roughness,cfSub=0.;
+ if(uCfQ>.5){vec4 nA=texture2D(uNz,vCfW.xz/1500.),nB=texture2D(uNz,vCfW.zx/430.+.21);
+  diffuseColor.rgb*=1.+(nA.r-.5)*.34+(nB.g-.5)*.3;diffuseColor.rgb*=mix(vec3(1.06,1.,.9),vec3(.94,1.01,1.05),nB.r)*(1.-.13*step(.9,uCfCov.a));
+  float in1=uGCfg.x,flatG=smoothstep(.965,.995,dot(normalize(vNormal),cfToView(vec3(0.,1.,0.))));
+  cfPud=uCfWet*flatG*smoothstep(.535,.61,nB.g*.6+nA.g*.22+cfD2.r*.2);
+  float bank=in1*smoothstep(.2,-2.,vCfW.y+(nB.g-.5)*2.);cfSub=in1*step(vCfW.y,-2.6);
+  cfWt=max(uCfWet*(.55+cfPud*.45),bank*.75);diffuseColor.rgb*=1.-cfWt*.5;
+  cfRgh=mix(clamp(1.02-.3*smoothstep(.45,.8,nB.r)-.25*(1.-smoothstep(.1,.45,dot(diffuseColor.rgb,vec3(.333)))),.55,1.),mix(.42,.07,cfPud),cfWt);}`)
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=cfRgh;')
+    .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+#if NUM_DIR_LIGHTS > 0
+ if(cfPud>.01){vec3 up=cfToView(vec3(0.,1.,0.));float f=.06+.94*pow(1.-clamp(dot(up,geometry.viewDir),0.,1.),3.);reflectedLight.indirectSpecular+=irradiance*.32*(f*2.+.26)*cfPud;}
+ /* sunlight focused by the ripples above: two drifting webs, brightest where they cross, fading with depth */
+ if(cfSub>.5&&uCfCaus>0.){float dp=-2.6-vCfW.y;vec2 q=vCfW.xz/175.;float a=texture2D(uNz,q+vec2(uCfT*.011,uCfT*.007)).b,b=texture2D(uNz,q.yx*1.23-vec2(uCfT*.009,-uCfT*.012)+.4).b;
+  float w=pow(min(a,b)*1.6+a*b,1.2);reflectedLight.directDiffuse+=directLight.color*vec3(.75,1.,.9)*w*1.5*uCfCaus*smoothstep(0.,1.2,dp)*exp(-dp*.2);
+  reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.55,.85,.88),min(1.,dp*.16));}
+#endif`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  if(cfGW>.002){
   vec3 cfA1=texture2D(uGNA,cfUA).xyz*2.-1.,cfA2=texture2D(uGNA,cfUA2).xyz*2.-1.,cfB1=texture2D(uGNB,cfUB).xyz*2.-1.,cfB2=texture2D(uGNB,cfUB2).xyz*2.-1.;
   cfA2.xy=cfA2.xy*cfR;cfB2.xy=cfB2.xy*cfR;
-  vec3 cfTn=mix(mix(cfA1,cfA2,cfGB),mix(cfB1,cfB2,cfGB),cfGC);cfTn.xy*=uGNs*cfGW;
+  vec3 cfTn=mix(mix(cfA1,cfA2,cfGB),mix(cfB1,cfB2,cfGB),cfGC);cfTn.xy*=uGNs*cfGW*(1.-cfPud*.9);
   vec3 cfTx=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,cfTz=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;
   cfTx=normalize(cfTx-normal*dot(normal,cfTx));cfTz=normalize(cfTz-normal*dot(normal,cfTz));
   normal=normalize(cfTx*cfTn.x+cfTz*cfTn.y+normal*max(cfTn.z,.05));
