@@ -1004,8 +1004,8 @@ function modelBld(b){
   const dish=g.getObjectByName('dish')||null,spin=g.getObjectByName('spin')||null,domes=[];g.traverse(o=>{if(o.name==='dome')domes.push(o)});
   return {g,e:b,glow,turret:g.getObjectByName('turret')||null,crane:g.getObjectByName('crane')||null,fans,doors,dish,spin,domes,cph:0};
 }
-let outPlane=null,world=null,entGroup=null,rocksM=null,crysM=null,fogTex=null,ghost=null,detM=null,detTile=[],detBase=[];
-let rockBase=[],rockTile=[],rockCol=[],crysList=[];
+let outPlane=null,world=null,entGroup=null,crysM=null,fogTex=null,ghost=null;
+let crysList=[];
 const ents=new Map(),projM=new Map(),sprPool=[],ringPool=[],selRings=[],selBoxes=[];
 const zeroM=new THREE.Matrix4().makeScale(0,0,0),tmpC=new THREE.Color();
 /* free the GPU memory of a finished world: its terrain, scenery and textures (shared model parts are kept) */

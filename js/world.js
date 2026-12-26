@@ -47,7 +47,7 @@ function instBatch(geo,mat,list,o){
   const put=(k,m)=>{const e=m.elements;M.set(e,k*16);const c=_v3.copy(gs.center).applyMatrix4(m);S[k*4]=c.x;S[k*4+1]=c.y;S[k*4+2]=c.z;S[k*4+3]=gs.radius*Math.sqrt(Math.max(e[0]*e[0]+e[1]*e[1]+e[2]*e[2],e[4]*e[4]+e[5]*e[5]+e[6]*e[6],e[8]*e[8]+e[9]*e[9]+e[10]*e[10]))};
   list.forEach((it,i)=>{put(at[i],it.hide?zeroM:it.m);if(it.col)it.col.toArray(C,at[i]*3)});
   world.add(im);BATCH.push(b);CU.dirty=true;
-  return {meshes:[im],material:mat,set(i,m){put(at[i],m);b.dirty=CU.dirty=true},color(i,c){c.toArray(C,at[i]*3);b.dirty=CU.dirty=true}}}
+  return {meshes:[im],material:mat,n,at:i=>[S[at[i]*4],S[at[i]*4+2]],set(i,m){put(at[i],m);b.dirty=CU.dirty=true},color(i,c){c.toArray(C,at[i]*3);b.dirty=CU.dirty=true}}}
 const cuF=new THREE.Frustum(),cuM=new THREE.Matrix4();
 /* pick the places near the picture; repeated only when the camera has moved a good step or something changed */
 function cullTick(){
@@ -150,9 +150,8 @@ function applyBiome(){
   shadeBiome();if(typeof postGrade==='function')postGrade();
 }
 function clearDetail(b){
-  if(!detM)return;const inB=t=>{const x=t%MW,y=(t/MW)|0;return x>=b.tx&&x<b.tx+b.w&&y>=b.ty&&y<b.ty+b.h};
-  for(const sc of scat)for(let i=0;i<sc.tile.length;i++)if(inB(sc.tile[i]))sc.ci.set(i,zeroM);
-  for(let i=0;i<detTile.length;i++)if(inB(detTile[i]))detM.set(i,zeroM);
+  /* the slab under a building reaches a little beyond its walls */
+  const w=b.w*T/2+13,h=b.h*T/2+13;for(const c of scat)for(let i=0;i<c.n;i++){const p=c.at(i);if(Math.abs(p[0]-b.x)<w&&Math.abs(p[1]-b.y)<h)c.set(i,zeroM)}
 }
 /* crystal fields: only tiles whose remembered amount changed are rewritten */
 function refreshInst(){
