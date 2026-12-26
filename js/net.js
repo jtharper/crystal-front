@@ -79,6 +79,7 @@ function netMsg(s){
     case 'resign':NET.oppResigned=true;return;
     case 'left':
       if(NET.on&&state==='play'&&!NET.ended)netFail('left',NET.oppResigned?'Your opponent surrendered.':'Your opponent left the match.');
+      else if(NET.state==='load'){loadStop();olError(NET.oppResigned?'Your opponent surrendered.':'Your opponent left the match.')}
       else if(NET.state==='lobby'){NET.peer=false;if(NET.slot===0&&NET.lobby){NET.lobby.p[1]=null;olRender();olHint('Your opponent left. Waiting for someone to join...')}else olError('The host left the game.')}
       return;
     case 'err':NET.state='error';olError(m.msg);return;
@@ -95,7 +96,12 @@ function netStart(){/* host */
   netSend({t:'start',cfg});netBegin(cfg);
 }
 function netBegin(cfg){
-  ME=NET.slot;NET.on=true;NET.ended=false;NET.oppResigned=false;NET.delay=cfg.delay|0||2;NET.turns=new Map();NET.hashes=new Map();NET.pend=[];NET.remoteMax=-1;NET.waitT=0;NET.state='play';NET.cfg=cfg;
+  /* both sides load first; the turns the faster player sends meanwhile are kept (case 'turn' above) */
+  NET.state='load';NET.oppResigned=false;NET.turns=new Map();NET.hashes=new Map();NET.remoteMax=-1;NET.cfg=cfg;
+  loadMatch(MAPS[cfg.map],cfg,()=>netGo(cfg),{online:true,wx:cfg.wx});
+}
+function netGo(cfg){
+  ME=NET.slot;NET.on=true;NET.ended=false;NET.delay=cfg.delay|0||2;NET.pend=[];NET.waitT=0;NET.state='play';
   for(let n=0;n<NET.delay;n++){turnSet(n,0,[]);turnSet(n,1,[])}
   pickMap=cfg.map;pickWx=cfg.wx;curMap=MAPS[pickMap];
   document.body.classList.add('online');
@@ -112,7 +118,7 @@ function netFail(kind,text){
   setTimeout(netClose,500);
 }
 /* back to offline play (main menu) */
-function netReset(){netClose();NET.on=false;NET.ended=false;NET.state='idle';NET.peer=false;NET.lobby=null;NET.turns=new Map();NET.pend=[];ME=0;
+function netReset(){loadStop();netClose();NET.on=false;NET.ended=false;NET.state='idle';NET.peer=false;NET.lobby=null;NET.turns=new Map();NET.pend=[];ME=0;
   document.body.classList.remove('online');olWait(false)}
 /* leaving an online match counts as surrendering */
 function netResign(){if(!NET.on||state!=='play')return;netSend({t:'resign'})}
@@ -128,7 +134,7 @@ function olPush(){if(NET.slot!==0||!NET.lobby)return;netSend({t:'lobby',l:NET.lo
 /* a change to my own side / colour / name */
 function olMeChanged(){if(NET.state!=='lobby')return;if(NET.slot===0){NET.lobby.p[0]=olFix(olMe(),0);olPush()}else{netSend({t:'me',p:olMe()});}}
 function olHint(t){const h=$('#olHint');if(h)h.textContent=t||''}
-function olError(t){NET.state='error';olRender();olHint(t);sfx('err')}
+function olError(t){loadStop();NET.state='error';olRender();olHint(t);sfx('err')}
 function olPing(){const e=$('#olPing');if(e)e.textContent=NET.rtt?'Ping '+Math.round(NET.rtt)+' ms':''}
 function olWait(on){const w=$('#netWait');if(w)w.hidden=!on}
 function olOpen(code){showPanel('online');$('#olLobby').style.cssText=$('#lobby').style.cssText;NET.state='idle';$('#olName').value=LOBBY.name;if(code){$('#olCode').value=code;olJoin()}else olRender()}
@@ -147,7 +153,7 @@ function olRender(){
   olHint(host?(L.p[1]?'Ready when you are: press Start.':'Send the code (or the invite link) to your opponent.'):'Waiting for the host to start...');
   /* map list: the host chooses */
   $('#olMaps').innerHTML=MAPS.map((M,i)=>`<button type="button" class="lbItem${i===L.map?' on':''}" data-v="${i}" ${host?'':'disabled'}><span><i style="background:${M.swatch[0]}"></i>${M.name}${M.size<64?' <em>small</em>':''}</span></button>`).join('');
-  $('#olPrev').src=mapPreview(L.map,true);
+  $('#olPrev').src=mapImage(L.map);
   $('#olRows').innerHTML=[0,1].map(i=>{const p=L.p[i],mine=i===NET.slot;
     if(!p)return `<div class="lbRow olRow"><div class="cell you">${i?'Waiting for opponent...':''}</div><div class="cell"><span class="na">-</span></div><div class="cell"><span class="na">-</span></div><div class="cell"><span class="na">${i?'Open':''}</span></div></div>`;
     const fac=mine?`<div class="cell sel"><select data-f="fac" aria-label="Your side">${FACTIONS.map((F,k)=>`<option value="${k}"${k===p.fac?' selected':''}>${F.short}</option>`).join('')}</select></div>`:`<div class="cell"><span>${FACTIONS[p.fac].short}</span></div>`;

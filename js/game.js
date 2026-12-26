@@ -95,12 +95,13 @@ function lobbyResolve(){
   act.forEach((s,k)=>{if(cols[k]==null){const c=COL_ORDER.find(c=>!used.has(c));cols[k]=c;used.add(c)}});
   return {facs,cols,corners:lobbyCorners(act),teams:act.map(s=>s.team|0),diffs:act.map(s=>s.kind==='you'?'normal':s.diff||pickDiff),credits:LOBBY.credits||2500};
 }
-/* cfg (optional): a complete match setup {seed,facs,cols,corners,teams,diffs,credits,ai} - used by online matches and tests */
-function startGame(dk,cfg){
+/* cfg (optional): a complete match setup {seed,facs,cols,corners,teams,diffs,credits,ai} - used by online matches and tests
+   res (optional): the lobby's setup as lobbyResolve() gave it to the loading screen */
+function startGame(dk,cfg,res){
   unlocked.d=unlocked.i=unlocked.v=false;mode=null;showTab("b");$('#ovTitle').hidden=true;
   document.body.classList.remove('menu');
   diffKey=dk;SANDBOX=!cfg&&pickMode==='sandbox';document.body.classList.toggle('sandbox',SANDBOX);
-  const L=cfg||lobbyResolve();newWorld(L.seed!=null?L.seed:(Date.now()^0x5bd1e995),L.facs,L);
+  const L=cfg||res||lobbyResolve();newWorld(L.seed!=null?L.seed:(Date.now()^0x5bd1e995),L.facs,L);
   document.documentElement.style.setProperty('--tc',TCOL(ME));applyThumbs();
   {const im=$('#hudEmb');im.src=emblemURL(sides[ME].fac,sides[ME].col);im.alt=FACTIONS[sides[ME].fac].name;im.hidden=false}
   for(const b of blds)if(b.side!==ME)remember(b);showPanel(null);

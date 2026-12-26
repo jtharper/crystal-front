@@ -164,6 +164,8 @@ function genMap(noPaint){
   if(!noPaint)renderTerrain();
 }
 /* top-down preview for the setup screen: the layout regenerated with a fixed seed, hill-shaded */
+/* the picture of a map for the lobby and the loading screen: the battlefield photographed from above (tools/map-photos.mjs) */
+const mapImage=mi=>'tex/maps/'+MAPS[mi].key+'.webp';
 function mapPreview(mi,noBases){
   const keep=curMap,ks=MW,kl=curLayout;curMap=MAPS[mi];setMapSize(mapSize(curMap));seed(0x51ed+mi*977);genMap(true);
   const M=curMap,L=curLayout,S=3,N=MW*S,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),img=x.createImageData(N,N),D=img.data;

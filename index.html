@@ -55,6 +55,15 @@
       <div id="sellHint" class="mhint glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 5.5v13M15.2 8.6c-.6-1-1.8-1.5-3.2-1.5-1.9 0-3.2 1-3.2 2.4 0 3.2 6.6 1.7 6.6 5 0 1.5-1.4 2.5-3.4 2.5-1.5 0-2.8-.6-3.4-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="sellTxt">Tap a building to sell it for half price</span><button class="pbtn" type="button" data-cancel>Done</button></div>
       <div hidden><span id="army"></span><button id="muteBtn" type="button"></button><button id="fsBtn" type="button"></button><button id="sideTgl" type="button"></button><div id="buildPanel"></div><div id="selPanel"></div></div>
     </div>
+    <div id="loadScr" class="ldScr" hidden aria-live="polite">
+      <img id="ldBack" class="ldBack" alt="">
+      <div class="ldBody">
+        <div class="ldMap"><img id="ldImg" alt=""><div id="ldMarks"></div></div>
+        <div class="ldInfo"><span class="ldCap">Battlefield</span><h2 id="ldName"></h2><p id="ldTag"></p><div id="ldPl"></div></div>
+      </div>
+      <div class="ldFoot"><p id="ldTip"></p><div class="ldLine"><div class="ldTrack"><i id="ldBar"></i></div><span id="ldTxt"></span></div>
+        <div class="ldBtns"><button id="ldBack2" class="lbBtn" type="button">Back</button><button id="ldGo" class="lbBtn play" type="button" hidden>Start now</button></div></div>
+    </div>
 <div id="escMenu" class="esc" hidden>
       <div class="escCard gframe" role="dialog" aria-label="Game menu">
         <div id="escMain" class="escCol">
@@ -202,6 +211,7 @@
 <script src="js/ground.js"></script>
 <script src="js/art.js"></script>
 <script src="js/scenery.js"></script>
+<script src="js/loading.js"></script>
 <script src="js/main.js"></script>
 <script src="js/lock.js"></script>
 <script src="js/diag.js"></script>

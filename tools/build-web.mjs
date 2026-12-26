@@ -43,11 +43,11 @@ for (const f of refs) {
 glb = glb.replace(/'models\/([A-Za-z0-9_]+)\.(json|jpg)'/g, (m, n, e) => `'models/${n}.${e === 'json' ? 'glb' : 'jpg'}?v=${ver[n + '.' + e]}'`);
 fs.writeFileSync(path.join(OUT, 'js', 'glb.js'), glb);
 
-// --- baked models (js/art.js): every model in ART_LIST has four files, published with a content hash in their address ---
+// --- baked models (js/art.js): every model in ART_LIST has six files, published with a content hash in their address ---
 let art = fs.readFileSync(rel('js', 'art.js'), 'utf8');
 const artList = art.match(/ART_LIST=\(([^)]*)\)/)[1].match(/[a-z0-9_]+/gi);
 const artVer = {};
-for (const k of artList) for (const f of [k + '.glb', k + '_c.webp', k + '_n.jpg', k + '_e.webp']) {
+for (const k of artList) for (const f of [k + '.glb', k + '_c.webp', k + '_n.jpg', k + '_e.webp', k + '_c2.webp', k + '_n2.jpg']) {
   const src = rel('models', f);
   if (!fs.existsSync(src)) throw new Error('missing model file ' + f);
   const b = fs.readFileSync(src);

@@ -280,7 +280,7 @@ function exitToMenu(){
 }
 $('#escResume').addEventListener('click',closeEsc);
 $('#escSound').addEventListener('click',()=>{toggleMute();syncEscSound()});
-$('#escRestart').addEventListener('click',()=>escAsk('Restart this match?',()=>{closeEsc();startGame(diffKey)}));
+$('#escRestart').addEventListener('click',()=>escAsk('Restart this match?',()=>{closeEsc();startMatch(diffKey)}));
 $('#escExit').addEventListener('click',()=>escAsk(NET.on?'Surrender and leave this match?':'Leave this match?',exitToMenu));
 $('#escNo').addEventListener('click',escBack);
 $('#escYes').addEventListener('click',()=>{const a=escAction;escBack();if(a)a()});

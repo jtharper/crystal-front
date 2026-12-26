@@ -46,7 +46,7 @@ function frameBody(now){
     while(simAcc>=TICK&&simCanStep()){simStep();simAcc-=TICK;if(++n>=15){simAcc=0;break}}
     if(simAcc>TICK*3)simAcc=TICK*3;
   }
-  if(!NODRAW)draw();
+  if(!NODRAW&&!LOADING.on)draw();
   uiT-=dt;if(uiT<=0){uiT=.1;updUI()}
 }
 resize();
@@ -73,7 +73,6 @@ else{
   /* ---------- skirmish lobby: map list / rules, start points, faction showcase, player slots ---------- */
   {
     const lob=$('#lobby'),FT=['Shielded bases and disciplined armour','Steel, spikes and stealth','Energy weapons and rift tech'];
-    const prevs=MAPS.map((M,i)=>mapPreview(i,true));
     const accent=hex=>{const c=new THREE.Color(hex),r=c.r*255|0,g=c.g*255|0,b=c.b*255|0,st=lob.style;st.setProperty('--acc',`rgb(${r},${g},${b})`);
       for(const p of [15,25,35,38,55,70])st.setProperty('--a'+p,`rgba(${r},${g},${b},${p/100})`);
       for(const p of [40,45,50,55,85])st.setProperty('--d'+p,`rgb(${r*p/100|0},${g*p/100|0},${b*p/100|0})`)};
@@ -104,7 +103,7 @@ else{
         return `<button type="button" class="smk${o>=0?' taken':''}${o===0?' you':''}${auto?' auto':''}" data-c="${c}" style="left:${(bx+.5)/N*100}%;top:${(by+.5)/N*100}%;--c:${col}" aria-label="Start point ${c+1}${o>=0?', player '+(o+1):''}">${o>=0?o+1:''}</button>`}).join('')};
     sm.addEventListener('click',e=>{const b=e.target.closest('.smk');if(!b)return;const c=+b.dataset.c,o=slots.findIndex(s=>s.kind!=='closed'&&s.corner===c);if(o===0&&slots[0].corner<0){slots[0].corner=c;saveLobby();syncMarks();return}
       if(o===0){slots[0].corner=-1}else{if(o>0)slots[o].corner=slots[0].corner;slots[0].corner=c}saveLobby();sfx('click');syncMarks()});
-    const syncMap=()=>{for(const b of ml.children)b.classList.toggle('on',+b.dataset.v===pickMap);$('#prevImg').src=prevs[pickMap];
+    const syncMap=()=>{for(const b of ml.children)b.classList.toggle('on',+b.dataset.v===pickMap);$('#prevImg').src=mapImage(pickMap);lobbyAsk(MAPS[pickMap],[pickFac,...active().map(s=>s.fac)]);
       syncMarks()};
     /* faction showcase */
     const syncArt=()=>{const pc=playerCol(),A=$('#lbArt');accent(COLORS[pc].ui||COLORS[pc].hex);document.documentElement.style.setProperty('--tc',COLORS[pc].col);
@@ -144,8 +143,8 @@ else{
   }
   $('#playBtn').addEventListener('click',()=>{audioInit();sfx('click');showPanel('setup')});
   $('#backBtn').addEventListener('click',()=>showPanel('home'));
-  $('#startBtn').addEventListener('click',()=>{audioInit();startGame(pickDiff);plRequest()});
-  $('#againBtn').addEventListener('click',()=>{audioInit();startGame(diffKey);plRequest()});
+  $('#startBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(pickDiff);plRequest()});
+  $('#againBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(diffKey);plRequest()});
   $('#menuBtn2').addEventListener('click',()=>{netReset();showPanel('home');menuScene()});
   setupPost();
   $('#escGfx').addEventListener('click',()=>{const i=GFX_LEVELS.findIndex(g=>g[0]===GFX);setGfx(GFX_LEVELS[(i+1)%GFX_LEVELS.length][0]);sfx('click')});setGfx(GFX);
