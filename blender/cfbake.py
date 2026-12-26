@@ -55,6 +55,7 @@ FACT = {
           'paint3': dict(kind='shell', col=(.17, .16, .235), col2=(.215, .15, .28), rough=.25, fin=.28, edge=.8, wear=.1, var=1), 'team': dict(col=(.80, .80, .80), col2=(.66, .66, .68), fin=1, rough=.28, edge=.5, wear=.15, streak=.1),
           'roof': dict(kind='shell', col=(.235, .27, .34), col2=(.30, .225, .38), rough=.3, fin=.32, edge=.7, wear=.1, var=1), 'wall': dict(kind='shell', col=(.40, .40, .43), col2=(.32, .29, .38), rough=.4, fin=.4, edge=.5, wear=.1, var=1)},
 }
+FACT['v']['cloth'] = dict(col=(.33, .30, .19), col2=(.25, .225, .14)); FACT['s']['cloth'] = dict(col=(.105, .10, .108), col2=(.075, .07, .075), edge=.6, rough=.8); FACT['h']['cloth'] = dict(col=(.13, .12, .165), col2=(.09, .08, .12), edge=.7, rough=.45)
 FACT['n'] = {k: dict(v) for k, v in FACT['v'].items()}
 FACT['n']['paint'].update(col=(.47, .455, .42), col2=(.38, .365, .33), streak=.8, wear=.9)
 FACT['n']['paint2'].update(col=(.31, .30, .285), col2=(.25, .235, .22), streak=.8, wear=.9)
@@ -126,8 +127,9 @@ def smart(name, fac, zdust):
     geo = t.new('ShaderNodeNewGeometry'); P, N, TN = geo.outputs['Position'], geo.outputs['Normal'], geo.outputs['True Normal']
     if name in GLOW:
         a, e = GLOW[name]
-        x = t.vec('DOT_PRODUCT', N, UPV)
-        S = dict(alb=t.mix(.35, a, (0, 0, 0)), fin=1. if name == 'glowT' else .5, rough=.35, ao=1., emi=t.mix(0., e, e), nrm=N)
+        # facets facing up and forward are brighter, with faint veins, so crystals and lamps keep their shape
+        k = t.math('MULTIPLY_ADD', t.vec('DOT_PRODUCT', TN, (.446, -.495, .745)), .36, .76); k = t.mul(k, t.ramp(t.noise(P, .9, 3), .3, .7, .86, 1.14))
+        S = dict(alb=t.mix(.35, a, (0, 0, 0)), fin=1. if name == 'glowT' else .5, rough=.25, ao=1., emi=t.vec('SCALE', e, scale=k), nrm=N)
     else:
         d = dict(BASE); d.update(COMMON.get(name, {})); d.update(FACT[fac].get(name, {}))
         if name not in COMMON and name not in FACT[fac]: raise KeyError(f'no material called {name}')
@@ -163,10 +165,10 @@ def _surface(t, d, P, N, TN, zdust):
     off = t.vec('SCALE', t.comb(rnd, t.math('FRACT', t.mul(rnd, 7.31)), t.math('FRACT', t.mul(rnd, 3.17))), scale=37.)
     Pj = t.vec('ADD', P, off)
     n1 = t.noise(Pj, .11, 3); n2 = t.noise(P, .55, 5, .6); n3 = t.noise(P, 2.6, 4, .6)
-    bev = t.new('ShaderNodeBevel', {'Radius': d['br']}, samples=6).outputs[0]
+    bev = t.new('ShaderNodeBevel', {'Radius': d['br']}, samples=4).outputs[0]
     edge = t.ramp(t.inv(t.vec('DOT_PRODUCT', bev, N)), .008, .10)
-    aoT = t.new('ShaderNodeAmbientOcclusion', {'Distance': 1.1}, samples=6).outputs['AO']
-    aoB = t.new('ShaderNodeAmbientOcclusion', {'Distance': 9.}, samples=8).outputs['AO']
+    aoT = t.new('ShaderNodeAmbientOcclusion', {'Distance': 1.1}, samples=4).outputs['AO']
+    aoB = t.new('ShaderNodeAmbientOcclusion', {'Distance': 9.}, samples=6).outputs['AO']
     convex = t.mul(edge, t.ramp(aoT, .5, .85))
     side = t.inv(t.ramp(az, .35, .8))
     # flat 2D coordinates on the main face direction
@@ -480,7 +482,7 @@ def do_bake(A, H, L):
     for o in L.values(): o.hide_render = False
     b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = A.ex; b.max_ray_distance = A.ex * 2.2; b.margin = 0; b.use_clear = False
     has_e = any(p.mat in cfart_glow() or p.mat == 'crystal' for p in A.pieces)
-    for ps, spp, w in (('A', 5, W), ('B', 5, W), ('N', 4, W)) + ((('E', 3, W),) if has_e else ()) + (('P', 1, A.size // 2), ('T', 1, A.size // 2)):
+    for ps, spp, w in (('A', 3, W), ('B', 3, W), ('N', 3, W)) + ((('E', 2, W),) if has_e else ()) + (('P', 1, A.size // 2), ('T', 1, A.size // 2)):
         t = time.time(); img = bpy.data.images.new(ps, w, w, alpha=True, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; img.generated_color = (0, 0, 0, 0)
         node.image = img; use_pass(ps); sc.cycles.samples = spp
         for part, lo in L.items():
@@ -600,7 +602,7 @@ def export(A, L, info):
     return total
 
 
-def render_preview(A, path, H, views=((38, 54),), size=(960, 720), team=(.12, .37, .82), spp=20):
+def render_preview(A, path, H, views=((38, 54),), size=(840, 630), team=(.12, .37, .82), spp=10):
     """quick look at the detailed version from the game's camera angle"""
     sc = bpy.context.scene; use_pass('V')
     for m, t, *_ in PASS.values(): t.n['TEAMC'].outputs[0].default_value = (*team, 1)

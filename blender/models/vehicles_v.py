@@ -12,6 +12,11 @@ def gear(a, L, w, y, z=4.6, r=3.0, road=5, rr=2.1, x0=0, zr=None):
         for x in (-L / 2 + r + x0, L / 2 - r + x0): a.wheel(r - .8, w * .74, (x, y + w * .1, z), hub='dark', tyre=None, seg=14)
 
 
+def side_text(a, txt, size, x, y, z, mat='white'):
+    """the same lettering on the left and right side of a vehicle, readable on both"""
+    a.text(txt, size, (x, y, z), (90, 0, 180), mat); a.text(txt, size, (x, -y, z), (90, 0, 0), mat)
+
+
 def headlight(a, at, r=.75, rot=(0, 72, 0)):
     a.lamp(r, at, rot, 'glowW', 'dark', .8, 1.2)
     with a.at(*at, *rot), a.hi():
@@ -207,12 +212,13 @@ def mlrs_v():
     with a.sym():
         with a.at(10.6, 10.5, 6.0):
             a.box(6.4, .6, 7.4, mat='team', ch=.2)
-            with a.hi(): a.box(4.4, .8, 2.4, (0, 0, 4.4), 'glass'); a.box(1.2, .9, .3, (-2, 0, 3.4), 'steel'); a.text('J-4', 1.8, (0, .32, 1.8), (90, 0, 180), 'white')
+            with a.hi(): a.box(4.4, .8, 2.4, (0, 0, 4.4), 'glass'); a.box(1.2, .9, .3, (-2, 0, 3.4), 'steel')
         # wheel arches
         for x in (13.2, -4.2, -12.6): a.prism([(x - 4.6, 5.6), (x - 3.4, 8.2), (x + 3.4, 8.2), (x + 4.6, 5.6), (x + 4.2, 5.4), (x + 3.0, 7.4), (x - 3.0, 7.4), (x - 4.2, 5.4)], 5, (0, 10.6, 0), mat='paint2', ch=0)
         headlight(a, (20.0, 7.4, 6.4), .85, (0, 88, 0)); a.box(1.4, 3.0, 2.0, (4.8, 10, 4.6), 'paint2', ch=.25); a.drum(1.5, 5.4, (1.4, 10.4, 4.8), 'steel', (0, 90, 0))
         a.exhaust(.6, 9.5, (5.6, 8.6, 6.8))
         with a.hi(): a.torus(.7, .2, (20.7, 4.6, 5.6), 'steel', 14, 6, (90, 0, 0)); a.box(.5, 1.6, 2.4, (18.8, 11.2, 9.8), 'dark', ch=.1)
+    side_text(a, 'J-4', 1.9, 10.6, 10.82, 7.8)
     a.box(1.6, 16, 2.6, (21, 0, 4.2), 'dark', ch=.4); a.haz(.12, 14, (21.84, 0, 5.4), (0, 90, 0), h=.1)
     # flat bed with stabilisers
     a.box(24, 17.4, 2.2, (-5.4, 0, 6.9), 'paint', ch=.3); a.box(3.0, 20.4, 3.6, (-17.2, 0, 4.2), 'paint2', ch=.4)
@@ -299,8 +305,9 @@ def arty_v():
         with a.sym():
             a.prism([(6.6, 1.4), (7.4, 3.8), (4.0, 9.2), (-8.4, 10.2), (-11.8, 9.0), (-12.4, 3.0), (-11.0, 1.4)], .9, (0, 8.7, 0), mat='team', ch=.3)
             with a.at(0, 9.2, 0), a.hi():
-                a.boltline((-10, .0, 8.6), (3.4, .0, 8.2), 6, .26, .1); [a.box(.2, .1, 6.6, (x, 0, 2.2), 'black') for x in (-7.6, -2.8, 2.0)]; a.box(3, .3, 4.4, (-5.2, 0, 3.0), 'team', ch=.1); a.text('L-15', 2.4, (4.6, .03, 4.8), (90, 0, 180), 'white')
+                a.boltline((-10, .0, 8.6), (3.4, .0, 8.2), 6, .26, .1); [a.box(.2, .1, 6.6, (x, 0, 2.2), 'black') for x in (-7.6, -2.8, 2.0)]; a.box(3, .3, 4.4, (-5.2, 0, 3.0), 'team', ch=.1)
             smoke_tubes(a, (5.4, 7.2, 9.6), 3, (0, 0, 20)); a.box(3, 1.2, 1.6, (-13.2, 6, 5.4), 'dark', ch=.2)
+        side_text(a, 'L-15', 2.6, -5.2, 9.52, 5.2)
         a.box(5.4, 7.4, 7.4, (7.0, 0, 2.6), 'dark', ch=.6)
         with a.at(5.0, 0, 6.6, ry=-20.5):
             a.box(9, 5.0, 5.0, (4.4, 0, -2.5), 'paint2', ch=.6); a.cx(2.1, 5, (10, 0, 0), 'dark', seg=16, ch=.3)
