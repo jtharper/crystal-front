@@ -177,7 +177,12 @@ function genMap(noPaint){
   while(q.length){const c=q.pop(),cx=c%MW,cy=(c/MW)|0;for(let k=0;k<4;k++){const nx=cx+DX[k],ny=cy+DY[k];if(nx<0||ny<0||nx>=MW||ny>=MH)continue;const ni=ny*MW+nx;if(!occ[ni]&&!seen[ni]){seen[ni]=1;q.push(ni)}}}
   if(!ent.slice(1).every(([a,b])=>seen[b*MW+a])){for(const [bx,by] of ent)for(let t=0;t<=1;t+=.005){const cx=Math.round(bx+(MW/2-bx)*t),cy=Math.round(by+(MH/2-by)*t);
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=cx+dx,y=cy+dy;if(x<1||y<1||x>=MW-1||y>=MH-1)continue;ter[y*MW+x]=0;occ[y*MW+x]=0}}}
-  genHeights([...clear,...BLOCKS.map(([x,y,w,h])=>[x+w/2,y+h/2,3]),...BRIDGES.flatMap(b=>[[b.ax/T,b.az/T,1.2],[b.bx/T,b.bz/T,1.2]])]);
+  /* a pond lies in a hollow, not at the bottom of a shaft. One that ended up on a hill would be an obstacle that nobody can see */
+  const ponds=[];if(!M.chasm){const seen=new Uint8Array(MW*MH);for(let i=0;i<MW*MH;i++){if(ter[i]!==2||seen[i])continue;const L=[i];seen[i]=1;let X=0,Y=0;
+    for(let n=0;n<L.length;n++){const c=L[n];X+=c%MW+.5;Y+=(c/MW|0)+.5;for(const e of [1,-1,MW,-MW]){const k=c+e;if((ter[k]===2||ter[k]===5)&&!seen[k]&&Math.abs(k%MW-c%MW)<2){seen[k]=1;L.push(k)}}}
+    X/=L.length;Y/=L.length;if(HILLS.some(h=>Math.hypot(X-h[0],Y-h[1])<h[2]+3)){for(const c of L){ter[c]=0;occ[c]=0}continue}
+    const r=Math.max(...L.map(c=>Math.hypot(c%MW+.5-X,(c/MW|0)+.5-Y)));if(r<5.5)ponds.push([X,Y,r+1])}}
+  genHeights([...clear,...ponds,...BLOCKS.map(([x,y,w,h])=>[x+w/2,y+h/2,3]),...BRIDGES.flatMap(b=>[[b.ax/T,b.az/T,1.2],[b.bx/T,b.bz/T,1.2]])]);
   /* how high the road lies on a bridge (looks only). Where the far end lies in the water and land only beside it, a landing stage fills the gap
      (b.quay, scenery.js) and the bridge proper stops before it, or at the bank before that: b.vis is the length of the bridge as drawn */
   for(const b of BRIDGES){const at=u=>hAt(b.ax+b.dx*u,b.az+b.dz*u);b.hA=Math.max(at(0),0);b.hB=Math.max(at(b.len),0);b.vis=b.len;b.quay=!curMap.chasm&&at(b.len+T)<-3;

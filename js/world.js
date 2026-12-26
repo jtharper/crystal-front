@@ -15,8 +15,10 @@ function buildOutland(){
   const N=Math.round((WW+2*OEXT)/T);
   const geo=new THREE.PlaneGeometry(WW+2*OEXT,WH+2*OEXT,N,N);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
   const p=geo.attributes.position,uv=geo.attributes.uv;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),inside=x>1&&x<WW-1&&z>1&&z<WH-1;p.setY(i,inside?(CHW?-CH_D-60:hAt(x,z)-10):outH(x,z));uv.setXY(i,uv.getX(i)*N/2,uv.getY(i)*N/2)}
+  const ins=[];for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),inside=x>1&&x<WW-1&&z>1&&z<WH-1;if(inside)ins.push(i);p.setY(i,inside?hAt(x,z):outH(x,z));uv.setXY(i,uv.getX(i)*N/2,uv.getY(i)*N/2)}
   geo.computeVertexNormals();groundPlain(geo);
+  /* under the battlefield it only has to stay out of sight, even below a river bank between two of its points */
+  for(const i of ins){let a=1e9,b=-1e9;for(let k=0;k<9;k++){const h=hAt(p.getX(i)+(k%3-1)*T,p.getZ(i)+((k/3|0)-1)*T);a=Math.min(a,h);b=Math.max(b,h)}p.setY(i,CHW?-CH_D-60:a-10-(b-a)/2)}
   const ground=new THREE.Mesh(geo,groundMat(0));ground.receiveShadow=true;world.add(ground);noMirror.push(ground);
 }
 function terrainGeo(){
@@ -24,6 +26,8 @@ function terrainGeo(){
   /* points close to the rim of a plateau move onto it, so that the ground drops sharply behind the cliff pieces */
   const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i);for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(Math.abs(d-R)<23&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-1:R+3)/d;x=h[0]*T+dx*q;z=h[1]*T+dz*q;break}}
     p.setXYZ(i,x,cG(x,z),z)}
+  /* straight from tile to tile along the edge of the map, where the country around it begins */
+  const W=MW*2,mid=(i,d)=>p.setY(i,(p.getY(i-d)+p.getY(i+d))/2);for(let i=1;i<W;i+=2){mid(i,1);mid(MH*2*(W+1)+i,1)}for(let j=1;j<MH*2;j+=2){mid(j*(W+1),W+1);mid(j*(W+1)+W,W+1)}
   geo.computeVertexNormals();groundPlain(geo);return geo;
 }
 /* a level piece of ground where D is above L, in squares of 16 units, cut off along its edge. y(x,z): its height */

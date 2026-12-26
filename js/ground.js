@@ -263,11 +263,13 @@ const G_MAIN=`
  /* worn slabs under a base */
  }
  if(rW<.999)gLay(sW,7,gp/${G_SLAB}.,gx*${(G_TILE/G_SLAB).toFixed(4)},gy*${(G_TILE/G_SLAB).toFixed(4)});
- /* bare rock on steep ground, laid on from the side */
- {float st=smoothstep(.10,.24,1.-gn.y+(nB.g-.5)*.10);if(st>.12&&rW<.999){vec3 px=dFdx(vCfW)/${G_TILE}.,py=dFdy(vCfW)/${G_TILE}.,q=vCfW/${G_TILE}.;vec2 a=abs(gn.xz);a=pow(a,vec2(4.));a/=a.x+a.y+1e-4;
+ /* bare rock on steep ground, laid on from the sides and from above. fn: how the surface really lies; gn is smoothed across the
+    edge of a cliff, and going by gn alone would smear the picture there */
+ {float st=smoothstep(.10,.24,1.-gn.y+(nB.g-.5)*.10);if(st>.12&&rW<.999){vec3 px=dFdx(vCfW)/${G_TILE}.,py=dFdy(vCfW)/${G_TILE}.,q=vCfW/${G_TILE}.,fn=abs(normalize(cross(px,py))),a=(pow(abs(gn),vec3(4.))+.02)*smoothstep(.2,.55,fn);a/=a.x+a.y+a.z+1e-4;
    vec4 c=vec4(0.);vec3 b=vec3(0.);
    if(a.x>.04){c+=textureGrad(uGC,vec3(q.z,-q.y,uGL[8]),vec2(px.z,-px.y),vec2(py.z,-py.y))*a.x;vec2 n=textureGrad(uGN,vec3(q.z,-q.y,uGL[8]),vec2(px.z,-px.y),vec2(py.z,-py.y)).rg*2.-1.;b+=vec3(0.,-n.y,n.x)*a.x;}
-   if(a.y>.04){c+=textureGrad(uGC,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y))*a.y;vec2 n=textureGrad(uGN,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y)).rg*2.-1.;b+=vec3(n.x,-n.y,0.)*a.y;}
+   if(a.z>.04){c+=textureGrad(uGC,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y))*a.z;vec2 n=textureGrad(uGN,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y)).rg*2.-1.;b+=vec3(n.x,-n.y,0.)*a.z;}
+   if(a.y>.04){c+=textureGrad(uGC,vec3(q.xz,uGL[8]),px.xz,py.xz)*a.y;vec2 n=textureGrad(uGN,vec3(q.xz,uGL[8]),px.xz,py.xz).rg*2.-1.;b+=vec3(n.x,0.,n.y)*a.y;}
    float k=gMix(st,c.a);gC=mix(gC,c.rgb*uGT[8].rgb,k);gB=mix(gB,b*.8,k);gH=mix(gH,c.a,k);gR=mix(gR,uGT[8].a,k);}}
  if(rW>.01){float k=gMix(rW,rC.a);gC=mix(gC,rC.rgb*uGT[9].rgb,k);gB=mix(gB,vec3(rN.x,0.,rN.y)*.8,k);gH=mix(gH,rC.a,k);gR=mix(gR,uGT[9].a,k);gE*=1.-k;}
  /* slow changes of tone and colour over the land; darker, damper ground close to rocks and trees */
