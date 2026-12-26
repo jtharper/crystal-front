@@ -152,7 +152,9 @@ function buildRocks(){
   for(let i=0;i<170;i++){const x=-760+sr()*(WW+1520),z=-760+sr()*(WH+1520),d=outDist(x,z);if(d<40||d>760||sr()>Math.exp(-d/420)+.15)continue;const n=sr()<.35?['m1','m2']:['b1','b2','r1','r2','r3'],s=1+sr()*(.4+d/600);add(R,srPick(n),scAt(x,outH(x,z)-3*s,z,sr()*6.28,s,s*(.8+sr()*.5)))}
   stonePut('m_rocks',R,{cast:true});stonePut('m_mesa',W,{cast:true})}
 /* ---- trees ---- */
-function treeAt(by,x,y,z,s){const S=scnMap(curMap).t,k='t_'+srWeigh(S),v='v'+(1+((sr()*3)|0)),c=scTone(.84,1.14);plantAdd(by,k,v,{m:scAt(x,y,z,sr()*6.283,s,s*(.92+sr()*.2)),col:c})}
+/* bare trees are grey and weathered, or they would vanish in front of the sand */
+const DEADWOOD=new THREE.Color(.56,.57,.62);
+function treeAt(by,x,y,z,s){const S=scnMap(curMap).t,k='t_'+srWeigh(S),v='v'+(1+((sr()*3)|0)),c=scTone(.84,1.14);if(k==='t_dead')c.multiply(DEADWOOD);plantAdd(by,k,v,{m:scAt(x,y,z,sr()*6.283,s,s*(.92+sr()*.2)),col:c})}
 function buildTrees(){
   srSeed(8101+MW);const by={},sc=curMap.tree==='dead'?1.25:1.62;
   for(let i=0;i<MW*MH;i++){if(ter[i]!==3)continue;const tx=i%MW,ty=(i/MW)|0,n=sr()<.28?2:1;for(let k=0;k<n;k++){const x=(tx+.16+sr()*.68)*T,z=(ty+.16+sr()*.68)*T;treeAt(by,x,hAt(x,z)-.6,z,sc*(.78+sr()*.5))}}
@@ -166,21 +168,21 @@ function buildTrees(){
 /* ---- crystals: bundles of slanted, pointed columns that burst out of the ground, and splinters in between ----
    cr: distance to the left and right edge of the face and to the shoulder where the point begins, and a random number per face;
    crh: how far up its own column a point lies. CBIG bundles and the rest splinters per tile; the bundles come in CVAR shapes */
-const CBIG=3,CPER=CBIG+9,CVAR=3;
+const CBIG=3,CPER=CBIG+7,CVAR=3;
 function shardMaker(sd){const pos=[],nor=[],cr=[],hh=[],A=new THREE.Vector3(),B=new THREE.Vector3(),N=new THREE.Vector3(),rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
   const tri=(P,C,r,h)=>{A.subVectors(P[1],P[0]);B.subVectors(P[2],P[0]);N.crossVectors(A,B).normalize();for(let k=0;k<3;k++){pos.push(P[k].x,P[k].y,P[k].z);nor.push(N.x,N.y,N.z);cr.push(C[k][0],C[k][1],C[k][2],r);hh.push(h?Math.max(0,P[k].y/h):.5)}};
   /* place, radius, height, lean, number of sides, turn, how slanted the point is */
-  const shard=(ox,oz,r,h,lx,lz,n,ph,tx)=>{const sh=.56+rn()*.16,at=(a,rr,y)=>new THREE.Vector3(ox+lx*y+Math.cos(a)*rr,y,oz+lz*y+Math.sin(a)*rr),an=[],top=[],bot=[];for(let i=0;i<n;i++){const a=ph+(i+(rn()-.5)*.45)/n*6.2832,w=r*(.86+rn()*.28);an.push(a);bot.push(at(a,w*.74,0));top.push(at(a,w,h*(sh+Math.cos(a-ph)*tx*.14)))}
+  const shard=(ox,oz,r,h,lx,lz,n,ph,tx)=>{const sh=.70+rn()*.15,at=(a,rr,y)=>new THREE.Vector3(ox+lx*y+Math.cos(a)*rr,y,oz+lz*y+Math.sin(a)*rr),an=[],top=[],bot=[];for(let i=0;i<n;i++){const a=ph+(i+(rn()-.5)*.45)/n*6.2832,w=r*(.86+rn()*.28);an.push(a);bot.push(at(a,w*.90,0));top.push(at(a,w,h*(sh+Math.cos(a-ph)*tx*.10)))}
     const tip=at(ph,r*.42*tx,h);for(let i=0;i<n;i++){const j=(i+1)%n,q=rn();tri([bot[i],top[i],top[j]],[[0,1,1],[0,1,0],[1,0,0]],q,h);tri([bot[i],top[j],bot[j]],[[0,1,1],[1,0,0],[1,0,1]],q,h);tri([top[i],tip,top[j]],[[0,1,0],[0,0,1],[1,0,0]],rn(),h)}};
   const geo=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('cr',new THREE.Float32BufferAttribute(cr,4));g.setAttribute('crh',new THREE.Float32BufferAttribute(hh,1));return g};
   return {rn,tri,shard,geo}}
 /* a bundle: tall ones in the middle, rings that lean outwards, splinters around the foot. One unit high */
 function bundleGeo(v){return gk('bundle'+v,()=>{const S=shardMaker(211+v*97),rn=S.rn,u=(a,b)=>a+rn()*(b-a);
   const ring=(n,d0,d1,l0,l1,h0,h1,r0,r1,k)=>{const o=rn()*6.28;for(let i=0;i<n;i++){const a=o+(i+(rn()-.5)*.75)/n*6.2832,d=u(d0,d1),l=u(l0,l1),b=a+(rn()-.5)*.5;S.shard(Math.cos(a)*d,Math.sin(a)*d,u(r0,r1),u(h0,h1),Math.cos(b)*l,Math.sin(b)*l,k,rn()*6.28,.9)}};
-  S.shard(0,0,.112,1,u(-.10,.10),u(-.10,.10),6,rn()*6.28,1);ring(2+v%2,.10,.16,.04,.20,.60,.86,.070,.100,6);ring(5,.12,.24,.18,.46,.36,.66,.050,.078,5);ring(6,.22,.38,.30,.74,.18,.40,.034,.056,5);ring(5,.34,.52,.1,.7,.07,.17,.026,.046,4);return S.geo()})}
+  S.shard(0,0,.128,1,u(-.09,.09),u(-.09,.09),6,rn()*6.28,1);ring(3+v%2,.15,.22,.03,.17,.52,.88,.080,.112,6);ring(4,.24,.36,.12,.38,.26,.54,.056,.086,6);ring(5,.34,.54,.06,.46,.08,.24,.034,.058,5);return S.geo()})}
 /* three splinters */
 function splintGeo(){return gk('splint',()=>{const S=shardMaker(5);S.shard(0,0,.13,1,.10,.05,5,.3,1);S.shard(.20,.08,.095,.66,.30,.10,5,1,.9);S.shard(-.15,.18,.080,.50,-.30,.28,4,2,.8);return S.geo()})}
-const crysMt=()=>{const ice=curMap.ice,m=new THREE.MeshStandardMaterial({envMapIntensity:ice?.40:.85,color:ice?0xa4b2a6:0xffffff,emissive:0x0fb52a,emissiveIntensity:.5,roughness:.13,metalness:.02});m.onBeforeCompile=crystalCompile;m.customProgramCacheKey=()=>'crystal';return m};
+const crysMt=()=>{const ice=curMap.ice,m=new THREE.MeshStandardMaterial({envMapIntensity:ice?.34:.55,color:ice?0xb4c0b4:0xffffff,emissive:0x2cc22a,emissiveIntensity:.62,roughness:.13,metalness:.02});m.onBeforeCompile=crystalCompile;m.customProgramCacheKey=()=>'crystal';return m};
 /* what a harvester carries: a heap of shards in its hopper. World.js raises it with the load */
 function addHeap(g,x){
   const q=gk('heap',()=>{const S=shardMaker(77),L=[],v=(a,b,c)=>new THREE.Vector3(a,b,c),n=[[.5,.5,.5],[.5,.5,.5],[.5,.5,.5]];S.tri([v(-8,.5,-6.4),v(-8,.5,6.4),v(8,.5,6.4)],n,.3);S.tri([v(-8,.5,-6.4),v(8,.5,6.4),v(8,.5,-6.4)],n,.3);
@@ -191,7 +193,7 @@ function crysMat(i,k,a,out){
   const tx=i%MW,ty=(i/MW)|0,sc=.35+Math.min(1,a/(cryMax?cryMax[i]||700:700))*.65,h=((i*2654435761+k*40503+977)>>>0),r01=v=>((h>>>v)%1000)/1000,big=k<CBIG,e=crysRim[i];
   /* one tall bundle near the middle, two lower ones beside it, splinters all over; lower towards the rim of the field */
   const an=big?k*2.5+((i*7919)%628)/100+r01(3)*.6:k*2.4+r01(3)*.9,dist=k===0?r01(7)*7:big?10+r01(7)*6:4+Math.sqrt((k-CBIG+.5)/(CPER-CBIG))*13+r01(7)*3,tilt=big?r01(13)*.20:.10+r01(11)*.45;
-  const ht=(k===0?18+r01(9)*r01(6)*20:big?9+r01(5)*r01(8)*14:2.8+r01(5)*r01(8)*5.6)*sc*(big?e:.6+.4*e),wd=big?ht*(.82+r01(15)*.36)+3*sc:ht*(.85+r01(15)*.5)+.6;
+  const ht=(k===0?20+r01(9)*r01(6)*22:big?9+r01(5)*r01(8)*15:2.8+r01(5)*r01(8)*5.6)*sc*(big?e:.6+.4*e),wd=big?ht*(.60+r01(15)*.34)+3.4*sc:ht*(.70+r01(15)*.45)+.6;
   const px=tx*T+16+Math.cos(an)*dist,pz=ty*T+16+Math.sin(an)*dist;
   _v3.set(Math.sin(an),0,-Math.cos(an));_q.setFromAxisAngle(_v3,tilt);const qb=new THREE.Quaternion().setFromAxisAngle(_Y,r01(2)*6.28);_q.multiply(qb);
   _p.set(px,hAt(px,pz)-.6,pz);_s.set(wd,ht,wd);return out.compose(_p,_q,_s)}
@@ -202,7 +204,7 @@ function buildCrystals(){
   for(let i=0;i<MW*MH;i++)if(cry[i]>0){crysList.push(i);let n=0;const x=i%MW,y=i/MW|0;for(let b=-2;b<3;b++)for(let a=-2;a<3;a++)n+=at(x+a,y+b);crysRim[i]=.50+.62*Math.min(1,n/23)}crysLast=null;
   /* every shape is a batch of its own: slot n of the fields lies in batch V[n] at place S[n] */
   const N=crysList.length*CPER,V=new Uint8Array(N),S=new Int32Array(N),L=Array.from({length:CVAR+1},()=>[]);let n=0;
-  for(const i of crysList)for(let k=0;k<CPER;k++,n++){const h=((i*2654435761+k*40503+977)>>>0),t=((h>>>6)%1000)/1000,v=V[n]=k<CBIG?(h>>>9)%CVAR:CVAR;S[n]=L[v].length;L[v].push({m:crysMat(i,k,700,new THREE.Matrix4()),col:new THREE.Color(.60+t*.60,.84+t*.24,.70+(1-t)*.70),hide:true})}
+  for(const i of crysList)for(let k=0;k<CPER;k++,n++){const h=((i*2654435761+k*40503+977)>>>0),t=((h>>>6)%1000)/1000,v=V[n]=k<CBIG?(h>>>9)%CVAR:CVAR;S[n]=L[v].length;L[v].push({m:crysMat(i,k,700,new THREE.Matrix4()),col:new THREE.Color(.60+t*.60,.84+t*.24,.70+(1-t)*.70).multiplyScalar(k<CBIG?1:.60),hide:true})}
   const cm=crysMt(),B=L.map((l,v)=>l.length?instBatch(v<CVAR?bundleGeo(v):splintGeo(),cm,l,{cast:v<CVAR}):null);crysM={material:cm,set(n,m){B[V[n]].set(S[n],m)}};crysMist()}
 /* green vapour that creeps between the crystals of a field: two thin sheets over the ground, seen where the field still stands */
 const MISTU={uK:{value:.3},uC:{value:new THREE.Color(.16,.52,.24)}};

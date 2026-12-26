@@ -828,6 +828,8 @@ body.desk.metal #tray .bt,body.desk.metal .sbPort,body.desk.metal .sbU img,body.
 body.desk.metal #tray .bt.locked{background:linear-gradient(rgba(6,7,7,.74),rgba(6,7,7,.74)),var(--m-cam) 50% 30%/cover}
 body.desk.metal #tray .bt img{inset:2% 4% 19%;width:92%;height:79%}
 body.desk.metal.tall #tray .bt img{inset:2% 5% 15%;width:90%;height:83%}
+body.desk.metal.tall #tray .bt{height:clamp(88px,calc((var(--eh) - 548px)/4),129px)}
+body.desk.metal #tray .bt .nm{padding-left:9px}
 body.desk.metal #tray .bt::after{content:"";position:absolute;inset:0;border:0 solid transparent;border-image:var(--m-card) 32/16px stretch;box-shadow:inset 0 0 12px 3px rgba(0,0,0,.55);pointer-events:none}
 body.desk.metal #tray .bt .nm{border:0;padding-bottom:8px;background:linear-gradient(0deg,rgba(3,4,4,.95) 30%,rgba(3,4,4,.62) 74%,transparent)}
 body.desk.metal #tray .bt .cs{top:7px;right:8px;background:rgba(0,0,0,.62);border-radius:2px}

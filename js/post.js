@@ -151,9 +151,9 @@ function postResize(){
   if(fxaaPass)fxaaPass.material.uniforms.resolution.value.set(1/(W*pr),1/(H*pr));if(gradePass)gradePass.uniforms.uPx.value.set(1/(W*pr),1/(H*pr));
 }
 /* the mood of every map: tint of the lights, tint of the shadows, saturation, contrast */
-const LOOKS={valley:[[1.05,1.01,.92],[.90,.97,1.12],1.06,.42],dunes:[[1.07,1,.88],[.97,.95,1.06],1.04,.44],frost:[[.99,1.01,1.04],[.85,.95,1.16],.96,.40],canyon:[[1.08,.98,.87],[.98,.92,1.05],1.05,.46],
-  delta:[[1.03,1.02,.93],[.87,.99,1.10],1.08,.42],bowl:[[1.07,.99,.87],[.98,.94,1.05],1.02,.46],cross:[[1.03,1.01,.95],[.88,.96,1.12],.98,.44],oasis:[[1.08,1.01,.86],[.92,.97,1.09],1.08,.42],
-  crater:[[1.05,.97,.91],[.98,.91,1.06],.96,.50],lake:[[1.03,1.01,.95],[.86,.96,1.16],1.08,.42],sea:[[1.08,1.01,.87],[.95,.96,1.08],1.04,.42]};
+const LOOKS={valley:[[1.05,1.01,.92],[.90,.97,1.12],1.06,.42],dunes:[[1.05,1,.92],[.95,.95,1.08],1.0,.44],frost:[[.99,1.01,1.04],[.85,.95,1.16],.96,.40],canyon:[[1.06,.98,.90],[.96,.92,1.08],1.0,.46],
+  delta:[[1.03,1.02,.93],[.87,.99,1.10],1.08,.42],bowl:[[1.05,.99,.91],[.95,.94,1.08],.98,.46],cross:[[1.03,1.01,.95],[.88,.96,1.12],.98,.44],oasis:[[1.05,1.01,.91],[.91,.97,1.10],1.04,.42],
+  crater:[[1.04,.97,.92],[.96,.91,1.09],.94,.50],lake:[[1.03,1.01,.95],[.86,.96,1.16],1.08,.42],sea:[[1.05,1.01,.92],[.93,.96,1.10],1.0,.42]};
 /* weather and night change it */
 function postGrade(){
   if(!gradePass)return;const u=gradePass.uniforms,L=LOOKS[curMap.key]||LOOKS.valley,nt=pickWx==='night',st=pickWx==='storm',m=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);

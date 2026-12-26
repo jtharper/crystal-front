@@ -17,18 +17,18 @@ const GMAPS={
   delta:Object.assign({a:['grass',.84,.95,.80,.95],b:['dry',.80,.90,.76,.95],c:['dirt',.76,.80,.82,.92],mix:[.56,.62]},G_WET),
   cross:Object.assign({a:['dry',1,.96,.84,.95],b:['grass',1.02,.93,.80,.95],c:['dirt',.98,.96,.92,.95],mix:[.50,.58]},G_WET),
   lake:Object.assign({a:['grass',.98,1,.80,.95],b:['dry',.95,.98,.82,.95],c:['dirt',.92,.93,.90,.95],mix:[.55,.63]},G_WET),
-  dunes:{a:['sand',.92,.88,.82,.94],b:['crack',.95,.92,.86,.95],c:['dirt',1.16,1.10,1,.95],mix:[.50,.62],g:['gravel',1.12,1.0,.84,.93],m:['dirt',.92,.86,.76,.9],f:['dirt',1,.95,.82,.95],k:['rock',1.22,1.04,.82,.95]},
-  bowl:{a:['crack',1.0,.90,.78,.95],b:['sand',.95,.86,.75,.94],c:['dirt',1.22,1.10,.95,.95],mix:[.50,.60],g:['gravel',1.15,.98,.80,.93],m:['dirt',.92,.86,.76,.9],f:['dirt',1,.95,.82,.95],k:['rock',1.25,1.02,.78,.95]},
-  sea:{a:['sand',.95,.88,.78,.94],b:['sand',.86,.78,.68,.94],c:['crack',.98,.90,.80,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.84,.93],m:['dirt',.95,.90,.80,.9],f:['dry',1,.95,.82,.95],k:['rock',1.25,1.05,.82,.95]},
+  dunes:{a:['sand',.89,.88,.90,.94],b:['crack',.92,.92,.94,.95],c:['dirt',1.10,1.09,1.09,.95],mix:[.50,.62],g:['gravel',1.07,1.0,.91,.93],m:['dirt',.90,.87,.82,.9],f:['dirt',1.20,1.15,1.07,.95],k:['rock',1.16,1.05,.91,.95]},
+  bowl:{a:['crack',.96,.90,.86,.95],b:['sand',.92,.86,.82,.94],c:['dirt',1.15,1.10,1.04,.95],mix:[.50,.60],g:['gravel',1.09,.98,.87,.93],m:['dirt',.90,.87,.82,.9],f:['dirt',1.20,1.14,1.05,.95],k:['rock',1.18,1.03,.87,.95]},
+  sea:{a:['sand',.92,.88,.86,.94],b:['sand',.83,.78,.75,.94],c:['crack',.95,.90,.88,.95],mix:[.54,.60],g:['gravel',1.07,1.0,.91,.93],m:['dirt',.92,.90,.86,.9],f:['dry',.97,.95,.88,.95],k:['rock',1.18,1.05,.90,.95]},
   frost:{a:['snow',.90,.92,.95,.82],b:['dirt',.98,1.12,1.36,.92],c:['dry',.84,.92,1.12,.95],mix:[.80,.80],g:['gravel',.96,1.02,1.10,.9],m:['gravel',.92,1.02,1.14,.8],f:['snow',.84,.87,.92,.85],k:['rock',.90,.95,1.02,.93]},
-  canyon:{a:['dirt',1.05,.90,.79,.95],b:['crack',.86,.77,.69,.95],c:['gravel',.98,.84,.75,.94],mix:[.54,.60],g:['gravel',1.02,.81,.69,.94],m:['dirt',.92,.72,.58,.92],f:['dry',.98,.86,.68,.95],k:['rock',1.14,.91,.77,.95]},
-  crater:{a:['dirt',1.02,.80,.68,.95],b:['crack',.80,.66,.57,.95],c:['gravel',.94,.75,.66,.94],mix:[.50,.62],g:['gravel',1.02,.74,.62,.94],m:['gravel',.94,.75,.66,.94],f:['dirt',.95,.76,.62,.95],k:['rock',1.18,.80,.62,.95]},
-  oasis:{a:['sand',.94,.89,.79,.94],b:['dry',1.12,1.05,.82,.95],c:['crack',1.02,.95,.84,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.82,.93],m:['mud',1.35,1.25,1.0,.75],f:['grass',1.05,1.0,.78,.95],k:['rock',1.26,1.06,.82,.95]}
+  canyon:{a:['dirt',1.0,.90,.84,.95],b:['crack',.83,.77,.74,.95],c:['gravel',.94,.84,.80,.94],mix:[.54,.60],g:['gravel',.97,.82,.75,.94],m:['dirt',.88,.73,.64,.92],f:['dry',.95,.86,.74,.95],k:['rock',1.08,.91,.82,.95]},
+  crater:{a:['dirt',.96,.79,.71,.95],b:['crack',.77,.66,.60,.95],c:['gravel',.89,.74,.68,.94],mix:[.50,.62],g:['gravel',.96,.74,.66,.94],m:['gravel',.89,.74,.68,.94],f:['dirt',.91,.76,.66,.95],k:['rock',1.10,.80,.67,.95]},
+  oasis:{a:['sand',.91,.89,.87,.94],b:['dry',1.04,1.04,.90,.95],c:['crack',.98,.95,.91,.95],mix:[.54,.60],g:['gravel',1.07,1.0,.90,.93],m:['mud',1.32,1.25,1.08,.75],f:['grass',.98,1.0,.84,.95],k:['rock',1.19,1.06,.90,.95]}
 };
 const G_DIM=.74;
 const G_SLOT=['a','b','c','g','m','f','i','p','k','r','x'];
-const G_ALL={i:['infest',1.05,.92,.72,.7],p:['conc',.96,.96,.95,.9],r:['roads',1,1,1,.93],x:['asphalt',1,1,1,.9]};
-const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p:[1.08,1,.88],r:[1.15,1.05,.90]},bowl:{p:[1.1,1,.86],r:[1.2,1.04,.84]},sea:{p:[1.08,1,.88],r:[1.2,1.06,.88]},oasis:{p:[1.06,1,.88],r:[1.2,1.06,.88]},canyon:{p:[1.04,.96,.88],r:[1.16,.90,.74]},crater:{p:[1.02,.92,.84],r:[1.12,.80,.62]}};
+const G_ALL={i:['infest',.98,.74,.62,.7],p:['conc',.96,.96,.95,.9],r:['roads',1,1,1,.93],x:['asphalt',1,1,1,.9]};
+const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p:[1.04,1,.93],r:[1.10,1.05,.96]},bowl:{p:[1.05,1,.91],r:[1.13,1.04,.91]},sea:{p:[1.04,1,.93],r:[1.13,1.06,.95]},oasis:{p:[1.03,1,.93],r:[1.13,1.06,.95]},canyon:{p:[1.01,.96,.91],r:[1.09,.90,.80]},crater:{p:[.99,.92,.86],r:[1.04,.80,.67]}};
 const groundSet=M=>{const D=GMAPS[M.key]||GMAPS.valley,tn=G_TONE[M.key]||{};return G_SLOT.map(k=>{const d=D[k]||G_ALL[k],t=tn[k]||[1,1,1];return {n:d[0],t:[d[1]*t[0]*G_DIM,d[2]*t[1]*G_DIM,d[3]*t[2]*G_DIM,d[4]]}})};
 const G2=()=>!!renderer&&renderer.capabilities.isWebGL2;
 /* ---- the two texture arrays: colour + height, and slope ---- */
@@ -272,8 +272,8 @@ const G_MAIN=`
   gC=c.rgb*uGT[0].rgb;gH=c.a;gB=vec3(n.x,0.,n.y);gR=uGT[0].a;}
  if(wc<1.)gLay(wb,1,gu*.91+.13,gx*.91,gy*.91);gLay(min(wc,1.),2,gu.yx*1.07+.41,gx.yx*1.07,gy.yx*1.07);
  gLay(s1.a*(.75+nC.r*.5),5,gu,gx,gy);gLay(min(1.,s1.g*(.7+nC.g*.7)),3,gu*1.1,gx*1.1,gy*1.1);gLay(s1.b,4,gu,gx,gy);
- /* ground eaten by crystal, glowing while the crystal stands */
- {float w=smoothstep(.16,.8,tb.r*(.62+nC.g*.8));if(w>.12){vec4 c=textureGrad(uGC,vec3(gu,uGL[6]),gx,gy);float k=gMix(w,c.a);gLay(w,6,gu,gx,gy);gE=vec3(.05,.72,.12)*max(0.,c.g-max(c.r,c.b)*1.35)*k*.75;}}
+ /* ground eaten by crystal, glowing while the crystal stands; the earth around it is already dying */
+ {gC*=mix(vec3(1.),vec3(.44,.47,.38),smoothstep(.0,.40,tb.r*(.72+nC.g*.6))*.85);float w=smoothstep(.16,.8,tb.r*(.62+nC.g*.8));if(w>.12){vec4 c=textureGrad(uGC,vec3(gu,uGL[6]),gx,gy);float k=gMix(w,c.a);gLay(w,6,gu,gx,gy);gE=vec3(.06,.72,.10)*max(0.,c.g-max(c.r,c.b)*1.35)*k*.62;}}
  /* worn slabs under a base */
  }
  if(rW<.999)gLay(sW,7,gp/${G_SLAB}.,gx*${(G_TILE/G_SLAB).toFixed(4)},gy*${(G_TILE/G_SLAB).toFixed(4)});
@@ -309,7 +309,7 @@ function groundCompile(inside){return sh=>{cfCompile(sh);Object.assign(sh.unifor
  if(cfPud>.01){vec3 up=cfToView(vec3(0.,1.,0.));float f=.06+.94*pow(1.-clamp(dot(up,geometry.viewDir),0.,1.),3.);reflectedLight.indirectSpecular+=irradiance*.32*(f*2.+.26)*cfPud;}
  /* sunlight focused by the ripples above: two drifting webs, brightest where they cross, fading with depth */
  if(cfSub>.5&&uCfCaus>0.){float dp=-2.6-vCfW.y;vec2 q=vCfW.xz/112.;float a=texture2D(uNz,q+vec2(uCfT*.011,uCfT*.007)).b,b=texture2D(uNz,q.yx*1.23-vec2(uCfT*.009,-uCfT*.012)+.4).b;
-  float w=pow(min(a,b)*1.6+a*b,1.2);reflectedLight.directDiffuse+=directLight.color*vec3(.75,1.,.9)*w*1.15*uCfCaus*smoothstep(0.,2.6,dp)*exp(-dp*.2);
+  float w=pow(min(a,b)*1.6+a*b,1.2);reflectedLight.directDiffuse+=directLight.color*vec3(.75,1.,.9)*w*.55*uCfCaus*smoothstep(.5,3.,dp)*exp(-dp*.2);
   reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.55,.85,.88),min(1.,dp*.16));}
 #endif`)}}
 /* inside: 1 = the battlefield, 0 = the country around it */

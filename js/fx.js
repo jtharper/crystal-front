@@ -7,7 +7,7 @@
    All of it is for show only: it reads the game's list of events (fxs) and never touches the simulation. Chance comes from vr(). */
 const FXN=['boom','boom2','hit','muzzle','dirt','fire','smoke'],FXV={},FXT={b:null,t:null,p:null,r:0,bad:false},FX_MAX=TOUCH?460:1700;
 /* what a particle is: one of the films, or drawn by the shader alone */
-const FK={boom:0,boom2:1,hit:2,muzzle:3,dirt:4,fire:5,smoke:6,glow:10,spark:11,ring:12,lamp:13,star:14,clod:15,streak:16};
+const FK={boom:0,boom2:1,hit:2,muzzle:3,dirt:4,fire:5,smoke:6,glow:10,spark:11,ring:12,lamp:13,star:14,clod:15,streak:16,burst:17};
 const fxOn=()=>!!FXT.t&&!FXT.bad;
 function fxLoad(){const lo=TOUCH||GFX==='low',R=lo?510:1020,B=lo?510:GFX==='high'?1536:1020;if(FXT.p&&FXT.r>=B)return FXT.p;FXT.r=B;if(!G2()){FXT.bad=true;return FXT.p=Promise.resolve(false)}
   const film=async(n,R)=>{const r=await artGet('tex/fx/'+n+'.webp'+(FXV[n]?'?v='+FXV[n]:''));let im;const b=await r.blob();
@@ -51,7 +51,7 @@ void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em=vec3(0.);
   if(ball)f*=(.72+.36*t.b)*(1.24-.50*smoothstep(.0,.66,length(vQ)));
   em=ramp(vF.rgb,f)*vF.a;if(uHdr>2.)em=1.5*(1.-exp(-em*vec3(1.2,.95,.8)));
   /* thick fire hides the fire behind it, so a row of bombs does not add up to white */
-  al=max(al,smoothstep(.10,.55,f)*min(vF.a,1.)*vC.a);}
+  al=max(al,smoothstep(.04,.36,f)*min(vF.a,1.)*vC.a);}
  else if(k<10.5){float r=dot(vQ,vQ);if(r>1.)discard;f=1.-r;em=vF.rgb*(f*f*f)*vF.a;}                                                     /* soft glow */
  else if(k<11.5){float x=vQ.x*.5+.5,y=abs(vQ.y);f=pow(x,1.4)*smoothstep(1.,.0,y)*smoothstep(1.,.88,x);em=ramp(vF.rgb,min(f*1.3,1.))*vF.a;}      /* spark: bright head, fading tail */
  else if(k<12.5){float r=length(vQ);if(r>1.)discard;float n=texture2D(uNz,vQ*.22+vK.z).r;f=smoothstep(.60,.86,r+(n-.5)*.2)*smoothstep(1.,.84,r+(n-.5)*.1);em=vF.rgb*f*vF.a;al=f*vC.a;sm=vC.rgb*(uSun+uAmb);}  /* ring on the ground */
@@ -59,7 +59,10 @@ void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em=vec3(0.);
  else if(k<14.5){float r=length(vQ);if(r>1.)discard;float a=atan(vQ.y,vQ.x)+vK.z*6.2832,s=pow(abs(cos(a*2.5+vK.z*9.)),22.)*.75+pow(abs(cos(a*3.5-vK.z*5.)),34.)*.55+pow(abs(cos(a*1.+vK.z*3.)),60.)*.6;    /* flash: a white core with rays */
   f=exp(-r*r*24.)*1.7+s*exp(-r*3.)*pow(1.-r,1.5);em=mix(vF.rgb,vec3(1.,.96,.88),clamp(f*1.1,0.,1.))*f*vF.a;}
  else if(k<15.5){float n=texture2D(uNz,vQ*.16+vK.z*5.).g,r=length(vQ)+(n-.5)*1.1;al=smoothstep(.72,.60,r)*vC.a;sm=vC.rgb*(uSun*(.55+.45*(vQ.y-vQ.x)*.7)+uAmb*.7);em=ramp(vF.rgb,al)*vF.a;}      /* clod or splinter */
- else{float x=vQ.x*.5+.5,y=vQ.y*vQ.y,e=smoothstep(1.,.90,x);em=(vF.rgb*exp(-y*5.)*pow(x,2.2)*.42+mix(vF.rgb,vec3(1.,.97,.90),.62)*exp(-y*(30.+70.*(1.-x)))*pow(x,.8)*2.1)*e*smoothstep(1.,.6,abs(vQ.y))*vF.a;}      /* shot in the air: a white-hot line that thins out behind */
+ else if(k<16.5){float x=vQ.x*.5+.5,y=vQ.y*vQ.y,e=smoothstep(1.,.90,x);em=(vF.rgb*exp(-y*5.)*pow(x,2.2)*.42+mix(vF.rgb,vec3(1.,.97,.90),.62)*exp(-y*(30.+70.*(1.-x)))*pow(x,.8)*2.1)*e*smoothstep(1.,.6,abs(vQ.y))*vF.a;}      /* shot in the air: a white-hot line that thins out behind */
+ else{float u=vQ.x*.5+.5,v=vQ.y,s=vK.z,n=texture2D(uNz,vec2(u*.20-s*3.,v*.20+s*7.)).g,m=texture2D(uNz,vec2(u*.62+s*5.,v*.55-s)).r,h=atan(v,u+.03),
+   l=mix(.46,1.,pow(abs(cos(h*(3.4+1.8*s)+s*5.)),2.2))*(1.-.46*abs(h))*(.62+.70*n),b=smoothstep(1.,.10,length(vQ*vec2(.5,1.)+vec2(.5,0.))/l+(m-.5)*.6)*smoothstep(1.40,.85,abs(h));
+  f=b*.80+exp(-v*v*60./(.10+u))*exp(-u*2.4)*1.15+exp(-pow((u-.07)*20.,2.))*exp(-v*v*10.)*.75;em=ramp(vF.rgb,min(f,1.35)*smoothstep(1.,.8,max(u,abs(v))))*vF.a;}      /* burst out of a barrel: white-hot at the muzzle, ragged tongues forward, two short jets sideways out of the muzzle brake */
  #ifdef TONE_MAPPING
  sm=toneMapping(sm);
  #endif
@@ -70,7 +73,7 @@ void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em=vec3(0.);
 /* ---- particles ----
    k: what it is, see FK
    s0..s1: size at birth and at the end, f0..f1: moments of the film shown, c: colour of the smoke, a: how solid, t: colour of the glow, h: how strong */
-const FXP=[],fxNow=[],FIRE=[1,.68,.0],FIREW=[1,.86,.45],fxNum=n=>Math.max(1,Math.round(n*(GFX==='high'?1:GFX==='medium'?.7:.45)));
+const FXP=[],fxNow=[],FIRE=[1,.72,.0],FIREW=[1,.86,.45],fxNum=n=>Math.max(1,Math.round(n*(GFX==='high'?1:GFX==='medium'?.7:.45)));
 let fxClock=0;
 function fxAdd(o){if(FXP.length>=FX_MAX-60)return null;const p=Object.assign({k:FK.smoke,x:0,y:0,z:0,vx:0,vy:0,vz:0,g:0,d:0,s0:6,s1:12,f0:0,f1:35,fp:1,age:0,life:1,r:0,vr:0,st:1,c:[.4,.4,.4],a:1,in:.04,out:.6,t:FIRE,h:1,hp:1},o);FXP.push(p);return p}
 /* brief lights that explosions and shots throw on everything around them (shade.js adds the four strongest up) */
@@ -83,7 +86,7 @@ function fxLight(x,y,z,r,c,h,life){if(GFX==='low'||fxLights.length>40)return;
 const vr1=()=>vr()*2-1,vrA=()=>vr()*6.2832,dirtC=(m)=>{const c=curMap.dirt;m=m||1;return curMap.ice?[.78*m,.82*m,.88*m]:[c[0]/255*1.02*m,c[1]/255*1.02*m,c[2]/255*m]};
 /* thick smoke: col = brightness */
 function fxSmoke(x,y,z,r,life,col,a,o){return fxAdd(Object.assign({k:FK.smoke,x,y,z,vx:3+vr1()*3,vy:12+vr()*8,vz:-1+vr1()*3,d:.25,s0:r,s1:r*3.1,life,f0:vr()*5,f1:35,c:[col,col*.985,col*.96],a,in:.12,out:.35,r:vr1()*.7,vr:vr1()*.25,st:vr()<.5?-1:1},o))}
-function fxSparks(x,y,z,n,sp,t,o){for(let i=fxNum(n);i>0;i--){const a=vrA(),e=.25+vr()*1.2,v=sp*(.35+vr()*.75);fxAdd(Object.assign({k:FK.spark,x,y,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,g:190,d:.9,s0:.55+vr()*.5,s1:.3,len:.05,life:.35+vr()*.55,t:t||FIRE,h:3,out:.5,in:0},o))}}
+function fxSparks(x,y,z,n,sp,t,o){for(let i=fxNum(n);i>0;i--){const a=vrA(),e=.25+vr()*1.2,v=sp*(.35+vr()*.75);fxAdd(Object.assign({k:FK.spark,x,y,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,g:190,d:.9,s0:.40+vr()*.45,s1:.25,len:.022+vr()*.03,life:.30+vr()*.60,t:t||FIRE,h:3,out:.5,in:0},o))}}
 function fxClods(x,y,z,n,sp,c,o){for(let i=fxNum(n);i>0;i--){const a=vrA(),e=.55+vr()*.85,v=sp*(.4+vr()*.7);fxAdd(Object.assign({k:FK.clod,x,y,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,g:230,d:.25,s0:.7+vr()*1.5,s1:.8,life:1.1+vr()*.7,c,a:1,h:0,in:0,out:.8,r:vrA(),vr:vr1()*9,land:1},o))}}
 /* glowing scraps that float up with the hot air and go out one by one */
 function fxEmbers(x,y,z,r,n,t){for(let i=fxNum(n);i>0;i--)fxAdd({k:FK.glow,x:x+vr1()*r*.7,y:y+vr()*r*.8,z:z+vr1()*r*.7,vx:vr1()*r*1.1,vy:16+vr()*r*2.2,vz:vr1()*r*1.1,d:.9,g:-4,s0:.55+vr()*.5,s1:.25,life:.9+vr()*1.5,t:t||[1,.55,.16],h:2.6,in:.02,out:.55})}
@@ -114,8 +117,8 @@ function fxBoom(x,y,z,r,o){o=o||{};const big=r>=17,t=o.t||FIRE,dl=o.dl||0,life=(
 /* a shell or missile bursts on armour or on a wall */
 function fxHit(x,y,z,r){const a=vrA();
   fxAdd({k:FK.hit,x,y,z,vy:3,s0:r*1.18,s1:r*1.5,life:.42+r*.012,f0:.5,f1:33,fp:.70,c:[.30,.285,.27],a:.95,in:0,out:.45,r:a,vr:vr1()*.3,st:vr()<.5?-1:1,t:FIRE,h:1.5});
-  fxStar(x,y,z,r*1.7,[1,.74,.36],2.0,.06);fxAdd({k:FK.glow,x,y,z,s0:r*2.0,s1:r,life:.12,t:[1,.60,.24],h:.8,in:0,out:0});
-  fxLight(x,y+r*.4,z,r*8.5,[1,.60,.24],1.5,.20);fxSparks(x,y,z,11,130+r*5,FIRE);fxClods(x,y,z,3,85,[.09,.08,.075],{s0:.7});
+  fxStar(x,y,z,r*1.35,[1,.74,.36],1.7,.05);fxAdd({k:FK.glow,x,y,z,s0:r*1.7,s1:r*.8,life:.10,t:[1,.58,.22],h:.42,in:0,out:0});
+  fxLight(x,y+r*.4,z,r*8.5,[1,.60,.24],1.5,.20);fxSparks(x,y,z,10,95+r*5,FIRE);fxClods(x,y,z,3,85,[.09,.08,.075],{s0:.7});
   for(let i=fxNum(2);i>0;i--)fxSmoke(x+vr1()*r*.2,y+r*.1,z+vr1()*r*.2,r*.34,1.0+vr()*.7,.30,.42,{age:-.10-vr()*.12,s1:r*1.15,vy:13+vr()*6})}
 /* earth thrown up where something hits the ground */
 function fxDirt(x,y,z,r,o){fxAdd(Object.assign({k:FK.dirt,x,y:y+r*.40,z,s0:r*1.25,s1:r*1.45,life:.85+r*.02,f0:2,f1:35,fp:.80,c:dirtC(.80),a:1,in:0,out:.55,st:vr()<.5?-1:1,h:0},o))}
@@ -159,7 +162,8 @@ function fxEvent(f){
 /* burning gas out of a barrel that points in direction a. L = length of the flame */
 function fxBarrel(x,y,z,a,L,life){const long=life>.1,S=L*.78;
   fxAdd({k:FK.muzzle,x:x+a.x*S*.80,y,z:z+a.z*S*.80,vx:long?a.x*L*.5:0,vz:long?a.z*L*.5:0,s0:S,s1:S*1.06,life,dir:a,f0:long?0:3+vr()*5,f1:long?33:11,fp:.80,c:[.50,.485,.46],a:long?.62:.3,h:long?1.75:1.6,in:0,out:.5,t:FIREW,flip:vr()<.5});
-  fxStar(x+a.x*L*.12,y,z+a.z*L*.12,L*(long?.85:.62),[1,.74,.38],long?1.5:1.1,long?.05:.035);if(long)fxAdd({k:FK.glow,x:x+a.x*L*.35,y,z:z+a.z*L*.35,s0:L*1.15,s1:L*.6,life:.09,t:[1,.66,.30],h:.75,in:0,out:0})}
+  const B=L*(long?.66:.50);fxAdd({k:FK.burst,x:x+a.x*B*.93,y,z:z+a.z*B*.93,s0:B*.90,s1:B*1.10,life:long?.085:.05,dir:a,t:[1,.80,.42],h:long?1.35:1.2,in:0,out:.45,flip:vr()<.5});
+  if(long)fxAdd({k:FK.glow,x:x+a.x*L*.40,y,z:z+a.z*L*.40,s0:L*.95,s1:L*.5,life:.08,t:[1,.62,.26],h:.34,in:0,out:0})}
 const fxCols={};const fxCol=c=>fxCols[c]||(fxCols[c]=new THREE.Color(c).toArray());
 /* direction a weapon points, from the unit that fired */
 function fxDir(f){const a=f.src.tang;return {x:Math.cos(a),y:0,z:Math.sin(a)}}

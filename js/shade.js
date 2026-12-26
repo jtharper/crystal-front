@@ -79,16 +79,16 @@ function crystalCompile(sh){cfCompile(sh);
  {vec3 cV=normalize(cameraPosition-vCfW);vec2 cu=vec2(vCr.x*.8+vCr.w*11.,vCfW.y*.052+vCr.w*3.)+vec2(dot(cV.xz,vec2(.6,.8)),cV.y)*.5;
   float v=texture2D(uNz,cu*vec2(.17,.21)).g,q=texture2D(uNz,cu.yx*vec2(.12,.34)+vCr.w*5.).r;cfCk=smoothstep(.30,.95,texture2D(uNz,cu*vec2(.42,.15)+.3).b)*(.35+.65*cfHt);
   cfIn=clamp(cfHt*.62+(v-.46)*1.5+(vCr.w-.5)*.55,0.,1.);
-  vec3 c=mix(vec3(.001,.034,.018),vec3(.003,.20,.058),smoothstep(.05,.60,cfIn));c=mix(c,vec3(.020,.58,.125),smoothstep(.50,1.05,cfIn));
-  c*=max(.15,.25+1.15*vCr.w+(q-.5)*1.1);diffuseColor.rgb*=mix(c,vec3(.22,.95,.36),clamp(cfLn*(.10+.45*cfHt)+cfCk*.25,0.,1.));}`)
+  vec3 c=mix(vec3(.002,.050,.020),vec3(.008,.22,.055),smoothstep(.05,.60,cfIn));c=mix(c,vec3(.060,.66,.105),smoothstep(.50,1.05,cfIn));
+  c*=max(.28,.42+.92*vCr.w+(q-.5)*.95);diffuseColor.rgb*=mix(c,vec3(.26,.92,.26),clamp(cfLn*(.10+.45*cfHt)+cfCk*.25,0.,1.));}`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
- totalEmissiveRadiance*=(.02+pow(cfIn,3.)*1.35+cfCk*.45+cfLn*(.05+cfHt*.65))*(.90+.16*sin(uCfT*1.1+vCfW.x*.031+vCfW.z*.023));`)
+ totalEmissiveRadiance*=(.04+pow(cfIn,2.6)*1.45+cfCk*.42+cfLn*(.06+cfHt*.66))*max(1.,.65+uCfTbK*.40)*(.90+.16*sin(uCfT*1.1+vCfW.x*.031+vCfW.z*.023));`)
   .replace('#include <aomap_fragment>',`#include <aomap_fragment>
  reflectedLight.indirectDiffuse*=.30+.70*smoothstep(-.05,.5,cfHt);
 #if NUM_DIR_LIGHTS > 0
  if(uCfQ>.5){float e=pow(1.-abs(dot(geometry.normal,geometry.viewDir)),3.);
   reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.4),vec3(.02,.44,.09)*(.10+cfHt*.6));
-  reflectedLight.indirectSpecular+=vec3(.28,1.,.42)*e*.34;}
+  reflectedLight.indirectSpecular+=vec3(.28,1.,.38)*e*.20;}
 #endif`)}
 /* which cover settles on rocks, dirt colour and wetness for the current map and weather (called from applyBiome) */
 function shadeBiome(){const M=curMap,k=pickWx==='storm'?wxKind():'';
