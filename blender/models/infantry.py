@@ -1,5 +1,6 @@
 """Infantry. Every soldier is one body with jointed legs and arms; the game moves the parts:
   body (torso, head, pack) > legL/legR (hip) > shinL/shinR (knee), gun (arms and weapon, pivot between the shoulders)
+Helmets and shoulders carry the team colour: from the game camera a soldier is 25 pixels high and those are what one sees.
 Facing +x, right hand side = -y. The muzzle of each weapon must stay where the game expects it (MUZ in js/core.js)."""
 from cfart import *
 
@@ -37,7 +38,7 @@ def v_torso(a, pack='pack', team='pads', helm='visor'):
         a.box(.5, .9, 1.3, (1.7, -1.7, 9.3), 'dark', ch=.12); a.box(.5, .9, 1.3, (1.7, 1.7, 9.3), 'dark', ch=.12)
     a.cyl(.95, 1.0, (0, 0, 12.7), 'dark', seg=10)
     if pack == 'pack':
-        a.box(1.7, 3.5, 3.9, (-2.3, 0, 9.0), 'paint2', ch=.4); a.box(1.0, 2.6, 1.3, (-3.2, 0, 9.4), 'cloth', ch=.35); a.cy(.62, 3.4, (-2.5, 0, 13.2), 'cloth', seg=9)
+        a.box(1.7, 3.5, 3.9, (-2.3, 0, 9.0), 'team' if helm == 'hard' else 'paint2', ch=.4); a.box(1.0, 2.6, 1.3, (-3.2, 0, 9.4), 'cloth', ch=.35); a.cy(.62, 3.4, (-2.5, 0, 13.2), 'cloth', seg=9)
     elif pack == 'radio':
         a.box(1.9, 3.7, 4.4, (-2.4, 0, 8.8), 'paint2', ch=.35); a.antenna(5.4, (-2.6, 1.3, 13.0), .1, lean=(-1.2, .2)); a.lamp(.28, (-3.36, .9, 12), (0, -90, 0), 'glowG', 'dark', .12, .3, hi=True); a.box(.15, 1.6, .9, (-3.4, -.6, 11.2), 'black', hi=True)
     elif pack == 'jets':
@@ -51,12 +52,12 @@ def v_torso(a, pack='pack', team='pads', helm='visor'):
         a.sph(1.35, (.15, 0, -.1), 'skin', 12)
         if helm in ('visor', 'heavy'):
             k = 1.12 if helm == 'heavy' else 1
-            a.sph(1.75 * k, (-.05, 0, .25), 'paint', 14, half=True, sc=(1.08, 1, 1)); a.lathe([(1.6 * k, -.35), (1.78 * k, -.3), (1.78 * k, .3), (1.6 * k, .3)], 14, (-.05, 0, .1), mat='paint', sy=.95)
+            a.sph(1.75 * k, (-.05, 0, .25), 'team', 14, half=True, sc=(1.08, 1, 1)); a.lathe([(1.6 * k, -.35), (1.78 * k, -.3), (1.78 * k, .3), (1.6 * k, .3)], 14, (-.05, 0, .1), mat='paint', sy=.95)
             a.hull([(1.2, -1.45, -.3), (1.2, 1.45, -.3), (1.75, -.9, -.35), (1.75, .9, -.35), (1.75, -.95, .55), (1.75, .95, .55), (1.1, -1.5, .6), (1.1, 1.5, .6)], 'glass', ch=.08)
-            a.box(.8, .5, 1.2, (0, 1.75 * k, -.5), 'dark', ch=.12); a.box(.8, .5, 1.2, (0, -1.75 * k, -.5), 'dark', ch=.12); a.box(2.6, .55, .25, (-.2, 0, 1.85 * k), 'team', ch=.08)
+            a.box(.8, .5, 1.2, (0, 1.75 * k, -.5), 'dark', ch=.12); a.box(.8, .5, 1.2, (0, -1.75 * k, -.5), 'dark', ch=.12); a.box(2.6, .55, .25, (-.2, 0, 1.85 * k), 'paint', ch=.08)
             if helm == 'heavy': a.box(1.2, 2.2, 1.1, (1.0, 0, -1.55), 'paint2', ch=.25)
         elif helm == 'cap':   # ranger: soft hat, goggles
-            a.cyl(2.35, .22, (0, 0, .55), 'cloth', seg=16); a.cyl(1.55, 1.05, (0, 0, .7), 'cloth', seg=14, r2=1.35, ch=.2); a.torus(1.56, .12, (0, 0, .95), 'team', 16, 6); a.box(.5, 2.0, .6, (1.2, 0, -.25), 'dark', ch=.12); a.box(.2, .7, .4, (1.4, -.5, -.15), 'glass', hi=True); a.box(.2, .7, .4, (1.4, .5, -.15), 'glass', hi=True)
+            a.cyl(2.35, .22, (0, 0, .55), 'cloth', seg=16); a.cyl(1.55, 1.05, (0, 0, .7), 'team', seg=14, r2=1.35, ch=.2); a.torus(1.56, .12, (0, 0, .95), 'dark', 16, 6); a.box(.5, 2.0, .6, (1.2, 0, -.25), 'dark', ch=.12); a.box(.2, .7, .4, (1.4, -.5, -.15), 'glass', hi=True); a.box(.2, .7, .4, (1.4, .5, -.15), 'glass', hi=True)
         elif helm == 'hard':  # engineer: yellow hard hat with lamp
             a.sph(1.7, (0, 0, .25), 'yellow', 14, half=True, sc=(1.05, 1, .95)); a.cyl(2.05, .22, (.25, 0, .15), 'yellow', seg=16); a.box(2.6, .4, .3, (0, 0, 1.75), 'yellow', ch=.1); a.lamp(.4, (1.55, 0, .95), (0, 80, 0), 'glowW', 'dark', .3, .6); a.box(.5, 2.1, .7, (1.15, 0, -.4), 'glass', ch=.12)
 
@@ -110,7 +111,7 @@ def gren_v():
 
 
 def sniper_v():
-    a = Art('sniper_v', 512); a.fac = 'v'; v_legs(a); v_torso(a, 'none', team='none', helm='cap')
+    a = Art('sniper_v', 512); a.fac = 'v'; v_legs(a); v_torso(a, 'none', helm='cap')
     # camouflage cape
     a.loft([[(-1.6, -2.6, 13.0), (-1.9, 0, 13.2), (-1.6, 2.6, 13.0)], [(-2.4, -3.2, 10.6), (-2.8, 0, 10.6), (-2.4, 3.2, 10.6)], [(-2.7, -3.0, 7.2), (-3.4, .1, 7.0), (-2.6, 3.1, 7.4)], [(-3.0, -2.6, 4.6), (-3.8, .3, 4.2), (-2.8, 2.8, 5.0)]], 'cloth', closed=False, cap=(0, 0)); a.box(.4, 1.6, 3.4, (-2.9, 0, 8.6), 'team', ch=.08, rot=(0, 9, 0))
     with a.part('gun', 0, 0, SHO):
@@ -159,13 +160,13 @@ def s_torso(a, pack='tanks', helm='mask', coat=False, team='vest'):
         a.box(1.9, 3.6, 3.4, (-2.4, 0, 8.9), 'dark', ch=.3)
         for y in (-1.1, 0, 1.1): a.cyl(.5, 1.9, (-2.5, y, 11.8), 'paint3', seg=8, ch=.25)
     for s in (-1, 1):   # pointed shoulder blades
-        a.hull([(1.4, 1.9 * s, 12.9), (-1.4, 1.9 * s, 12.9), (1.6, 3.0 * s, 13.0), (-1.7, 3.0 * s, 13.2), (1.2, 4.0 * s, 11.0), (-1.6, 4.0 * s, 11.0), (-1.0, 4.4 * s, 13.9)], 'paint2', ch=.12); a.box(2.0, .3, .5, (-.1, 3.55 * s, 11.9), 'team', ch=.05, rot=(24 * s, 0, 0))
+        a.hull([(1.4, 1.9 * s, 12.9), (-1.4, 1.9 * s, 12.9), (1.6, 3.0 * s, 13.0), (-1.7, 3.0 * s, 13.2), (1.2, 4.0 * s, 11.0), (-1.6, 4.0 * s, 11.0), (-1.0, 4.4 * s, 13.9)], 'team', ch=.12); a.box(2.0, .3, .5, (-.1, 3.55 * s, 11.9), 'paint2', ch=.05, rot=(24 * s, 0, 0))
     with a.at(.1, 0, 14.9):
         a.sph(1.45, (0, 0, .05), 'dark', 12, sc=(1.05, .95, 1.1))
         if helm in ('mask', 'spike'):
-            a.hull([(-1.5, -1.4, .2), (-1.5, 1.4, .2), (-.6, -1.6, 1.6), (-.6, 1.6, 1.6), (1.5, -.8, 1.2), (1.5, .8, 1.2), (1.7, 0, .6), (.6, -1.65, .4), (.6, 1.65, .4), (0, 0, 2.2), (-1.7, 0, -.8), (-1.3, -1.4, -.9), (-1.3, 1.4, -.9)], 'paint', ch=.12)
+            a.hull([(-1.5, -1.4, .2), (-1.5, 1.4, .2), (-.6, -1.6, 1.6), (-.6, 1.6, 1.6), (1.5, -.8, 1.2), (1.5, .8, 1.2), (1.7, 0, .6), (.6, -1.65, .4), (.6, 1.65, .4), (0, 0, 2.2), (-1.7, 0, -.8), (-1.3, -1.4, -.9), (-1.3, 1.4, -.9)], 'team' if helm == 'mask' else 'paint', ch=.12)
             a.box(.4, 2.0, .42, (1.38, 0, .02), 'glowT', ch=.05); a.light((2.1, 0, .2), 'glowT', .9, .5); a.cx(.55, .9, (1.6, 0, -.85), 'dark', seg=8, ch=.1); a.cx(.35, .1, (2.08, 0, -.85), 'steel', seg=8, hi=True)
-            if helm == 'spike': a.box(3.0, .35, 1.3, (-.5, 0, 1.6), 'team', ch=.08, tp=(.5, .6), sh=(-.9, 0))
+            if helm == 'spike': a.box(3.0, 1.1, 1.3, (-.5, 0, 1.6), 'team', ch=.12, tp=(.5, .4), sh=(-.9, 0))
         elif helm == 'hood':
             a.lathe([(2.0, -1.2), (1.95, .2), (1.5, 1.4), (0, 2.1)], 12, (-.35, 0, 0), mat='cloth', smooth=60); a.box(.4, 1.7, .4, (1.5, 0, .05), 'glowT', ch=.05); a.light((2.2, 0, .2), 'glowT', .9, .5)
         elif helm == 'weld':
@@ -242,7 +243,7 @@ def h_torso(a, core='glowT', crest='fin', back='orb', team=True):
     a.hull([(1.6, -1.2, 9.4), (1.6, 1.2, 9.4), (2.5, -1.5, 11.4), (2.5, 1.5, 11.4), (1.8, -1.3, 12.7), (1.8, 1.3, 12.7), (.6, -2.2, 11.2), (.6, 2.2, 11.2)], 'team' if team else 'paint2', ch=.3)
     a.sph(.62, (2.42, 0, 11.2), core, 10); a.light((3.2, 0, 11.2), core, 1, .6)
     for s in (-1, 1):   # layered shoulder shells
-        a.sph(1.75, (0, 3.0 * s, 12.2), 'paint', 12, sc=(1.1, .85, .8), rot=(-24 * s, 0, 0)); a.sph(1.35, (0, 3.7 * s, 11.3), 'paint2', 10, sc=(1.0, .7, .9), rot=(-30 * s, 0, 0)); a.strip(1.8, .25, (0, 3.1 * s, 13.5), .1, rot=(-24 * s, 0, 0), power=.5)
+        a.sph(1.75, (0, 3.0 * s, 12.2), 'team', 12, sc=(1.1, .85, .8), rot=(-24 * s, 0, 0)); a.sph(1.35, (0, 3.7 * s, 11.3), 'paint2', 10, sc=(1.0, .7, .9), rot=(-30 * s, 0, 0)); a.strip(1.8, .25, (0, 3.1 * s, 13.5), .1, rot=(-24 * s, 0, 0), power=.5)
     if back == 'orb': a.sph(1.0, (-2.2, 0, 11.2), 'glowT', 10); a.light((-3.2, 0, 11.4), 'glowT', 1, .7); [a.pipe([(-1.4, y, 12.8), (-3.2, y * .8, 12.4), (-3.4, y * .5, 10.6), (-1.6, y * .8, 9.4)], .35, 'paint2', n=6, bend=.8) for y in (-1.6, 1.6)]
     if back == 'fins':
         for s in (-1, 1): a.hull([(-1.6, .7 * s, 12.4), (-1.6, .7 * s, 9.4), (-3.6, 1.7 * s, 14.6), (-2.9, 1.4 * s, 10.4), (-1.6, 1.1 * s, 12.0), (-1.6, 1.0 * s, 9.6)], 'team', ch=.1)

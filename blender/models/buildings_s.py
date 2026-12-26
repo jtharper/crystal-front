@@ -223,7 +223,7 @@ def guard_s():
     a.frus(poly(6, 7.6, 30), poly(6, 4.6, 30), 3.4, 15.4, 'paint2', ch=.25)
     for i in range(3): claw(a, (7.8 * math.cos(R(120 * i + 90)), 7.8 * math.sin(R(120 * i + 90)), 0), 25, w=5, t=4, rz=120 * i + 90, bend=-.1, z0=3, out=.8, glow=False)
     for b in (270, 30, 150): slit(a, .8, 7, (6.0 * math.cos(R(b)), 6.0 * math.sin(R(b)), 8.6), (76, 0, b + 90), 1.1)
-    D = poly(6, 10.8, 30); a.frus(poly(6, 6, 30), D, 14.6, 17.0, 'gun', ch=.2); parapet(a, D, 17.0, .9, 1.4, 'paint', drop=.2); a.prism(inset(D, .8), .1, (0, 0, 17.02), ax='z', mat='roof'); a.cyl(4.8, 1.2, (0, 0, 17.1), 'gun', seg=16)
+    D = poly(6, 10.8, 30); a.frus(poly(6, 6, 30), D, 14.6, 17.0, 'gun', ch=.2); parapet(a, D, 17.0, .9, 1.4, 'team', drop=.2); a.prism(inset(D, .8), .1, (0, 0, 17.02), ax='z', mat='roof'); a.cyl(4.8, 1.2, (0, 0, 17.1), 'gun', seg=16)
     for i in range(6): a.box(5.6, .6, 1.6, (9.5 * math.cos(R(60 * i + 60)), 9.5 * math.sin(R(60 * i + 60)), 15.4), 'team', rot=(18, 0, 60 * i + 150), ch=.12)
     with a.part('turret', 0, 0, 19.6):
         f = lambda p: p + [(x, -y) for x, y in p[::-1]]; a.cyl(4.0, 1.4, (0, 0, -1.4), 'gun', seg=16)

@@ -696,10 +696,11 @@ function drawMini(){
     return;
   }
   mx.imageSmoothingEnabled=false;mx.drawImage(mmTerrain,0,0,mm.width,mm.height);
-  for(let i=0;i<MW*MH;i++)if(cryMem[i]>0){mx.fillStyle='#46e064';mx.fillRect((i%MW)*S,((i/MW)|0)*S,S,S)}
+  for(let i=0;i<MW*MH;i++)if(cryMem[i]>0){mx.fillStyle='#2ea34c';mx.fillRect((i%MW)*S,((i/MW)|0)*S,S,S)}
   for(const b of blds)if(b.side===ME){mx.fillStyle=TCOL(ME);mx.fillRect(b.tx*S,b.ty*S,b.w*S,b.h*S)}
   for(const m of memB.values()){mx.fillStyle=TCOL(m.side);mx.fillRect(m.tx*S,m.ty*S,m.w*S,m.h*S)}
-  for(const u of units)if(seenBy0(u)){mx.fillStyle=TCOL(u.side);mx.fillRect(u.x/T*S-1,u.y/T*S-1,3,3)}
+  /* a dark rim keeps units visible on the crystals, for a green player too */
+  for(const u of units)if(seenBy0(u)){const x=u.x/T*S,y=u.y/T*S;mx.fillStyle='rgba(0,0,0,.6)';mx.fillRect(x-2,y-2,5,5);mx.fillStyle=TCOL(u.side);mx.fillRect(x-1,y-1,3,3)}
   mx.imageSmoothingEnabled=true;mx.drawImage(fogC,0,0,mm.width,mm.height);
   alerts=alerts.filter(a=>time-a.t<12);
   for(const a of alerts){const ax=a.x/T*S,ay=a.y/T*S,k=((time-a.t0)*1.4)%1;

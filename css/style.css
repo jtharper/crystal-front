@@ -186,7 +186,7 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .hp{position:relative;height:11px;background:#070b09;border:1px solid #2c3d33;overflow:hidden}
 .hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2f9a5a,#86f5ad);transition:width .15s}
 .hp i.warn{background:linear-gradient(90deg,#a86b0c,#ffc54f)}.hp i.low{background:linear-gradient(90deg,#922418,#ff6a50)}
-.hp.cargo i{background:linear-gradient(90deg,#1b7a34,#8dffa4)}
+.hp.cargo i{background:linear-gradient(90deg,#1c6f8a,#7fe3ff)}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .subtabs{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
 .subtabs[hidden]{display:none}
