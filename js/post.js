@@ -156,5 +156,5 @@ function renderScene(){
   }
   renderer.render(scene,camera);
 }
-function setGfx(q){GFX=q;gfxLite=false;try{localStorage.setItem('cf-gfx',q)}catch(e){}setupPost();postGrade();if(world){groundNeed(curMap);groundUse(curMap,true)}
+function setGfx(q){GFX=q;gfxLite=false;try{localStorage.setItem('cf-gfx',q)}catch(e){}setupPost();postGrade();if(world){groundNeed(curMap);groundUse(curMap,true);fxLoad();decalLoad()}artRetex();
   const b=document.getElementById('escGfx');if(b)b.textContent='Graphics: '+GFX_LEVELS.find(g=>g[0]===GFX)[1]}

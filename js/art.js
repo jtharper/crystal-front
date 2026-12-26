@@ -3,7 +3,7 @@
    models/NAME.glb     one mesh per moving part, plus empty nodes marking points (steam vents, crystal tanks...)
    models/NAME_c.webp  colour with dirt, wear and soft shadowing painted in; alpha = finish: 0 bare metal, .5 paint, 1 team paint
    models/NAME_n.jpg   red/green = normal, blue = roughness
-   models/NAME_c2.webp, NAME_n2.jpg   the same at half size, for phones and Low graphics
+   models/NAME_c2.webp, NAME_n2.jpg   the same at half size (see artHalf)
    models/NAME_e.webp  light: rgb = lamps in their own colour, alpha = lamps in the team colour
    Unit and building models are named TYPE_v, TYPE_s, TYPE_h (Vanguard, Syndicate, Helix) or TYPE_n (neutral). */
 const ART={m:{},asked:{},failed:{},mats:{}},ART_VER={};
@@ -15,16 +15,29 @@ const artKey=(type,f)=>{const k=artName(type,f);return ART.m[k]?k:null};
 const artURL=f=>'models/'+f+(ART_VER[f]?'?v='+ART_VER[f]:'');
 /* a download that tries again: one lost packet must not cost the player a model */
 async function artGet(u){for(let i=0;;i++){try{const r=await fetch(u);if(r.ok||r.status===404||i>1){if(!r.ok)throw Object.assign(new Error(u+' '+r.status),{end:true});return r}}catch(e){if(e.end||i>1)throw e}await new Promise(ok=>setTimeout(ok,500+i*1500))}}
-/* textures are decoded off the main thread and halved on phones and on Low graphics */
-const artHalf=()=>TOUCH||GFX==='low';
-function artTex(f,half){return new Promise((ok,no)=>{
-  const done=(img)=>{const t=new THREE.Texture(img);t.flipY=false;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=ANISO;t.needsUpdate=true;ok(t)};
-  const plain=()=>new THREE.ImageLoader().load(artURL(f),done,undefined,no);
-  if(typeof createImageBitmap!=='function')return plain();
-  artGet(artURL(f)).then(r=>r.blob()).then(async b=>{
-    const o={premultiplyAlpha:'none',colorSpaceConversion:'none'};let im=await createImageBitmap(b,o);
-    if(half&&im.width>256){const h=await createImageBitmap(im,Object.assign({resizeWidth:im.width>>1,resizeHeight:im.height>>1,resizeQuality:'high'},o));im.close();im=h}
-    done(im)}).catch(e=>{console.warn('texture fallback',f,e);plain()})})}
+/* Full-size textures only where the graphics card can pack them (pack.js). Half size on phones and on Low graphics, and for
+   units on screens too small to show the difference: zoomed in all the way they still get more than one texture pixel per pixel. */
+const artHalf=key=>TOUCH||GFX==='low'||!PACK.on||(!!UDEF[key.replace(/_[vshn]$/,'')]&&innerHeight*Math.min(1.5,devicePixelRatio||1)<1300);
+/* Download a picture and put it into texture t, packed if possible, halved if asked. The copy in main memory is freed as soon as the
+   graphics card has it. A single pixel takes its place, for the moment after the card has lost everything (artRetex then fetches it
+   again): grey paint for the surface of a model, nothing at all for lamps, leaves and marks on the ground. */
+const ART_DOT=[0,.5].map(a=>{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.fillStyle='rgba(128,128,128,'+a+')';x.fillRect(0,0,1,1);return c});
+async function artFill(t,f,half){
+  let m=null,im=null;try{const b=await (await artGet(artURL(f))).blob();m=await packFile(b,half);if(!m)im=await picDecode(b,half)}catch(e){console.warn('texture fallback',f,e)}
+  if(!m&&!im)im=await new Promise((ok,no)=>new THREE.ImageLoader().load(artURL(f),ok,undefined,no));
+  const dot=ART_DOT[/^[a-su-z].*_[cn]2?\.\w+$/.test(f)?1:0],set=(o,L)=>{t.isCompressedTexture=!!L;t.format=L?THREE.RGBA_BPTC_Format:THREE.RGBAFormat;t.mipmaps=L||[];t.generateMipmaps=!L;t.image=o};
+  t.dispose();set(m?{width:m[0].width,height:m[0].height}:im,m);t.size=t.image.width;
+  t.onUpdate=()=>{if(G2()){const g=renderer.getContext();g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAX_LEVEL,t.mipmaps.length?t.mipmaps.length-1:1000)}if(t.image.close)t.image.close();set(dot)};
+  t.needsUpdate=true;return t}
+function artTex(f,half){const t=new THREE.Texture();t.flipY=false;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=ANISO;return artFill(t,f,half)}
+const artPics=(key,half)=>[[key+(half?'_c2':'_c')+'.webp'],[key+(half?'_n2':'_n')+'.jpg'],[key+'_e.webp',half]];
+/* the size that fits has changed (graphics quality, window), or the graphics card has lost all of them (all): fetch the textures
+   again, model by model in the background */
+let artRetexP=Promise.resolve();
+function artRetex(all){return artRetexP=artRetexP.then(async()=>{await PACK.ready;
+  for(const key of Object.keys(ART.m)){const A=ART.m[key],half=artHalf(key);if(!all&&A.half===half)continue;A.half=half;
+    await Promise.all(artPics(key,half).map((p,i)=>artFill(A['cne'[i]],...p))).catch(e=>{A.half=null;console.warn('textures',key,e)});if(all)artReady(key)}})}
+{let t=0;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(()=>artRetex(),1500)})}
 /* surface shader: team paint, bare metal and lamps from the baked maps, plus the dust, snow and wetness of the current map */
 const ART_MAP=`
  vec4 aC=texture2D(map,vUv);float aTm=clamp(aC.a*2.-1.,0.,1.),aMt=clamp(1.-aC.a*2.,0.,1.);vec3 aNr=texture2D(normalMap,vUv).xyz;float aRg=aNr.b;
@@ -53,15 +66,15 @@ function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,k=key+
   const ob=m.onBeforeCompile,ck=m.customProgramCacheKey;m.clone=function(){const c=THREE.MeshStandardMaterial.prototype.clone.call(this);c.onBeforeCompile=ob;c.customProgramCacheKey=ck;c.clone=this.clone;c.userData.art=null;return c};
   return ART.mats[k]=m}
 function artLoad(key){
-  if(ART.asked[key])return ART.asked[key];const half=artHalf();
-  const geo=artGet(artURL(key+'.glb')).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no)));
-  return ART.asked[key]=Promise.all([geo,artTex(key+(half?'_c2':'_c')+'.webp'),artTex(key+(half?'_n2':'_n')+'.jpg'),artTex(key+'_e.webp',half)]).then(([g,c,n,e])=>{
-    const A={c,n,e,parts:[],pts:{}};
+  if(ART.asked[key])return ART.asked[key];
+  const geo=artGet(artURL(key+'.glb')).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no)));geo.catch(()=>{});
+  return ART.asked[key]=PACK.ready.then(()=>{const half=artHalf(key);return Promise.all([geo,half,...artPics(key,half).map(p=>artTex(...p))])}).then(([g,half,c,n,e])=>{
+    const A={c,n,e,half,parts:[],pts:{}};
     for(const o of g.scene.children){const p=o.position;if(!o.isMesh){A.pts[o.name]=[p.x,p.y,p.z];continue}
       const q=o.geometry,P=q.attributes.position,h=new Float32Array(P.count);for(let i=0;i<P.count;i++)h[i]=P.getY(i)+p.y;
       q.setAttribute('hgt',new THREE.BufferAttribute(h,1));q.computeBoundingSphere();q.computeBoundingBox();A.parts.push({name:o.name,geo:q,at:p.clone()})}
     if(A.parts.some(p=>p.name==='shinL'))artRig(A);
-    ART.m[key]=A;return A}).catch(e=>{ART.failed[key]=1;console.warn('model failed to load: '+key,e);return null})}
+    ART.m[key]=A;if(artHalf(key)!==half)artRetex();return A}).catch(e=>{ART.failed[key]=1;console.warn('model failed to load: '+key,e);return null})}
 /* soldiers: all parts joined into one mesh (one draw call), each part stiffly bound to its own bone */
 const ART_BONES=['body','legL','shinL','legR','shinR','gun'],ART_BPAR=[-1,0,1,0,3,0];
 function artRig(A){

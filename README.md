@@ -26,6 +26,7 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
   - `water.js` – water and ice surfaces, planar reflection
   - `post.js` – ambient occlusion, volumetric fog, bloom, colour grading, quality levels
   - `ground.js` – the ground: layered textures, roads, base slabs, craters, tracks
+  - `pack.js` – packs textures on the graphics card (BC7) in the background, so full-size ones need a quarter of the memory
   - `art.js` – loads the Blender models (`models/`) and dresses them: team colour, lamps, damage, walking soldiers
   - `scenery.js` – trees, grass, rocks, cliffs, ruins, crystals and marks on the ground
   - `fx.js` – fire, smoke, dust, sparks and the light of explosions

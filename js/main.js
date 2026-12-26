@@ -150,9 +150,14 @@ else{
   $('#escGfx').addEventListener('click',()=>{const i=GFX_LEVELS.findIndex(g=>g[0]===GFX);setGfx(GFX_LEVELS[(i+1)%GFX_LEVELS.length][0]);sfx('click')});setGfx(GFX);
   showPanel('home');whenStartModels(()=>{if(state==='menu'){menuScene();menuBuilt=true;thumbPrewarm()}},6000);
 }
+/* The graphics card has lost everything. three.js sends most things again by itself; textures whose copies in main memory were freed
+   after the upload have to be fetched again (they look grey or flat for a moment) */
+function gpuBack(){
+  packStart();envDone=false;makeEnv();GR.sets.clear();FXT.p=FXT.t=null;FXT.bad=false;fxLoad();
+  PACK.ready.then(()=>{if(DCL.c){DCL.p=null;decalLoad()}for(const k in PLANT.m)if(PLANT.m[k].tex)artFill(PLANT.m[k].tex,k+'_c.webp',TOUCH).catch(e=>console.warn('plants',k,e))});artRetex(true)}
 /* if the browser drops the GPU context (low memory, tab in background), pause and rebuild the 3D scene when it comes back */
 if(renderer){const cv=renderer.domElement;
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(state==='play'&&escEl.hidden)openEsc();msg('Graphics paused by the browser, restoring...','bad')});
-  cv.addEventListener('webglcontextrestored',()=>{try{for(const k in thCache)delete thCache[k];if(world)build3D();updFog();msg('Graphics restored','ok')}catch(e){console.error(e)}})}
+  cv.addEventListener('webglcontextrestored',()=>{try{for(const k in thCache)delete thCache[k];gpuBack();if(world)build3D();updFog();msg('Graphics restored','ok')}catch(e){console.error(e)}})}
 requestAnimationFrame(frame);
 window.__cf={place:()=>place,fc:()=>[fcount,uiT,state,paused],ui:()=>updUI(),autoPlace:t=>{for(let r=2;r<12;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const tx=BASES[0][0]+dx,ty=BASES[0][1]-3+dy;if(validPlace(0,t,tx,ty,0,0)){placeBuilding(sides[0],t,tx,ty,0);return true}}return false},select:a=>{sel=a},memB,hurt,hAt,start:startGame,step:(n)=>{for(let i=0;i<n;i++)simStep()},hash:()=>simHash(),tick:()=>simTick,get:()=>({units,blds,sides,state,sel,cam,ents,cd:camDist,yaw}),snd:()=>{audioInit();const r=[];for(const n in SFX){try{SFX[n](AC.currentTime+.01,1,0);r.push(n)}catch(e){r.push(n+"!"+e.message)}}try{say("Building","t",0);r.push("say")}catch(e){r.push("say!"+e.message)}return r.join(" ")+" ac="+AC.state},view:(d,y)=>{camDist=d;if(y!=null)yaw=y},br:()=>BRIDGES.map(b=>[b.ax/T,b.az/T,b.bx/T,b.bz/T,b.hA|0,b.hB|0]),hills:()=>HILLS,ter:()=>ter,occ:()=>occ,gH:(x,z)=>gH(x,z),reveal:()=>{REVEAL=true;updFog()},spawn:(t,s,x,y)=>addUnit(t,s,x,y),thumb:(t,sk,sz)=>thumb(t,sk,sz),rift:(u,x,y)=>riftJump(u,x,y),scene:()=>scene,cam:()=>camera,info:()=>{const i=renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geos:i.memory.geometries,tex:i.memory.textures,progs:i.programs.length}},draw:()=>draw(),upd:dt=>update(dt)};

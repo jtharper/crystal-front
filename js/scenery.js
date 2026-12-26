@@ -21,7 +21,7 @@ const PLANT_CUT='#include <map_fragment>',PLANT_MAP=`
  vec4 tC=texture2D(map,vUv);{vec2 q=vUv*uTexR,a=dFdx(q),b=dFdy(q);float lod=max(0.,.5*log2(max(dot(a,a),dot(b,b))));if(tC.a*(1.+lod*.32)<.42)discard;}
  diffuseColor.rgb*=tC.rgb*1.2;`;
 function plantMat(P,tint,grass){
-  const m=new THREE.MeshStandardMaterial({map:P.tex,color:new THREE.Color(tint[0],tint[1],tint[2]),vertexColors:true,side:THREE.DoubleSide,roughness:.86,metalness:0,envMapIntensity:.16});const R=P.tex.image?P.tex.image.width:1024;
+  const m=new THREE.MeshStandardMaterial({map:P.tex,color:new THREE.Color(tint[0],tint[1],tint[2]),vertexColors:true,side:THREE.DoubleSide,roughness:.86,metalness:0,envMapIntensity:.16});const R=P.tex.size;
   m.onBeforeCompile=sh=>{cfCompile(sh);sh.uniforms.uTexR={value:R};sh.uniforms.uWind=CFX.uCfT;
     sh.vertexShader='uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -189,10 +189,10 @@ function buildCity(){if(GFX==='low'||TOUCH)return;srSeed(11003+MW+curMap.key.len
     P.push([x,z]);k++;const n=srWeigh(SCN_CITY);(by[n]||(by[n]=[])).push({m:scAt(x,hi-1.5,z,((sr()*4)|0)*Math.PI/2+(sr()-.5)*.2,1.05+sr()*.25)})}
   for(const k in by)artScatter(k,by[k],{})}
 /* ---- marks on the ground: craters, burnt patches, tank tracks, cracks, rubble (sheet of 3x3 pictures, tex/ground/decals) ---- */
-const DCL={c:null,n:null,p:null,bad:false},DC={crater:0,craters:1,burn:2,track:3,turn:4,crack:5,rubble:6,oil:7,earth:8};
-function decalLoad(){if(DCL.p)return DCL.p;const R=TOUCH||GFX==='low'?512:1024;
-  return DCL.p=Promise.all([artTex('../tex/ground/decals_c.webp',R<1024),G2()?gPixels('decals_h',R):null]).then(([c,h])=>{c.anisotropy=ANISO;DCL.c=c;
-    if(h){const o=new Uint8Array(R*R*2);gSlope(h,R,12.24,o,0,null,0);const t=new THREE.DataTexture(o,R,R,THREE.RGFormat);t.internalFormat='RG8';t.unpackAlignment=1;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=ANISO;t.needsUpdate=true;DCL.n=t}}).catch(e=>{DCL.bad=true;console.warn('ground marks',e)})}
+const DCL={c:null,n:null,p:null,r:0,bad:false},DC={crater:0,craters:1,burn:2,track:3,turn:4,crack:5,rubble:6,oil:7,earth:8};
+function decalLoad(){const R=TOUCH||GFX==='low'?512:1024,f='../tex/ground/decals_c.webp';if(DCL.p&&DCL.r>=R)return DCL.p;DCL.r=R;
+  return DCL.p=Promise.all([DCL.c?artFill(DCL.c,f,R<1024):artTex(f,R<1024),G2()?gPixels('decals_h',R):null]).then(([c,h])=>{c.anisotropy=ANISO;DCL.c=c;
+    if(h){const o=new Uint8Array(R*R*2);gSlope(h,R,12.24,o,0,null,0);const t=new THREE.DataTexture(o,R,R,THREE.RGFormat);t.internalFormat='RG8';t.unpackAlignment=1;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=ANISO;t.needsUpdate=true;DCL.n=t}}).catch(e=>{DCL.bad=!DCL.c;console.warn('ground marks',e)})}
 function decalMat(){
   const m=new THREE.MeshStandardMaterial({map:DCL.c,vertexColors:true,transparent:true,depthWrite:false,roughness:.95,metalness:0,envMapIntensity:.1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6});
   m.onBeforeCompile=sh=>{cfCompile(sh);sh.uniforms.uDN={value:DCL.n};sh.vertexShader='attribute vec3 dr;varying vec3 vDr;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDr=dr;');

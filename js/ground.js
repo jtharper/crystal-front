@@ -46,22 +46,26 @@ function gSlope(h,R,rng_,out,o,A,ao){const k=rng_/255*R/G_TILE/8/G_SL*127;
 const GSOIL=[[104,93,76],[118,100,74]]
 const gNames=M=>[...new Set(groundSet(M).map(s=>s.n))].sort(),gRes=()=>TOUCH||GFX!=='high'?512:1024,gKey=M=>gNames(M).join()+'|'+gRes();
 const groundReady=M=>{if(!G2())return true;const s=GR.sets.get(gKey(M||curMap));return !!s&&(!!s.c||s.bad)};
+/* k: a set with the grounds of map M, in whatever size */
+const gSame=(k,M)=>k.startsWith(gNames(M).join()+'|'),gDrop=k=>{const s=GR.sets.get(k);GR.sets.delete(k);if(s.c){s.c.dispose();s.n.dispose()}};
 /* how many of a map's grounds are in place */
 const groundAt=M=>{const s=GR.sets.get(gKey(M));return !s?0:s.c||s.bad?99:Math.min(s.at,gNames(M).length-1)};
 /* fetch and assemble the grounds of a map; safe to call again and again. The promise ends with true once they are in place */
 function groundNeed(M){
   if(!G2())return Promise.resolve(true);
   const key=gKey(M),had=GR.sets.get(key);if(had&&!had.bad)return had.p;
-  for(const [k,s] of GR.sets)if(s.c&&k!==(curMap&&gKey(curMap))){s.c.dispose();s.n.dispose();GR.sets.delete(k)}
+  for(const [k,s] of GR.sets)if(s.c&&!(curMap&&gSame(k,curMap)))gDrop(k);
   const names=gNames(M),R=gRes(),n=names.length,S={c:null,n:null,bad:false,p:null,at:0};GR.sets.set(key,S);
   return S.p=(async()=>{const C=new Uint8Array(R*R*4*n),N=new Uint8Array(R*R*2*n),px=names.map(f=>[gPixels(f+'_c',R),gPixels(f+'_h',R)]);px.forEach(p=>p.forEach(q=>q.catch(()=>{})));
     for(let i=0;i<n;i++){C.set(await px[i][0],R*R*4*i);gSlope(await px[i][1],R,G_TEX[names[i]][1],N,R*R*2*i,C,R*R*4*i);px[i]=null;S.at=i+1;await new Promise(r=>setTimeout(r,0))}
     S.c=gArr(C,R,R,n);S.n=gArr(N,R,R,n,true);S.c.onUpdate=()=>{S.c.image.data=null};S.n.onUpdate=()=>{S.n.image.data=null};
     if(curMap)groundUse(curMap);return true})().catch(e=>{console.warn('ground textures',e);S.bad=true;return false})}
 /* point the shader at the layers of this map (flat colours until its textures are there) */
-function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),key=gKey(M),S=GR.sets.get(key),fk=names.join();
-  if(S&&S.c){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}
-  if(only)for(const [k,s] of GR.sets)if(k!==key&&(s.c||s.bad)){if(s.c){s.c.dispose();s.n.dispose()}GR.sets.delete(k)}
+function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),key=gKey(M),fk=names.join();
+  /* after a change of graphics quality the old size stays in use until the new one is there */
+  let S=GR.sets.get(key);const fit=!!(S&&S.c);if(!fit)S=[...GR.sets].filter(([k,s])=>s.c&&gSame(k,M)).map(a=>a[1])[0];
+  if(S){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}
+  for(const [k,s] of GR.sets)if(k!==key&&(s.c||s.bad)&&(gSame(k,M)?fit:only))gDrop(k);
   L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?2:GFX==='low'?0:1;GU.uGCh.value=M.chasm?1:0}
 /* ---- where things lie: painted once per map from the tiles ---- */
 const gRound=(x,z,p,r)=>{const cx=(p[0]+p[2])/2*T,cz=(p[1]+p[3])/2*T,qx=Math.abs(x-cx)-(p[2]-p[0])/2*T+r,qz=Math.abs(z-cz)-(p[3]-p[1])/2*T+r;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r};

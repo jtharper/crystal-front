@@ -5,35 +5,41 @@
    how brightly it burns, sunlight on the smoke, sky light on the smoke, how much it covers. Colours are added here, so the same
    films serve orange petrol fire, violet crystal fire, white steam and brown dust.
    All of it is for show only: it reads the game's list of events (fxs) and never touches the simulation. Chance comes from vr(). */
-const FXN=['boom','dirt','fire','smoke'],FXV={},FXT={t:null,p:null,bad:false},FX_MAX=TOUCH?420:1500;
+const FXN=['boom','dirt','fire','smoke'],FXV={},FXT={t:null,p:null,r:0,bad:false},FX_MAX=TOUCH?420:1500;
 const fxOn=()=>!!FXT.t&&!FXT.bad;
-function fxLoad(){if(FXT.p)return FXT.p;if(!G2()){FXT.bad=true;return FXT.p=Promise.resolve(false)}
-  const R=TOUCH||GFX==='low'?510:1020;return FXT.p=(async()=>{const D=new Uint8Array(R*R*4*FXN.length),px=FXN.map(async n=>{const r=await artGet('tex/fx/'+n+'.webp'+(FXV[n]?'?v='+FXV[n]:''));let im;const b=await r.blob();
+function fxLoad(){const R=TOUCH||GFX==='low'?510:1020;if(FXT.p&&FXT.r>=R)return FXT.p;FXT.r=R;if(!G2()){FXT.bad=true;return FXT.p=Promise.resolve(false)}
+  return FXT.p=(async()=>{const D=new Uint8Array(R*R*4*FXN.length),px=FXN.map(async n=>{const r=await artGet('tex/fx/'+n+'.webp'+(FXV[n]?'?v='+FXV[n]:''));let im;const b=await r.blob();
       if(typeof createImageBitmap==='function')im=await createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'});else im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(b)});
       const c=document.createElement('canvas');c.width=R;c.height=R*4;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,R,R*4);if(im.close)im.close();return x.getImageData(0,0,R,R*4).data});px.forEach(p=>p.catch(()=>{}));
     for(let l=0;l<FXN.length;l++){const d=await px[l],o=R*R*4*l,n=R*R;for(let k=0;k<4;k++)for(let i=0,s=n*k*4,t=o+k;i<n;i++,s+=4,t+=4)D[t]=d[s];await new Promise(r=>setTimeout(r,0))}
-    const t=gArr(D,R,R,FXN.length);t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=1;t.onUpdate=()=>{t.image.data=null};FXT.t=t;fxBuild();return true})().catch(e=>{console.warn('effects',e);FXT.bad=true;return false})}
+    const t=gArr(D,R,R,FXN.length);t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=1;t.onUpdate=()=>{t.image.data=null};if(FXT.t)FXT.t.dispose();FXT.t=t;fxBuild();return true})().catch(e=>{console.warn('effects',e);FXT.bad=!FXT.t;return !!FXT.t})}
 /* ---- the batch ---- */
-const FXU={uF:{value:null},uSun:{value:new THREE.Color()},uAmb:{value:new THREE.Color()},uNz:CFX.uNz,uHdr:{value:1},uFogC:{value:new THREE.Color()},uFogR:{value:new THREE.Vector2(1e4,2e4)}};
+const FXU={uF:{value:null},uSun:{value:new THREE.Color()},uAmb:{value:new THREE.Color()},uNz:CFX.uNz,uFxL:CFX.uFxL,uFxC:CFX.uFxC,uFxN:CFX.uFxN,uHdr:{value:1},uFogC:{value:new THREE.Color()},uFogR:{value:new THREE.Vector2(1e4,2e4)}};
 let fxMesh=null,fxA=null;
 function fxBuild(){if(fxMesh)return;const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
   fxA={};for(const k of ['aP','aA','aC','aF']){const a=new THREE.InstancedBufferAttribute(new Float32Array(FX_MAX*4),4);a.setUsage(THREE.DynamicDrawUsage);g.setAttribute(k,a);fxA[k]=a}g.instanceCount=0;FXU.uF.value=FXT.t;
   const m=new THREE.ShaderMaterial({uniforms:FXU,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
-    vertexShader:`attribute vec4 aP,aA,aC,aF;varying vec2 vQ;varying vec4 vC,vF;varying vec3 vK;varying float vZ;
+    vertexShader:`attribute vec4 aP,aA,aC,aF;uniform vec4 uFxL[4];uniform vec3 uFxC[4];uniform float uFxN;varying vec2 vQ;varying vec4 vC,vF;varying vec3 vK,vL;varying float vZ;
 void main(){float k=aA.x,s=sin(aA.z),c=cos(aA.z);vec2 q=position.xy;vQ=q;vC=aC;vF=aF;vK=vec3(k,aA.y,fract(aP.x*.0137+aP.z*.0091+aA.z*.37));vec4 mv;
  if(k>5.5&&k<7.5)mv=viewMatrix*vec4(aP.x+q.x*aP.w,aP.y,aP.z-q.y*aP.w,1.);
- else{mv=viewMatrix*vec4(aP.xyz,1.);vec2 d=vec2(q.x*aA.w,q.y)*aP.w;mv.xy+=vec2(d.x*c-d.y*s,d.x*s+d.y*c);}
+ else{mv=viewMatrix*vec4(aP.xyz,1.);vec2 d=vec2(q.x*aA.w,q.y)*aP.w;d=vec2(d.x*c-d.y*s,d.x*s+d.y*c);mv.xy+=d;
+  /* smoke lit by the fires and explosions close to it */
+  vL=vec3(0.);if(k<3.5){vec3 w=aP.xyz+(d.x*vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])+d.y*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))*.7;
+   for(int i=0;i<4;i++){if(float(i)>=uFxN)break;vec3 e=uFxL[i].xyz-w;float r=dot(e,e)/(uFxL[i].w*uFxL[i].w);if(r<1.){r=1.-r;vL+=uFxC[i]*r*r*r*(k<.5?.16:.6);}}}}
  vZ=-mv.z;gl_Position=projectionMatrix*mv;
  /* pulled towards the camera, so the ground does not cut through the middle of a cloud */
  vec4 z=projectionMatrix*vec4(mv.xy,min(mv.z+(k>5.5&&k<7.5?4.:min(aP.w*.9,46.)),-31.),1.);gl_Position.z=z.z/z.w*gl_Position.w;}`,
     fragmentShader:`precision highp sampler2DArray;uniform sampler2DArray uF;uniform sampler2D uNz;uniform vec3 uSun,uAmb,uFogC;uniform vec2 uFogR;uniform float uHdr;
-varying vec2 vQ;varying vec4 vC,vF;varying vec3 vK;varying float vZ;
+varying vec2 vQ;varying vec4 vC,vF;varying vec3 vK,vL;varying float vZ;
 vec4 cell(float l,float i){vec2 uv=clamp(vec2(vQ.x,-vQ.y)*.5+.5,.006,.994);return texture(uF,vec3((vec2(mod(i,6.),floor(i/6.))+uv)/6.,l));}
 /* glow colour: the tint at low heat, turning yellow and white where it is hottest */
 vec3 ramp(vec3 t,float f){vec3 e=1.25+(1.-t)*2.,g=2.3*(.24+.76*t);return pow(vec3(f),e)*g;}
 void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em;
  if(k<3.5){float fr=max(vK.y,0.),i=floor(fr),l=floor(k+.5);float j=l==2.?mod(i+1.,36.):min(i+1.,35.);if(l==2.)i=mod(i,36.);else i=min(i,35.);vec4 t=mix(cell(l,i),cell(l,j),fr-floor(fr));
-  t*=smoothstep(1.,.88,max(abs(vQ.x),abs(vQ.y)));f=t.r;al=t.a*vC.a;sm=vC.rgb*(uSun*t.g*1.05+uAmb*(.30+.80*t.b));
+  t*=smoothstep(1.,.88,max(abs(vQ.x),abs(vQ.y)));
+  /* old smoke frays from the edges and breaks into wisps */
+  if(l!=2.){float o=clamp((fr-12.)/23.,0.,1.),n=texture2D(uNz,vQ*.16+vK.z*4.3).g*.6+texture2D(uNz,vQ*.43+vK.z*2.1).r*.4;t.a*=smoothstep(o*1.1-.45,o*1.1-.05,(n-.5)*2.2+.62-length(vQ)*.5);}
+  f=t.r;al=t.a*vC.a;sm=vC.rgb*(uSun*t.g*1.05+uAmb*(.30+.80*t.b)+vL*(.25+.75*t.b));
   /* a fireball is hottest in the middle and darker in its folds */
   if(k<.5)f*=(.70+.36*t.b)*(1.28-.58*smoothstep(.0,.62,length(vQ)));
   em=ramp(vF.rgb,f)*vF.a;if(uHdr>2.)em=1.45*(1.-exp(-em*vec3(1.2,.95,.8)));
@@ -121,7 +127,7 @@ const FX_OWN={boom:1,smoke:1,dust:1,steam:1,puff:1,flash:1,trail:1,flame:1,glowp
 /* shots in the air: smoke behind missiles at even distances, a glow on tracers and energy bolts */
 function fxShot(p,L,x,y,z){
   if(L.trail){const q=p.tl||(p.tl=[x,y,z]),dx=x-q[0],dy=y-q[1],dz=z-q[2],d=Math.hypot(dx,dy,dz),big=L.trail===true,gap=(big?6.5:13)/(GFX==='low'?.5:1);
-    if(d>gap){const n=Math.min(12,Math.floor(d/gap));for(let i=1;i<=n;i++){const k=i/n;fxAdd({k:3,x:q[0]+dx*k,y:q[1]+dy*k,z:q[2]+dz*k,vx:1.5+vr1()*2,vy:2.5+vr()*2,vz:vr1()*2,s0:big?2.1:1.3,s1:big?9.5:5,life:big?1.25+vr()*.5:.7,f0:2+vr()*4,f1:33,c:[.70,.69,.67],a:big?.62:.4,in:0,out:.25,r:vrA(),vr:vr1()*.5})}p.tl=[x,y,z]}}
+    if(d>gap){const n=Math.min(12,Math.floor(d/gap));for(let i=1;i<=n;i++){const k=i/n;fxAdd({k:3,x:q[0]+dx*k,y:q[1]+dy*k,z:q[2]+dz*k,vx:1.5+vr1()*2,vy:2.5+vr()*2,vz:vr1()*2,s0:big?2.1:1.3,s1:big?9.5:5,life:big?1.25+vr()*.5:.7,f0:2+vr()*4,f1:24,c:[.70,.69,.67],a:big?.62:.4,in:0,out:.25,r:vrA(),vr:vr1()*.5})}p.tl=[x,y,z]}}
   if(L.flame){fxNow.push(fxGlow(x,y,z,4.6,[1,.62,.22],1.7));if(vr()<.3)fxLight(x,y,z,42,[1,.6,.25],.55,.07)}
   if(L.glow)fxNow.push(fxGlow(x,y,z,L.glow*1.15,fxCol(p.col),1.3));
   if(L.warm)fxNow.push(fxGlow(x,y,z,L.warm*.9,[1,.72,.3],.9))}
