@@ -20,7 +20,7 @@ const POST_Z=`#include <packing>
 const ATM={tDepth:{value:null},uRes:{value:new THREE.Vector2(1,1)},uNear:{value:30},uFar:{value:6000}};
 /* screen-space ambient occlusion at half size; depth is stored beside it so the blur can respect edges */
 const AOShader={
-  uniforms:Object.assign({uProj:{value:1},uRadius:{value:22}},ATM),vertexShader:POST_VS,
+  uniforms:Object.assign({uProj:{value:1},uRadius:{value:14}},ATM),vertexShader:POST_VS,
   fragmentShader:POST_Z+`uniform float uProj,uRadius;
     void main(){
       /* sample at the centre of a full-size pixel: this pass is half size, so its own centres fall between them */
@@ -29,10 +29,10 @@ const AOShader={
       /* local depth slope (per pixel) so flat or sloped ground never occludes itself */
       vec2 px=1./uRes;float dxa=vz(c+vec2(px.x,0.))-d,dxb=d-vz(c-vec2(px.x,0.)),dya=vz(c+vec2(0.,px.y))-d,dyb=d-vz(c-vec2(0.,px.y));
       vec2 g=vec2(abs(dxa)<abs(dxb)?dxa:dxb,abs(dya)<abs(dyb)?dya:dyb);
-      float rpx=clamp(uRadius*uProj*.5*uRes.y/d,2.,64.),ang=ign(gl_FragCoord.xy)*6.2832,occ=0.;
+      float rpx=clamp(uRadius*uProj*.5*uRes.y/d,2.,88.),ang=ign(gl_FragCoord.xy)*6.2832,occ=0.;
       for(int i=0;i<12;i++){float fi=float(i),r=(fi+.5)/12.,a=ang+fi*2.39996;
         vec2 op=floor(vec2(cos(a),sin(a))*rpx*r+.5);float s=vz(c+op*px),dz=(d+dot(g,op))-s;
-        occ+=smoothstep(.8,3.5,dz)*(1.-smoothstep(uRadius*.6,uRadius*2.,dz));}
+        occ+=smoothstep(.6,2.6,dz)*(1.-smoothstep(uRadius*.6,uRadius*2.,dz));}
       gl_FragColor=vec4(1.-occ/12.,pk,1.);}`
 };
 /* volumetric fog at half size: eight steps along each view ray through a layer of drifting ground mist. Each step looks up the

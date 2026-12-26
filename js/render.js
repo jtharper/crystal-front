@@ -5,15 +5,16 @@ try{renderer=new THREE.WebGLRenderer({canvas:cvs,antialias:true,powerPreference:
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0a0f0d);
 scene.fog=new THREE.Fog(0x0a0f0d,950,2500);
-const camera=new THREE.PerspectiveCamera(42,1,30,6000);
-const PITCH=.95;
+const camera=new THREE.PerspectiveCamera(42,1,20,6000);
+/* how steeply the camera looks down: 52.5 degrees at the usual distance as in Kane's Wrath, flatter close to the ground, steeper from far away */
+const camPitch=d=>.916+Math.max(-.13,Math.min(.14,Math.log(d/325)*.15));
 const hemi=new THREE.HemisphereLight(0xcfe0ff,0x3a3a28,.8);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d2,.95);
 if(renderer){
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  sun.castShadow=true;const sms=TOUCH?1024:2048;sun.shadow.mapSize.set(sms,sms);sun.shadow.normalBias=.6;
-  Object.assign(sun.shadow.camera,{left:-680,right:680,top:680,bottom:-680,near:50,far:2400});sun.shadow.bias=-.0006;
+  sun.castShadow=true;const sms=TOUCH?1024:2048;sun.shadow.mapSize.set(sms,sms);sun.shadow.normalBias=.4;
+  Object.assign(sun.shadow.camera,{left:-400,right:400,top:400,bottom:-400,near:50,far:2400});sun.shadow.bias=-.0004;
 }
 scene.add(sun,sun.target);
 const fxGroup=new THREE.Group();scene.add(fxGroup);
@@ -155,6 +156,7 @@ function part(geo,m,x,y,z){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o
 function P(g,geo,m,x,y,z,rx,ry,rz,sx,sy,sz){const o=part(geo,m,x,y,z);if(rx||ry||rz)o.rotation.set(rx||0,ry||0,rz||0);if(sx)o.scale.set(sx,sy||sx,sz||sx);g.add(o);return o}
 const BTOP={shield:44,spike:80,radar:42,yard:50,power:42,refinery:50,barracks:38,factory:42,turret:32,guard:32,missile:26,tech:65,shrine:52,airfield:40,outpost:44};
 const UTOP={gren:22,htank:32,mlrs:28,stank:24,rift:22,tank:28,harv:26,rifle:20,rocket:22,sniper:22,eng:21,buggy:20,arty:30,gunship:14,bomber:12,mcv:28};
+for(const k in UTOP)UTOP[k]*=UDEF[k].sz;
 
 /* merge each group's static parts per material, so a model costs a few draw calls */
 function mergeMeshes(list){

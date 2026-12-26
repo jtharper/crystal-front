@@ -105,7 +105,7 @@ function updBomber(u,dt,d){
 const BOMB_FALL=.55;
 function dropBombs(u,d){
   const c=Math.cos(u.ang),s=Math.sin(u.ang),lead=u.v*BOMB_FALL;
-  for(let k=0;k<u.ammo;k++){const sd=k%2?8:-8,fw=lead+k*14-7,
+  for(let k=0;k<u.ammo;k++){const sd=k%2?6:-6,fw=lead+k*14-7,
       x0=u.x-s*sd,y0=u.y+c*sd,tgt={k:'pt',x:u.x+c*fw-s*sd*.6,y:u.y+s*fw+c*sd*.6,dead:false};
     projs.push({x:x0,y:y0,px:x0,py:y0,x0,y0,h0:u.alt-3,h1:0,tgt,dmg:d.dmg,wt:'bomb',sp:Math.max(60,Math.hypot(tgt.x-x0,tgt.y-y0)/BOMB_FALL),side:u.side,src:u,n:0,laser:false,beam:false,col:null,loft:false,
       d0:Math.max(1,Math.hypot(tgt.x-x0,tgt.y-y0)),bomb:true})}
@@ -113,7 +113,7 @@ function dropBombs(u,d){
 }
 /* a bomb reaching the ground: blast damage around the point, ground units and buildings only */
 function bombHit(p){
-  const t=p.tgt,R=T*1.45;
+  const t=p.tgt,R=T*1.25;
   for(const u of units){if(u.dead||!enemy(u.side,p.side)||flying(u))continue;const dd=Math.hypot(u.x-t.x,u.y-t.y);
     if(dd<R)hurt(u,p.dmg*MUL.bomb[armorOf(u)]*(1-.5*dd/R),p.src)}
   for(const b of blds){if(b.dead||!enemy(b.side,p.side))continue;if(edgeDist(t,b)<R*.4)hurt(b,p.dmg*MUL.bomb.bld,p.src)}
@@ -125,6 +125,6 @@ function bombHit(p){
 function separateAir(){
   for(let i=0;i<units.length;i++){const a=units[i];if(a.dead||a.type!=='gunship'||a.alt<20)continue;
     for(let j=i+1;j<units.length;j++){const b=units[j];if(b.dead||b.type!=='gunship'||b.alt<20)continue;
-      const dx=b.x-a.x,dy=b.y-a.y,m=40;if(Math.abs(dx)>m||Math.abs(dy)>m)continue;const d2=dx*dx+dy*dy;if(d2>=m*m)continue;
+      const dx=b.x-a.x,dy=b.y-a.y,m=36;if(Math.abs(dx)>m||Math.abs(dy)>m)continue;const d2=dx*dx+dy*dy;if(d2>=m*m)continue;
       const dd=Math.sqrt(d2)||.01,push=Math.min(1.2,(m-dd)/2),ux=dx/dd*push,uy=dy/dd*push;a.x-=ux;a.y-=uy;b.x+=ux;b.y+=uy}}
 }

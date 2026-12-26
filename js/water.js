@@ -11,12 +11,12 @@ function waterMat(M){
   const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:M.waterOp,roughness:M.ice?.2:.1,metalness:M.ice?.05:.12,envMapIntensity:M.ice?.6:.35,depthWrite:false});
   const tint=new THREE.Color(M.water),ice=M.ice?1:0;
   m.onBeforeCompile=sh=>{cfCompile(sh);Object.assign(sh.uniforms,WTU,RFL,G2()?GU:{},{uShore:{value:shoreTex},uWTint:{value:new THREE.Vector3(tint.r,tint.g,tint.b)},uIce:{value:ice}});
-    sh.fragmentShader=(G2()&&ice?'precision highp sampler2DArray;\n#define CF_SNOW\nuniform sampler2DArray uGC,uGN;uniform vec4 uGT[11];uniform float uGL[11];\n':'')+'uniform sampler2D uWT,uWN,uIN,uShore,uRfl;uniform float uWTime,uWOn,uIce,uRflOn;uniform vec3 uWTint,uSkyC;uniform mat4 uRflM;\n'+sh.fragmentShader
+    sh.fragmentShader=(G2()&&ice?'precision highp sampler2DArray;\n#define CF_SNOW\nuniform sampler2DArray uGC,uGN;uniform vec4 uGT[11];uniform float uGL[11],uGZ[11];\n':'')+'uniform sampler2D uWT,uWN,uIN,uShore,uRfl;uniform float uWTime,uWOn,uIce,uRflOn;uniform vec3 uWTint,uSkyC;uniform mat4 uRflM;\n'+sh.fragmentShader
     .replace('#include <map_fragment>',`#include <map_fragment>
  float wD=texture2D(uShore,vCfW.xz/uCfSize).r;
- vec2 wUV=vCfW.xz/230.,wO1=vec2(uWTime*.010,uWTime*.004),wO2=vec2(-uWTime*.006,uWTime*.009),wUV2=mat2(.8,-.6,.6,.8)*wUV*1.37+vec2(.31,.67);
+ vec2 wUV=vCfW.xz/150.,wO1=vec2(uWTime*.010,uWTime*.004),wO2=vec2(-uWTime*.006,uWTime*.009),wUV2=mat2(.8,-.6,.6,.8)*wUV*1.37+vec2(.31,.67);
  vec4 wN1=vec4(.5),wN2=vec4(.5);
- if(uCfQ>.5){wN1=texture2D(uNz,vCfW.xz/900.+wO1*.6);wN2=texture2D(uNz,vCfW.zx/310.+wO2);}
+ if(uCfQ>.5){wN1=texture2D(uNz,vCfW.xz/900.+wO1*.6);wN2=texture2D(uNz,vCfW.zx/210.+wO2);}
  vec3 wC;float wE=wD;
  float wSn=0.;vec2 wSs=vec2(0.);
  /* ice: clear and dark with milky patches and pressure cracks, whiter at the banks, snow blown over it */
@@ -27,14 +27,14 @@ function waterMat(M){
   wC=mix(vec3(.46,.53,.57),wC,smoothstep(.0,.30,wD+(c.r-.5)*.16));
   wSn=smoothstep(.47,.70,a.g*.50+b.g*.30+c.r*.20+(1.-smoothstep(.0,.42,wD))*.20);vec3 sc=vec3(.50,.53,.58);
 #ifdef CF_SNOW
-  {vec4 s=texture(uGC,vec3(p/192.,uGL[0]));sc=s.rgb*uGT[0].rgb*.93;wSn=smoothstep(.28,.72,wSn+(s.a-.5)*.7*(1.-abs(wSn*2.-1.)));wSs=(texture(uGN,vec3(p/192.,uGL[0])).rg*2.-1.)*1.5*wSn;}
+  {vec4 s=texture(uGC,vec3(p*uGZ[0]/${G_TILE}.,uGL[0]));sc=s.rgb*uGT[0].rgb*.93;wSn=smoothstep(.28,.72,wSn+(s.a-.5)*.7*(1.-abs(wSn*2.-1.)));wSs=(texture(uGN,vec3(p*uGZ[0]/${G_TILE}.,uGL[0])).rg*2.-1.)*1.5*wSn;}
 #endif
   wC=mix(wC,sc,wSn);}
  else{wC=(texture2D(uWT,wUV+wO1).rgb+texture2D(uWT,wUV2+wO2).rgb)*.5;wC*=mix(vec3(1.),uWTint/vec3(.311,.423,.561),.45);
-   if(uCfQ>.5){wE=wD-wN2.g*.06-texture2D(uNz,vCfW.xz/97.+.5).r*.14;wC=mix(uWTint*vec3(1.05,1.02,.80)*.50,uWTint*vec3(.60,.80,.90)*(.20+wN1.r*.16),smoothstep(.0,.55,wE));}
+   if(uCfQ>.5){wE=wD-wN2.g*.06-texture2D(uNz,vCfW.xz/64.+.5).r*.14;wC=mix(uWTint*vec3(1.05,1.02,.80)*.50,uWTint*vec3(.60,.80,.90)*(.20+wN1.r*.16),smoothstep(.0,.55,wE));}
    else{float l=dot(wC,vec3(.33));wC=mix(uWTint*vec3(1.05,1.02,.80)*.52,uWTint*vec3(.60,.80,.90)*.34,smoothstep(.0,.55,wD))*(.55+l*1.5);}}
  float wF=uIce>.5?0.:smoothstep(.16,.02,wD)*smoothstep(.25,.6,dot(texture2D(uWT,wUV*2.3+wO2*1.5).rgb,vec3(.33)));
- if(uCfQ>.5&&uIce<.5)wF=smoothstep(.0,.03,wE)*smoothstep(.13,.03,wE)*smoothstep(.30,.62,texture2D(uNz,vCfW.xz/74.+wO2*1.6).g*.6+texture2D(uNz,vCfW.xz/120.+wO2*2.).b*.55)*.75;
+ if(uCfQ>.5&&uIce<.5)wF=smoothstep(.0,.03,wE)*smoothstep(.13,.03,wE)*smoothstep(.30,.62,texture2D(uNz,vCfW.xz/44.+wO2*1.9).g*.6+texture2D(uNz,vCfW.xz/70.+wO2*2.4).b*.55)*.75;
  diffuseColor.rgb=mix(diffuseColor.rgb*uWTint,mix(wC,vec3(.86,.9,.92),wF*.7),uWOn);
  diffuseColor.a=mix(diffuseColor.a,uIce>.5?.97:clamp(mix(uCfQ>.5?.52:.45,.95,smoothstep(.0,uCfQ>.5?.5:.45,wE))+wF*.4,0.,1.),uWOn);if(uCfQ>.5&&uIce<.5)diffuseColor.a*=smoothstep(.0,.045,wE);`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>

@@ -16,8 +16,9 @@ const artURL=f=>'models/'+f+(ART_VER[f]?'?v='+ART_VER[f]:'');
 /* a download that tries again: one lost packet must not cost the player a model */
 async function artGet(u){for(let i=0;;i++){try{const r=await fetch(u);if(r.ok||r.status===404||i>1){if(!r.ok)throw Object.assign(new Error(u+' '+r.status),{end:true});return r}}catch(e){if(e.end||i>1)throw e}await new Promise(ok=>setTimeout(ok,500+i*1500))}}
 /* Full-size textures only where the graphics card can pack them (pack.js). Half size on phones and on Low graphics, and for
-   units on screens too small to show the difference: zoomed in all the way they still get more than one texture pixel per pixel. */
-const artHalf=key=>TOUCH||GFX==='low'||!PACK.on||(!!UDEF[key.replace(/_[vshn]$/,'')]&&innerHeight*Math.min(1.5,devicePixelRatio||1)<1300);
+   units where nobody could see the difference: soldiers are so small that they get more than one texture pixel per pixel however close
+   the camera comes, vehicles only on very small windows. */
+const artHalf=key=>{const u=UDEF[key.replace(/_[vshn]$/,'')];return TOUCH||GFX==='low'||!PACK.on||!!u&&(u.armor==='inf'||innerHeight*Math.min(1.5,devicePixelRatio||1)<700)};
 /* Download a picture and put it into texture t, packed if possible, halved if asked. The copy in main memory is freed as soon as the
    graphics card has it. A single pixel takes its place, for the moment after the card has lost everything (artRetex then fetches it
    again): grey paint for the surface of a model, nothing at all for lamps, leaves and marks on the ground. */
@@ -48,20 +49,21 @@ const ART_MAP=`
  if(uDmg>0.){vec4 n1=texture2D(uNz,vObj.xz/41.+vObj.yy/57.),n2=texture2D(uNz,vObj.zy/17.+vObj.xx/29.);
   float s=smoothstep(.95-uDmg*.75,1.05-uDmg*.5,n1.g*.6+n2.r*.5);aB=mix(aB,vec3(.045,.04,.036)*(.6+n2.g),s*.92);aRg=mix(aRg,.95,s);aMt*=1.-s*.8;}
  diffuseColor.rgb*=aB;`;
-function artCompile(U){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
+function artCompile(U,sq){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
   sh.vertexShader='attribute float hgt;\nvarying vec3 vObj;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vObj=vec3(position.x,hgt,position.z);');
   sh.fragmentShader='varying vec3 vObj;\nuniform sampler2D tE;\nuniform vec3 uTeam,uGlow;\nuniform float uPow,uDmg;\n'+sh.fragmentShader
     .replace('#include <map_fragment>',ART_MAP)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg*roughness;')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=aMt*.92+metalness*(1.-aMt);')
     .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
-    .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);float aV=clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.55)*uPow*(.34+.76*aV*aV);')}}
-/* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1 */
+    .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);float aV=clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.55)*uPow*(.34+.76*aV*aV);');
+  if(sq){sh.vertexShader=sqVS(sh.vertexShader,1);sh.fragmentShader='varying float vDk;\n'+sh.fragmentShader.replace('diffuseColor.rgb*=aB;','diffuseColor.rgb*=aB*(1.-vDk);')}}}
+/* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1, o.sq: soldiers of a squad (squad.js) */
 const artEnv=s=>.9*(typeof WXE==='number'?s<0?WXE*WXE:WXE:1);
-function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,k=key+'|'+s+'|'+pw+'|'+dm;if(ART.mats[k])return ART.mats[k];
+function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,sq=!!o.sq,k=key+'|'+s+'|'+pw+'|'+dm+(sq?'|sq':'');if(ART.mats[k])return ART.mats[k];
   const A=ART.m[key],C=COLORS[s]||null,U={tE:{value:A.e},uTeam:{value:new THREE.Color(C?C.dark:0x8a8576)},uGlow:{value:new THREE.Color(C?C.ge:0xffc878)},uPow:{value:pw},uDmg:{value:dm}};
-  const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:artEnv(s),skinning:!!A.rig});
-  m.onBeforeCompile=artCompile(U);m.customProgramCacheKey=()=>'art';m.userData.art={key,s,o:{pow:pw,dmg:dm},U};
+  const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:artEnv(s),skinning:!!A.rig&&!sq});if(sq)U.uBn={value:A.rig.at};
+  m.onBeforeCompile=artCompile(U,sq);m.customProgramCacheKey=()=>sq?'squad':'art';m.userData.art={key,s,o:{pow:pw,dmg:dm},U};
   /* keep the shader hooks when the game clones materials (stealth fade, build ghost) */
   const ob=m.onBeforeCompile,ck=m.customProgramCacheKey;m.clone=function(){const c=THREE.MeshStandardMaterial.prototype.clone.call(this);c.onBeforeCompile=ob;c.customProgramCacheKey=ck;c.clone=this.clone;c.userData.art=null;return c};
   return ART.mats[k]=m}
@@ -73,12 +75,12 @@ function artLoad(key){
     for(const o of g.scene.children){const p=o.position;if(!o.isMesh){A.pts[o.name]=[p.x,p.y,p.z];continue}
       const q=o.geometry,P=q.attributes.position,h=new Float32Array(P.count);for(let i=0;i<P.count;i++)h[i]=P.getY(i)+p.y;
       q.setAttribute('hgt',new THREE.BufferAttribute(h,1));q.computeBoundingSphere();q.computeBoundingBox();A.parts.push({name:o.name,geo:q,at:p.clone()})}
-    if(A.parts.some(p=>p.name==='shinL'))artRig(A);
+    if(A.parts.some(p=>p.name==='shinL')){const lo=A.parts.filter(p=>p.name.startsWith('lo_')).map(p=>({name:p.name.slice(3),geo:p.geo,at:p.at}));A.parts=A.parts.filter(p=>!p.name.startsWith('lo_'));A.rig=artRig(A.parts);if(lo.length)A.rig.lo=artRig(lo).geo}
     ART.m[key]=A;if(artHalf(key)!==half)artRetex();return A}).catch(e=>{ART.failed[key]=1;console.warn('model failed to load: '+key,e);return null})}
-/* soldiers: all parts joined into one mesh (one draw call), each part stiffly bound to its own bone */
+/* soldiers: all parts joined into one mesh (one draw call), each part stiffly bound to its own bone. Parts called lo_... are a simpler copy for squads seen from far away */
 const ART_BONES=['body','legL','shinL','legR','shinR','gun'],ART_BPAR=[-1,0,1,0,3,0];
-function artRig(A){
-  const P=ART_BONES.map(n=>A.parts.find(p=>p.name===n)).map((p,i)=>p||{name:ART_BONES[i],at:new THREE.Vector3(),geo:null}),L=P.filter(p=>p.geo);
+function artRig(parts){
+  const P=ART_BONES.map(n=>parts.find(p=>p.name===n)).map((p,i)=>p||{name:ART_BONES[i],at:new THREE.Vector3(),geo:null}),L=P.filter(p=>p.geo);
   const nv=L.reduce((a,p)=>a+p.geo.attributes.position.count,0),ni=L.reduce((a,p)=>a+p.geo.index.count,0);
   const pos=new Float32Array(nv*3),nrm=new Int8Array(nv*4),uv=new Uint16Array(nv*2),hgt=new Float32Array(nv),si=new Uint8Array(nv*4),sw=new Uint8Array(nv*4),ix=new (nv>65535?Uint32Array:Uint16Array)(ni);let v=0,k=0;
   for(const p of L){const q=p.geo.attributes,n=q.position.count,b=P.indexOf(p),I=p.geo.index;
@@ -88,7 +90,8 @@ function artRig(A){
   const g=new THREE.BufferGeometry(),uvN=L[0].geo.attributes.uv.normalized;
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nrm,4,true));g.setAttribute('uv',new THREE.BufferAttribute(uv,2,uvN));
   g.setAttribute('hgt',new THREE.BufferAttribute(hgt,1));g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4,true));
-  g.setIndex(new THREE.BufferAttribute(ix,1));g.computeBoundingSphere();g.boundingSphere.radius*=1.15;g.computeBoundingBox();A.rig={geo:g,at:P.map(p=>p.at.clone())}}
+  g.setIndex(new THREE.BufferAttribute(ix,1));g.computeBoundingSphere();g.boundingSphere.radius*=1.15;g.computeBoundingBox();
+  const bn=new Uint8Array(nv*4);for(let i=0;i<nv;i++)bn[i*4]=si[i*4];g.userData.bn=new THREE.BufferAttribute(bn,4);return {geo:g,at:P.map(p=>p.at.clone())}}
 function artSoldier(g,A,m){
   const B=A.rig.at.map((p,i)=>{const b=new THREE.Bone();b.name=ART_BONES[i];b.position.copy(p);if(ART_BPAR[i]>0)b.position.sub(A.rig.at[ART_BPAR[i]]);return b});
   B.forEach((b,i)=>{if(i)B[ART_BPAR[i]].add(b)});

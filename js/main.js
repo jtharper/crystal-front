@@ -5,9 +5,19 @@ function resize(){
   W=Math.max(100,st.clientWidth);H=Math.max(100,st.clientHeight);
   if(renderer){renderer.setPixelRatio(dpr);renderer.setSize(W,H,false);if(typeof postResize==='function')postResize()}
   ov.width=W*dpr;ov.height=H*dpr;clampCam();
-  const dk=!TOUCH&&W>=1200&&H>=680;
+  const dk=!TOUCH&&W>=900&&H>=480;
   if(dk!==DESK){DESK=dk;document.body.classList.toggle('desk',DESK);camDist=Math.min(camDist,zMax());}
-  const ms=DESK?320:192;if(mm.width!==ms){mm.width=mm.height=ms}
+  uiSize();
+  /* the radar is drawn with as many pixels as it has on the screen */
+  const ms=DESK?Math.max(320,Math.min(704,Math.round(UIS*(devicePixelRatio||1)*264/32)*32)):192;if(mm.width!==ms){mm.width=mm.height=ms}
+}
+/* interface size: at 1920x1080 everything is about 15% larger than it is in style.css. Small laptops keep the text readable */
+function uiSize(){
+  const u=UIS;UIS=DESK?Math.min(2.6,Math.max(.84,H/945),Math.max(.7,W/1364)):1;MIS=DESK?Math.min(3,Math.max(1,Math.min(H/760,W/1200))):1;
+  const s=document.documentElement.style,b=document.body.classList;s.setProperty('--ui',UIS.toFixed(4));s.setProperty('--mui',MIS.toFixed(4));
+  /* the height of the window in interface pixels: the build menu and the army panel fill it */
+  s.setProperty('--eh',Math.floor(H/UIS)+'px');b.toggle('tall',DESK&&H/UIS>=900);
+  if(u!==UIS)selKey=''; /* the army panel fits its columns to the window again */
 }
 new ResizeObserver(resize).observe($('#stage'));
 let last=performance.now(),uiT=0;
@@ -35,7 +45,7 @@ function frame(now){
 function frameBody(now){
   const rdt=(now-last)/1000,dt=Math.min(.05,rdt);last=now;fdt=paused?0:dt;if(rdt<.5)perfTick(rdt);
   if(state==='play'&&!paused){
-    const sp=620*dt*(camDist/520);let mxv=0,myv=0;
+    const sp=700*dt*(camDist/520);let mxv=0,myv=0;
     if(keys['arrowleft'])mxv-=1;if(keys['arrowright'])mxv+=1;if(keys['arrowup'])myv+=1;if(keys['arrowdown'])myv-=1;
     if(ptrMouse&&mouse.in&&!drag&&!rot){const m=16;if(mouse.x<m)mxv-=1;if(mouse.x>W-m)mxv+=1;if(mouse.y<m)myv+=1;if(mouse.y>H-m)myv-=1}
     cam.x+=(Math.cos(yaw)*mxv-Math.sin(yaw)*myv)*sp;cam.y+=(-Math.sin(yaw)*mxv-Math.cos(yaw)*myv)*sp;
@@ -132,7 +142,7 @@ else{
     $('#slotRows').addEventListener('click',e=>{const b=e.target.closest('.colBtn');if(!b)return;popI=+b.closest('.lbRow').dataset.i;const tk=takenCols(popI),cur=colOf(popI);
       pop.innerHTML=(popI?`<button type="button" class="auto${cur<0?' on':''}" data-v="-1" aria-label="Automatic">AUTO</button>`:'')+COLORS.map((C,k)=>tk.has(k)?'':`<button type="button" class="${k===cur?'on':''}" data-v="${k}" style="--c:${C.col}" aria-label="${C.name}" title="${C.name}"></button>`).join('');
       const r=b.getBoundingClientRect(),lr=lob.getBoundingClientRect();pop.hidden=false;const pw=pop.offsetWidth,ph=pop.offsetHeight;
-      pop.style.left=Math.max(4,Math.min(lr.width-pw-4,r.right-lr.left-pw))+'px';pop.style.top=Math.max(4,r.top-lr.top-ph-6)+'px';sfx('click');e.stopPropagation()});
+      pop.style.left=Math.max(4,Math.min(lr.width/MIS-pw-4,(r.right-lr.left)/MIS-pw))+'px';pop.style.top=Math.max(4,(r.top-lr.top)/MIS-ph-6)+'px';sfx('click');e.stopPropagation()});
     pop.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('taken'))return;const v=+b.dataset.v;
       if(popI===0){pickCol=v;store('cf-col',pickCol);syncArt();refreshMenu()}else slots[popI].col=v;saveLobby();pop.hidden=true;sfx('click');rows();syncMarks()});
     document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('.colBtn'))pop.hidden=true});

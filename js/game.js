@@ -15,7 +15,7 @@ function newWorld(sd0,facs,opt){SIMIN++;try{newWorld0(sd0,facs,opt)}finally{SIMI
 function newWorld0(sd0,facs,opt){
   opt=opt||{};
   seed(sd0>>>0);curMap=MAPS[pickMap];setMapSize(mapSize(curMap));
-  units=[];blds=[];projs=[];fxs=[];fxClear();sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
+  units=[];blds=[];projs=[];fxs=[];fxClear();sqClear();sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
   genMap();
   const pc=playerCol(),cols=opt.cols||[pc,...COL_ORDER.filter(c=>c!==pc)],cor=opt.corners||[0,1,2,3];
   sides=facs.map((fc,id)=>({id,fac:fc,col:cols[id],corner:cor[id],team:(opt.teams||[])[id]||0,ai:opt.ai&&opt.ai[id]!=null?!!opt.ai[id]:id!==0,diff:(opt.diffs||[])[id]||diffKey,credits:opt.credits||2500,q:{b:[],d:[],i:[],v:[]},up:{},rs:null,ready:null,readyD:null,pw:0,use:0,low:false}));
@@ -48,7 +48,7 @@ function menuScene0(same){
   sel=[];place=null;mode=null;if(typeof hideGameFx==='function')hideGameFx();
   vis.fill(2);CFE.value=1;build3D();state='menu';document.body.classList.add('menu');
   /* a rebuild of the same backdrop keeps the slowly circling camera where it is */
-  if(!same||!menuCamSet){cam.x=11*T;cam.y=(MH-13)*T;yaw=.5;menuCamSet=true}camDist=DESK?600:470;camH=hAt(cam.x,cam.y);updFog();
+  if(!same||!menuCamSet){cam.x=11*T;cam.y=(MH-13)*T;yaw=.5;menuCamSet=true}camDist=DESK?390:380;camH=hAt(cam.x,cam.y);updFog();
   menuFadeIn();
 }
 /* show the backdrop once its first frame is drawn (it starts hidden so the page never flashes a half-built scene) */
@@ -132,7 +132,7 @@ function update(dt){
   for(const b of blds)if(!b.dead&&BDEF[b.type].dmg)updTurret(b,dt);
   /* War Factories repair friendly vehicles parked nearby */
   for(const b of blds){if(b.dead||b.type!=='factory'||b.side<0||sides[b.side].low)continue;
-    for(const u of units)if(!u.dead&&u.side===b.side&&UDEF[u.type].armor==='veh'&&u.hp<u.mhp&&edgeDist(u,b)<T*3){u.hp=Math.min(u.mhp,u.hp+30*dt);if(rng()<dt*6)fxs.push({t:'flash',x:u.x+(rng()-.5)*14,y:u.y+(rng()-.5)*14,age:0,life:.15,r:3})}}
+    for(const u of units)if(!u.dead&&u.side===b.side&&UDEF[u.type].armor==='veh'&&u.hp<u.mhp&&edgeDist(u,b)<T*3){u.hp=Math.min(u.mhp,u.hp+30*dt);if(rng()<dt*6)fxs.push({t:'flash',x:u.x+(rng()-.5)*11,y:u.y+(rng()-.5)*11,age:0,life:.15,r:2.4})}}
   separate();
   for(const p of projs){
     if(p.dead)continue;
@@ -143,12 +143,12 @@ function update(dt){
       if(t.k==='pt'){bombHit(p);p.dead=true;continue}
       const arm=armorOf(t);
       hurt(t,p.dmg*MUL[p.wt][arm],p.src);p.dead=true;sfx('hit',t.x,t.y);
-      if(p.wt==='grenade'){for(const u of units)if(!u.dead&&u!==t&&enemy(u.side,p.side)&&!flying(u)&&Math.hypot(u.x-t.x,u.y-t.y)<T*1.1)hurt(u,p.dmg*.5*MUL.grenade[armorOf(u)],p.src);
-        for(let i=0;i<2;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*20,y:t.y+(rng()-.5)*20,age:-rng()*.1,life:.35,r:11});fxs.push({t:'dust',x:t.x,y:t.y,h:2,age:0,life:.9,r:9})}
-      if(p.wt==='shell'){for(const u of units)if(!u.dead&&u!==t&&enemy(u.side,p.side)&&!flying(u)&&Math.hypot(u.x-t.x,u.y-t.y)<T*1.4)hurt(u,p.dmg*.45*MUL.shell[armorOf(u)],p.src);
-        for(let i=0;i<4;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*30,y:t.y+(rng()-.5)*30,age:-rng()*.15,life:.45,r:16});fxs.push({t:'smoke',x:t.x,y:t.y,age:0,life:1.4,r:12})}
-      if(p.laser)fxs.push({t:'flash',x:t.x,y:t.y,h:p.h1,col:p.col,age:0,life:.18,r:p.wt==='bullet'?4:9,hit:p});
-      else fxs.push({t:'boom',x:p.x,y:p.y,age:0,life:.3,r:p.wt==='bullet'||p.wt==='snipe'?5:12,hit:p});
+      if(p.wt==='grenade'){for(const u of units)if(!u.dead&&u!==t&&enemy(u.side,p.side)&&!flying(u)&&Math.hypot(u.x-t.x,u.y-t.y)<T*.95)hurt(u,p.dmg*.5*MUL.grenade[armorOf(u)],p.src);
+        for(let i=0;i<2;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*16,y:t.y+(rng()-.5)*16,age:-rng()*.1,life:.35,r:9});fxs.push({t:'dust',x:t.x,y:t.y,h:2,age:0,life:.9,r:8})}
+      if(p.wt==='shell'){for(const u of units)if(!u.dead&&u!==t&&enemy(u.side,p.side)&&!flying(u)&&Math.hypot(u.x-t.x,u.y-t.y)<T*1.15)hurt(u,p.dmg*.45*MUL.shell[armorOf(u)],p.src);
+        for(let i=0;i<4;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*26,y:t.y+(rng()-.5)*26,age:-rng()*.15,life:.45,r:13});fxs.push({t:'smoke',x:t.x,y:t.y,age:0,life:1.4,r:11})}
+      if(p.laser)fxs.push({t:'flash',x:t.x,y:t.y,h:p.h1,col:p.col,age:0,life:.18,r:p.wt==='bullet'?3:7.5,hit:p});
+      else fxs.push({t:'boom',x:p.x,y:p.y,age:0,life:.3,r:p.wt==='bullet'||p.wt==='snipe'?4:p.wt==='chain'?6.5:p.wt==='shell'?13:10,hit:p});
     }else{p.x+=dx/dist*st;p.y+=dy/dist*st}
   }
   for(const b of blds)if(!b.dead&&b.hp<b.mhp*.5&&rng()<dt*5)fxs.push({t:'smoke',x:b.x+(rng()-.5)*b.w*T*.6,y:b.y+(rng()-.5)*b.h*T*.6,age:0,life:1.2,r:7});

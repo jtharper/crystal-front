@@ -98,21 +98,22 @@ function fxEvent(f){
   if(b&&b.k==='b'){const dx=p.x0-b.x,dz=p.y0-b.y,k=Math.min(b.w*T*.36/Math.max(1,Math.abs(dx)),b.h*T*.36/Math.max(1,Math.abs(dz)),1),q=vr1()*.22*b.w*T,n=Math.hypot(dx,dz)||1;x=b.x+dx*k-dz/n*q;z=b.y+dz*k+dx/n*q;gy=footY(b)}
   const y=gy+(b&&b.k==='b'?p.h1*(.7+vr()*.9):f.h||0);
   switch(f.t){
-    case 'boom':{const s=f.src;if(s&&s.k==='u'&&!s.air&&r<=14&&UDEF[s.type].armor==='inf'){fxSmoke(x,gy+3,z,4,.8,0,.5,{c:dirtC(),vy:4});return}
+    case 'boom':{const s=f.src;if(s&&s.k==='u'&&!s.air&&r<=14&&UDEF[s.type].armor==='inf'){fxSmoke(x,gy+2,z,3.4,.8,0,.45,{c:dirtC(),vy:3});return}
       if(b){const hard=b.k==='b'||UDEF[b.type].armor!=='inf',h=b.k==='b'?y:gy+p.h1*.9;
-        if(r<=5){if(hard){fxSparks(x+vr1()*5,h,z+vr1()*5,3,70);if(vr()<.4)fxSmoke(x,h,z,2.4,.6,.5,.4,{s1:7})}else fxDirt(x+vr1()*6,gH(x,z),z+vr1()*6,4.2);return}
+        if(r<=5){if(hard){fxSparks(x+vr1()*4,h,z+vr1()*4,3,60);if(vr()<.4)fxSmoke(x,h,z,1.8,.6,.5,.4,{s1:5.5})}else fxDirt(x+vr1()*7,gH(x,z),z+vr1()*7,3);return}
         fxBoom(x,h-r*.3,z,r*.72,{q:.72});if(hard)fxSparks(x,h,z,8,130);else fxDirt(x,gy,z,r*1.2);return}
-      if(r<=5){fxDirt(x,gy,z,4.5);return}
+      if(r<=5){fxDirt(x,gy,z,3.2);return}
       if(f.h==null&&(!s||s.k!=='b')&&!s&&r>=9)fxDirt(x,gy,z,r*1.5);
       fxBoom(x,f.h!=null?y:gy+1,z,Math.min(r*(s?1.12:1),34),{low:s&&s.k==='b'?vr()<.6:!s&&r<17&&vr()<.4});return}
-    case 'smoke':{const h=f.h!=null?y:gy+13;if(r>10)fxSmoke(x,h,z,r*1.05,f.life*1.7,.24,.6,{s1:r*3.6});else fxSmoke(x,h,z,r*.85,f.life*2.4,.15,.85,{vy:20+vr()*9,s1:r*3.1});return}
+    case 'smoke':{const h=f.h!=null?y:gy+11;if(r>10)fxSmoke(x,h,z,r*1.05,f.life*1.7,.24,.6,{s1:r*3.6});else fxSmoke(x,h,z,r*.85,f.life*2.4,.15,.85,{vy:20+vr()*9,s1:r*3.1});return}
     case 'dust':fxSmoke(x,y,z,r*.95,f.life*1.35,0,r>8?.62:.42,{c:dirtC(1.05),vy:4+vr()*4,s1:r*3});return
     case 'steam':fxSmoke(x,y,z,r*.55,f.life*1.1,.86,.34,{vy:15,s1:r*2.6});return
     case 'puff':fxSmoke(x,y,z,r*.55,f.life*1.6,.55,.55,{vy:7,s1:r*2.1,c:[.56,.54,.50]});return
-    case 'flash':{const c=f.col?fxCol(f.col):null,a=f.src?fxDir(f):null;
-      if(a){const L=r>=9?17:r>=6?11:6.5;
+    case 'flash':{if(f.src){const q=ents.get(f.src.id);if(q&&q.sq)return}  /* squads: squad.js */
+      const c=f.col?fxCol(f.col):null,a=f.src?fxDir(f):null;
+      if(a){const L=(r>=9?17:r>=6?11:6.5)*(f.src.k==='u'?UDEF[f.src.type].armor==='inf'?.6:UDEF[f.src.type].sz*1.1:1);
         if(!c){fxAdd({k:8,x:x+a.x*L*.92,y,z:z+a.z*L*.92,s0:L,s1:L*1.12,life:r>=6?.10:.055,dir:a,h:1.5,in:0,out:.35,t:FIREW});fxAdd({k:4,x,y,z,s0:L*.95,s1:L*.6,life:.07,t:[1,.7,.35],h:1.1,in:0,out:0});
-          if(r>=6){fxSmoke(x+a.x*7,y,z+a.z*7,4.2,.9,.55,.42,{vx:a.x*26,vz:a.z*26,vy:5,d:2.4,s1:13});if(r>=9&&f.h<24)fxSmoke(f.src.x,gy+2,f.src.y,9,.9,0,.34,{c:dirtC(),vy:3,s1:26})}
+          if(r>=6){fxSmoke(x+a.x*L*.4,y,z+a.z*L*.4,L*.27,.9,.55,.42,{vx:a.x*22,vz:a.z*22,vy:4,d:2.4,s1:L*.85});if(r>=9&&f.h<24)fxSmoke(f.src.x,gy+1.5,f.src.y,L*.5,.9,0,.34,{c:dirtC(),vy:2.5,s1:L*1.5})}
           if(r>=6||vr()<.25)fxLight(x,y,z,L*5.2,[1,.62,.28],r>=9?1.7:.9,.09)}
         else{fxAdd({k:4,x,y,z,s0:L*1.2,s1:L*.5,life:.13,t:c,h:2,in:0,out:0});fxLight(x,y,z,L*4.5,c,1.2,.13)}return}
       if(c){fxAdd({k:4,x,y,z,s0:r*2.6,s1:r*1.2,life:.2,t:c,h:2,in:0,out:0});fxSparks(x,y,z,r>5?6:2,80,c.map(q=>Math.min(1,q*.9+.08)));fxLight(x,y+3,z,r*6,c,1.3,.2);return}
@@ -125,11 +126,11 @@ const _fr=new THREE.Vector3(),_fu=new THREE.Vector3(),_ff=new THREE.Vector3(),fx
 function fxSync(){for(const f of fxs)if(f.age>=0&&!f.shown){f.shown=1;if(FX_OWN[f.t]&&vis[ti(f.x,f.y)]===2)fxEvent(f)}fxStep(fdt);fxDraw()}
 const FX_OWN={boom:1,smoke:1,dust:1,steam:1,puff:1,flash:1,trail:1,flame:1,glowp:1};
 /* shots in the air: smoke behind missiles at even distances, a glow on tracers and energy bolts */
-function fxShot(p,L,x,y,z){
-  if(L.trail){const q=p.tl||(p.tl=[x,y,z]),dx=x-q[0],dy=y-q[1],dz=z-q[2],d=Math.hypot(dx,dy,dz),big=L.trail===true,gap=(big?6.5:13)/(GFX==='low'?.5:1);
-    if(d>gap){const n=Math.min(12,Math.floor(d/gap));for(let i=1;i<=n;i++){const k=i/n;fxAdd({k:3,x:q[0]+dx*k,y:q[1]+dy*k,z:q[2]+dz*k,vx:1.5+vr1()*2,vy:2.5+vr()*2,vz:vr1()*2,s0:big?2.1:1.3,s1:big?9.5:5,life:big?1.25+vr()*.5:.7,f0:2+vr()*4,f1:24,c:[.70,.69,.67],a:big?.62:.4,in:0,out:.25,r:vrA(),vr:vr1()*.5})}p.tl=[x,y,z]}}
-  if(L.flame){fxNow.push(fxGlow(x,y,z,4.6,[1,.62,.22],1.7));if(vr()<.3)fxLight(x,y,z,42,[1,.6,.25],.55,.07)}
-  if(L.glow)fxNow.push(fxGlow(x,y,z,L.glow*1.15,fxCol(p.col),1.3));
+function fxShot(p,L,x,y,z,col){
+  if(L.trail){const q=p.tl||(p.tl=[x,y,z]),dx=x-q[0],dy=y-q[1],dz=z-q[2],d=Math.hypot(dx,dy,dz),big=L.trail===true,gap=(big?5:10)/(GFX==='low'?.5:1);
+    if(d>gap){const n=Math.min(12,Math.floor(d/gap));for(let i=1;i<=n;i++){const k=i/n;fxAdd({k:3,x:q[0]+dx*k,y:q[1]+dy*k,z:q[2]+dz*k,vx:1.5+vr1()*2,vy:2.5+vr()*2,vz:vr1()*2,s0:big?1.5:1,s1:big?6.8:3.8,life:big?1.25+vr()*.5:.7,f0:2+vr()*4,f1:24,c:[.70,.69,.67],a:big?.62:.4,in:0,out:.25,r:vrA(),vr:vr1()*.5})}p.tl=[x,y,z]}}
+  if(L.flame){fxNow.push(fxGlow(x,y,z,3.4,[1,.62,.22],1.7));if(vr()<.3)fxLight(x,y,z,34,[1,.6,.25],.55,.07)}
+  if(L.glow)fxNow.push(fxGlow(x,y,z,L.glow*1.15,fxCol(col),1.3));
   if(L.warm)fxNow.push(fxGlow(x,y,z,L.warm*.9,[1,.72,.3],.9))}
 const fxGlow=(x,y,z,s,t,h)=>({k:4,x,y,z,s0:s,s1:s,f0:0,f1:0,fp:1,age:.5,life:1,r:0,st:1,c:t,a:0,in:0,out:1,t,h});
 /* ---- every frame ---- */
@@ -165,8 +166,8 @@ function fxBurn(x,y,z,s,seed,a){if(!fxOn()||fxNow.length>170)return;fxNow.push({
 function fxFireLight(x,y,z,r,h,seed){if(GFX==='low'||!fxOn())return;const t=fxClock*9+seed*2.1;fxLights.push({x,y,z,r,c:[1,.45,.14],h:h*(.8+.13*Math.sin(t)+.09*Math.sin(t*2.7+1)),age:0,life:1,now:1})}
 /* badly damaged machines trail smoke, and burn when they are about to go */
 function fxHurt(e,r,y){const k=e.hp/e.mhp;if(k>.5||!fxOn()||e.cloaked)return;const c=Math.cos(e.ang),s=Math.sin(e.ang),b=-UDEF[e.type].r*.35;
-  if(vr()<fdt*(k<.25?7:4))fxSmoke(e.x+c*b+vr1()*2,y,e.y+s*b+vr1()*2,k<.25?3.6:2.6,1.3+vr()*.5,k<.25?.17:.42,k<.25?.75:.42,{vy:13,s1:k<.25?13:9});
-  if(k<.25)fxBurn(e.x+c*b,y-2,e.y+s*b+1,6.5,e.id,1)}
+  if(vr()<fdt*(k<.25?7:4))fxSmoke(e.x+c*b+vr1()*1.5,y,e.y+s*b+vr1()*1.5,k<.25?2.9:2,1.3+vr()*.5,k<.25?.17:.42,k<.25?.75:.42,{vy:11,s1:k<.25?10:7});
+  if(k<.25)fxBurn(e.x+c*b,y-1.5,e.y+s*b+.7,UDEF[e.type].r*.62,e.id,1)}
 /* damaged buildings: smoke from the roof, below a third open flames */
 const _rc=new THREE.Raycaster(),_ro=new THREE.Vector3(),_rd=new THREE.Vector3(0,-1,0);
 function fxHurtB(e,r){if(!fxOn())return;const k=e.hp/e.mhp,n=e.w*e.h>4?4:e.w*e.h>1?2:1,F=r.fire||(r.fire=[]);

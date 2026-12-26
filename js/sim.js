@@ -47,7 +47,7 @@ function hurt(e,dmg,from){
   /* Shrine upgrades: stronger unit weapons, tougher unit armour */
   if(from&&from.k==='u'&&upOf(from.side,'wpn'))dmg*=UPG.wpn.mul;
   if(e.k==='u'&&upOf(e.side,'arm'))dmg*=UPG.arm.mul;
-  e.hp-=dmg;e.flash=.1;
+  e.hp-=dmg;e.flash=.1;e.hw=from?wpnOf(from):null; /* hw: only for show (squad.js) */
   if(e.side===ME&&from&&from.side!==ME){
     const near=alerts.find(a=>Math.hypot(a.x-e.x,a.y-e.y)<T*10&&time-a.t<12);
     if(near){near.t=time}else{alerts.push({x:e.x,y:e.y,t:time,t0:time});if(alerts.length>6)alerts.shift();alertPos={x:e.x,y:e.y,t:time};
@@ -61,8 +61,8 @@ function kill(e){
   if(e.k==='b'){
     for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)occ[y*MW+x]=0;
     for(let i=0;i<5+e.w*e.h;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*e.w*T,y:e.y+(rng()-.5)*e.h*T,age:-rng()*.6,life:.7,r:18+rng()*18,src:e});
-  }else if(e.air&&e.alt>8){for(let i=0;i<3;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*20,y:e.y+(rng()-.5)*20,h:e.alt+(rng()-.5)*10,age:-rng()*.2,life:.6,r:20,src:e})}
-  else fxs.push({t:'boom',x:e.x,y:e.y,age:0,life:.5,r:e.air?24:e.type==='tank'||e.type==='harv'||e.type==='htank'||e.type==='mlrs'?(e.type==='htank'?32:26):14,src:e});
+  }else if(e.air&&e.alt>8){for(let i=0;i<3;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*14,y:e.y+(rng()-.5)*14,h:e.alt+(rng()-.5)*8,age:-rng()*.2,life:.6,r:17,src:e})}
+  else fxs.push({t:'boom',x:e.x,y:e.y,age:0,life:.5,r:UDEF[e.type].armor==='inf'?10:UDEF[e.type].r*2.4,src:e});
 }
 
 /* ---------- pathfinding ---------- */
@@ -104,15 +104,15 @@ function findPath(sx,sy,gx,gy){
 function setPath(u,x,y){
   const gi=findFree(x/T,y/T),exact=gi===ti(x,y),p=findPath(u.x,u.y,(gi%MW+.5)*T,(((gi/MW)|0)+.5)*T);
   if(p&&p.length&&exact)p[p.length-1]={x,y};
-  u.path=p&&p.length?p:null;u.pi=0;return !!u.path;
+  u.path=p&&p.length?p:null;u.pi=0;u.pt=0;return !!u.path;
 }
 /* ---------- spacing: every unit keeps a footprint so groups spread out instead of stacking ---------- */
-const SEPR={mcv:19,rifle:6.5,rocket:6.5,gren:7,sniper:6.5,eng:6.5,rift:7,tank:16,htank:21,stank:15,mlrs:16,buggy:13,arty:17,harv:17};
+const SEPR={mcv:18,rifle:10,rocket:9,gren:9,sniper:7.5,eng:6,rift:6,tank:12,htank:16,stank:12,mlrs:12,buggy:9.5,arty:13.5,harv:15};
 const sepR=u=>SEPR[u.type]||UDEF[u.type].r;
 const goalOf=o=>o.path?o.path[o.path.length-1]:o;
 /* nearest spot around (x,y) on open ground that no other unit stands on or is heading to */
 function openSpot(x,y,u,taken){
-  const r0=sepR(u),step=Math.max(14,r0*2.1);
+  const r0=sepR(u),step=Math.max(12,r0*2.1);
   const clear=(px,py)=>{if(px<T||py<T||px>WW-T||py>WH-T)return false;const i=ti(px,py);if(occ[i]||ter[i]===2)return false;
     for(const [ax,ay] of [[-r0*.7,0],[r0*.7,0],[0,-r0*.7],[0,r0*.7]])if(occ[ti(px+ax,py+ay)])return false;
     for(const o of units){if(o===u||o.dead||o.docked||o.air)continue;const g=goalOf(o),m=r0+sepR(o);if(Math.abs(g.x-px)<m&&Math.abs(g.y-py)<m&&Math.hypot(g.x-px,g.y-py)<m)return false}
@@ -130,15 +130,31 @@ function pathToward(u,tg){
 }
 
 /* ---------- units ---------- */
+/* close enough: the unit stays where it is */
+function settle(u){u.path=null;u.hold=false;u.pt=0;if(u.amove&&Math.hypot(u.amove.x-u.x,u.amove.y-u.y)<T*5)u.amove=null}
+/* A unit that drives but gets nowhere because others stand in the way. Close to its goal it stops where it is, elsewhere it goes round */
+function jammed(u){
+  const g=u.path[u.path.length-1],p=u.path[u.pi],a=Math.atan2(p.y-u.y,p.x-u.x),s=rng()<.5?-1:1;
+  if(Math.hypot(g.x-u.x,g.y-u.y)<T*2.2){settle(u);return}
+  for(const k of [s,-s]){const w=a+k*(1.1+rng()*.5),x=u.x+Math.cos(w)*T*1.3,y=u.y+Math.sin(w)*T*1.3;if(occ[ti(x,y)]||!los(u.x,u.y,x,y))continue;
+    const q=findPath(x,y,g.x,g.y);if(q){u.path=[{x,y},...q.slice(0,-1),g];u.pi=0}return}
+}
 function moveAlong(u,dt){
   if(!u.path)return;
   const d=UDEF[u.type];let step=d.speed*spdK(u)*dt;
+  /* md: how far it wanted to go since it was at mx,my. After twice 12 units with less than a third of the way behind it, it is jammed */
+  if(!(u.md<12)){const go=Math.hypot(u.x-u.mx,u.y-u.my);u.mj=u.md&&go<u.md*.33&&!u.docked&&!(u.exitT>0)?(u.mj||0)+1:0;u.md=0;u.mx=u.x;u.my=u.y;if(u.mj>1){u.mj=0;jammed(u);if(!u.path)return}}
+  /* pt: how long it has been within reach of its goal without getting there, because others took the place */
+  {const g=u.path[u.path.length-1];if(!u.docked&&Math.abs(g.x-u.x)<T*1.4&&Math.abs(g.y-u.y)<T*1.4){u.pt=(u.pt||0)+dt;if(u.pt>3.5){settle(u);return}}else u.pt=0}
   while(step>0&&u.path){
-    const p=u.path[u.pi],dx=p.x-u.x,dy=p.y-u.y,dist=Math.hypot(dx,dy);
+    const p=u.path[u.pi],dx=p.x-u.x,dy=p.y-u.y,dist=Math.hypot(dx,dy),q=u.path[u.pi+1];
+    /* a corner need not be touched if the way behind it is free */
+    if(q&&dist<10&&!u.docked&&los(u.x,u.y,q.x,q.y)){u.pi++;continue}
     const want=Math.atan2(dy,dx)+(u.rev?Math.PI:0);u.ang=turn(u.ang,want,dt*d.turn);
     /* vehicles turn on the spot before setting off on a new heading instead of sliding sideways */
     if(d.armor==='veh'&&dist>2){const off=Math.abs(angd(u.ang,want));if(off>.9)break;if(off>.25)step*=Math.max(.35,Math.cos(off))}
-    if(dist<=step){u.x=p.x;u.y=p.y;step-=dist;u.pi++;if(u.pi>=u.path.length){u.path=null;u.hold=false;break}}
+    u.md+=Math.min(dist,step);
+    if(dist<=step){u.x=p.x;u.y=p.y;step-=dist;u.pi++;if(u.pi>=u.path.length){u.path=null;u.hold=false;u.pt=0;break}}
     else{u.x+=dx/dist*step;u.y+=dy/dist*step;step=0}
   }
 }
@@ -204,12 +220,12 @@ function updCombat(u,dt){
     }
   }
 }
-/* muzzle offsets in model space: [forward, height, side], an entry may be per faction [Vanguard,Syndicate,Helix] */
+/* muzzle offsets measured on the model files: [forward, height, side], an entry may be per faction [Vanguard,Syndicate,Helix] */
 const MUZ={rifle:[11,10,1.2],rift:[11,10,1.2],rocket:[10,[14,14,12.6],3.6],gren:[8.5,10,1.2],sniper:[[14,13.5,13],10.2,1.2],
   tank:[[32,40.7,49.1],[16.2,18.1,17.6],[0,3,0]],htank:[[37.6,49.2,51.5],[19.6,20.4,20.4],[4.3,4.2,3.8]],mlrs:[[2,-.2,-3],[22,22.3,26.6],[3,1.4,2.8]],buggy:[[9.2,10.6,1.8],[13.6,16.7,16.6],[0,0,2.5]],arty:[[30,35,35.8],[27,28.8,29.1],0],stank:[26.1,16,1.6],
   turret:[16,22,0],guard:[12,24,0],missile:[10,22,0],gunship:[27,-1,0],bomber:[0,-4,0]};
 const pick3=(v,st)=>Array.isArray(v)?v[st]:v;
-function muzzle(a,k){const st=Math.max(0,facOf(a.side)),M=MUZ[a.type]||[10,12,0],f=pick3(M[0],st),h=pick3(M[1],st),sd=pick3(M[2],st)*(k?-1:1);
+function muzzle(a,k){const st=Math.max(0,facOf(a.side)),M=MUZ[a.type]||[10,12,0],z=a.k==='u'?UDEF[a.type].sz:1,f=pick3(M[0],st)*z,h=pick3(M[1],st)*z,sd=pick3(M[2],st)*z*(k?-1:1);
   const c=Math.cos(a.tang),s=Math.sin(a.tang);return {x:a.x+c*f-s*sd,y:a.y+s*f+c*sd,h:h+(a.alt||0)}}
 const aimH=t=>t.k==='b'?(BTOP[t.type]||30)*.4:(t.alt||0)+(UTOP[t.type]||20)*.45;
 /* Helix fires energy weapons; the other factions fire tracers, shells and smoke-trailing missiles */
@@ -224,7 +240,7 @@ function shoot(a,tg,d){
     const m=muzzle(a,k),sp=d.psp*(beam?5:laser&&(wt==='bullet'||wt==='chain'||wt==='rocket')&&a.type!=='mlrs'?1.8:1)*(k?.94:1);
     projs.push({x:m.x,y:m.y,px:m.x,py:m.y,x0:m.x,y0:m.y,h0:m.h,h1:th,tgt:tg,dmg:two?d.dmg/2:d.dmg,wt,sp,side:a.side,src:a,n:0,laser,beam,col,loft:a.type==='mlrs',
       d0:Math.max(1,Math.hypot(tg.x-m.x,tg.y-m.y))});
-    if(beam)fxs.push({t:'beam',x:m.x,y:m.y,h:m.h,x1:tg.x,y1:tg.y,h1:th,col,w:wt==='snipe'?1.1:a.type==='htank'?2.2:1.7,age:0,life:wt==='snipe'?.2:.24});
+    if(beam)fxs.push({t:'beam',x:m.x,y:m.y,h:m.h,x1:tg.x,y1:tg.y,h1:th,col,w:wt==='snipe'?1.1:a.type==='htank'?2.2:1.7,src:a,age:0,life:wt==='snipe'?.2:.24});
     if((wt!=='bullet'&&wt!=='chain')||laser)fxs.push({t:'flash',x:m.x,y:m.y,h:m.h,col:laser?col:null,age:0,life:laser?.1:.12,r:a.type==='htank'||wt==='cannon'?9:wt==='bullet'?3:6,src:a});
     else fxs.push({t:'flash',x:m.x,y:m.y,h:m.h,age:0,life:.06,r:3,src:a});
     if(!laser&&(wt==='cannon'||wt==='tcannon'||wt==='shell'))fxs.push({t:'puff',x:m.x,y:m.y,h:m.h,age:0,life:.7,r:wt==='shell'?9:7});
@@ -242,7 +258,7 @@ function nearestCrystal(u){
   return best;
 }
 /* refinery dock: harvesters line up on the bay axis, drive straight in, unload, then reverse out */
-const DOCK={lx:-28,park:12,appr:54};
+const DOCK={lx:-28,park:12,appr:54,wait:27};
 function refLocal(b,lx,lz){const th=-(b.rot||0)*Math.PI/2,c=Math.cos(th),s2=Math.sin(th);return {x:b.x+lx*c+lz*s2,y:b.y-lx*s2+lz*c}}
 function refFace(b){const th=-(b.rot||0)*Math.PI/2;return Math.atan2(-Math.cos(th),-Math.sin(th))}
 function refLz(b,x,y){const th=-(b.rot||0)*Math.PI/2,dx=x-b.x,dy=y-b.y;return dx*Math.sin(th)+dy*Math.cos(th)}
@@ -260,7 +276,9 @@ function updHarv(u,dt){
       if(r.dock&&(r.dock.dead||r.dock.ref!==r||!r.dock.docked))r.dock=null;
       const dAp=Math.hypot(u.x-ap.x,u.y-ap.y);
       if(dAp<T*1.3&&!r.dock){r.dock=u;u.docked=true;u.hs='dockalign';u.path=[{x:ap.x,y:ap.y}];u.pi=0;break}
-      if(u.rep<=0){u.rep=.6;if(dAp>=T*1.3)setPath(u,ap.x,ap.y)}
+      /* it waits beside the way out, on the side it comes from */
+      if(u.rep<=0){u.rep=.6;const w=[-DOCK.wait,DOCK.wait].map(k=>refLocal(r,DOCK.lx+k,DOCK.appr+DOCK.wait)).filter(p=>p.x>T&&p.y>T&&p.x<WW-T&&p.y<WH-T&&!occ[ti(p.x,p.y)]).sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y))[0]||ap;
+        if(r.dock?Math.hypot(w.x-u.x,w.y-u.y)>T*1.7:dAp>=T*1.3)setPath(u,w.x,w.y)}
       break}
     case 'dockalign':{const r=u.ref;if(!r||r.dead){relDock(u);u.hs='seek';break}const fa=refFace(r);u.ang=turn(u.ang,fa,dt*UDEF.harv.turn);
       if(Math.abs(angd(u.ang,fa))<.04){u.ang=fa;const pk=refLocal(r,DOCK.lx,DOCK.park);u.path=[{x:pk.x,y:pk.y}];u.pi=0;u.hs='dockin'}break}
@@ -309,6 +327,8 @@ function updTurret(b,dt){
   const want=Math.atan2(tg.y-b.y,tg.x-b.x);b.tang=turn(b.tang,want,dt*6);
   if(b.cool<=0&&Math.abs(angd(b.tang,want))<.25&&edgeDist(b,tg)<=d.range*T*hiMul(b,tg)){b.cool=d.rof;shoot(b,tg,d)}
 }
+/* does u drive towards something in direction x,y? 0: no, else the side (-1, 1) on which its way passes */
+function heads(u,x,y){const p=u.path[u.pi],dx=p.x-u.x,dy=p.y-u.y,l=Math.hypot(dx,dy);return l<1||(dx*x+dy*y)/l<.6?0:dx*y-dy*x<0?-1:1}
 function separate(){
   const n=units.length;
   for(let i=0;i<n;i++){const a=units[i];if(a.dead||a.docked||a.exitT>0||a.air)continue;
@@ -316,7 +336,10 @@ function separate(){
       const dx=b.x-a.x,dy=b.y-a.y,m=(a.path||b.path)?UDEF[a.type].r+UDEF[b.type].r-2:(sepR(a)+sepR(b))*.85;
       if(Math.abs(dx)>m||Math.abs(dy)>m)continue;
       const d2=dx*dx+dy*dy;if(d2>=m*m)continue;
-      const d=Math.sqrt(d2)||.01,push=(m-d)/2,ux=dx/d*push,uy=dy/d*push;
+      const d=Math.sqrt(d2)||.01,push=(m-d)/2;let ux=dx/d*push,uy=dy/d*push;
+      /* who drives straight at another slips past it, and two that meet head-on both keep to the right */
+      const fa=a.path?heads(a,dx/d,dy/d):0,fb=b.path?heads(b,-dx/d,-dy/d):0;
+      if(fa||fb){const k=fa&&fb?.9:(fa||fb)*.9,vx=ux-uy*k,vy=uy+ux*k;if(!occ[ti(a.x-vx,a.y-vy)]&&!occ[ti(b.x+vx,b.y+vy)]){ux=vx;uy=vy}}
       if(!occ[ti(a.x-ux,a.y-uy)]){a.x-=ux;a.y-=uy}
       if(!occ[ti(b.x+ux,b.y+uy)]){b.x+=ux;b.y+=uy}
     }
@@ -374,7 +397,7 @@ function tickProd(s,dt){
     if(it.prog<1&&SANDBOX&&s.id===0)it.prog=1;
     if(it.prog<1){const step=Math.min(1-it.prog,dt*sp/d.time),cost=d.cost*step;if(s.credits>=cost){s.credits-=cost;it.prog+=step;it.paid+=cost}else if(s.id===ME&&!SANDBOX&&state==='play'){/* production stalled: tell the player, at most every 12 seconds */if(time-(s.nfT||-99)>12){s.nfT=time;say('Insufficient funds','funds',12);msg('Insufficient funds','bad')}}}
     if(it.prog>=.9999){
-      if(isStruct(c)){s[RD(c)]=it.t;q.shift();if(s.id===ME){msg(def(it.t).name+' ready. Tap it to place.','ok');sfx('ready');say('Construction complete','ready',.5)}}
+      if(isStruct(c)){s[RD(c)]=it.t;q.shift();if(s.id===ME){msg(def(it.t).name+' ready. '+PRESS1+' it to place.','ok');sfx('ready');say('Construction complete','ready',.5)}}
       else if(spawnUnit(s,it.t,p)){q.shift();if(s.id===ME){msg(nm(it.t,ME)+' ready.','ok');sfx('ready');say('Unit ready','unit',2.5)}}
       else it.prog=1;
     }

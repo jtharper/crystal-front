@@ -51,7 +51,7 @@
         <button id="placeOk" class="pbtn ok" type="button">&#10003; Build</button>
       </div>
       <div id="repHint" class="mhint glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span id="repTxt">Tap damaged buildings to repair</span><button class="pbtn" type="button" data-cancel>Done</button></div>
-      <div id="riftHint" class="mhint glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><span>Tap where the squad should jump</span><button class="pbtn" type="button" data-cancel>Cancel</button></div>
+      <div id="riftHint" class="mhint glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><span id="riftTxt">Tap where the squad should jump</span><button class="pbtn" type="button" data-cancel>Cancel</button></div>
       <div id="sellHint" class="mhint glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 5.5v13M15.2 8.6c-.6-1-1.8-1.5-3.2-1.5-1.9 0-3.2 1-3.2 2.4 0 3.2 6.6 1.7 6.6 5 0 1.5-1.4 2.5-3.4 2.5-1.5 0-2.8-.6-3.4-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="sellTxt">Tap a building to sell it for half price</span><button class="pbtn" type="button" data-cancel>Done</button></div>
       <div hidden><span id="army"></span><button id="muteBtn" type="button"></button><button id="fsBtn" type="button"></button><button id="sideTgl" type="button"></button><div id="buildPanel"></div><div id="selPanel"></div></div>
     </div>
@@ -73,6 +73,7 @@
           <button id="escSound" class="ebtn" type="button">Sound: On</button>
           <button id="escGfx" class="ebtn" type="button">Graphics: High</button>
           <button id="escLock" class="ebtn" type="button">Cursor lock: On</button>
+          <button id="escFull" class="ebtn" type="button" hidden>Full screen: Off</button>
           <button id="escExit" class="ebtn danger" type="button">Exit to main menu</button>
           <p class="ehint">Press Esc to resume</p>
         </div>
@@ -111,6 +112,7 @@
         <p id="ovText" class="tag">Harvest. Build. Conquer.</p>
         <div id="pHome" class="pnl">
           <button id="playBtn" class="bigbtn" type="button">Play</button>
+          <button id="fullBtn" class="ebtn" type="button" hidden>Full screen: Off</button>
           <details class="howto">
             <summary>How to play</summary>
             <dl class="keys">
@@ -210,6 +212,7 @@
 <script src="js/ground.js"></script>
 <script src="js/pack.js"></script>
 <script src="js/art.js"></script>
+<script src="js/squad.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/loading.js"></script>

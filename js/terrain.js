@@ -8,7 +8,8 @@ function deckAt(x,z){let best=-1e9;for(const b of BRIDGES){const px=x-b.ax,pz=z-
   if(Math.abs(px*b.dz-pz*b.dx)>b.hw+6)continue;best=Math.max(best,b.yAt(Math.max(0,Math.min(1,t))))}return best}
 const gH=(x,z)=>BRIDGES.length?Math.max(hAt(x,z),deckAt(x,z)):hAt(x,z);
 /* high ground: standing well above a target extends weapon range */
-const HG_H=14,HG_B=1.25,hiMul=(a,t)=>hAt(a.x,a.y)-hAt(t.x,t.y)>HG_H?HG_B:1,hiScan=a=>hAt(a.x,a.y)>HG_H?HG_B:1;
+/* HK: how much taller all land stands than the numbers in map.js say, so that cliffs tower over tanks */
+const HK=1.3,HG_H=14*HK,HG_B=1.25,hiMul=(a,t)=>hAt(a.x,a.y)-hAt(t.x,t.y)>HG_H?HG_B:1,hiScan=a=>hAt(a.x,a.y)>HG_H?HG_B:1;
 function makeNoise(G){
   const gv=[];for(let i=0;i<(G+2)*(G+2);i++)gv.push(rng());
   const sm=t=>t*t*(3-2*t);
@@ -26,7 +27,7 @@ function genHeights(clear){
     let wf=0,rf=0;for(const [a,b] of [[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const x=Math.max(1,Math.min(MW-2,a)),y=Math.max(1,Math.min(MH-2,b)),t=ter[y*MW+x];if(t===2||t===5)wf+=.25;else if(t===1)rf+=.25}
     let hh=0,ht=0;for(const [cx,cy,r,H,rp] of HILLS){const dd=Math.hypot(i-cx,j-cy);let w=0;if(rp&&dd>.01)for(const [ux,uy] of rp){const da=Math.acos(Math.max(-1,Math.min(1,((i-cx)*ux+(j-cy)*uy)/dd)));w=Math.max(w,Math.max(0,Math.min(1,(.5-da)/.28)))}
       const out=r+.8+w*2.6,inn=r-.4;let t=Math.max(0,Math.min(1,(out-dd)/(out-inn)));t=t*t*(3-2*t);if(H*t>hh){hh=H*t;ht=t}}
-    hmap[j*(MW+1)+i]=(Math.max(0,h)*m*(1-wf)-9*wf)*(1-.8*ht)+hh+(curMap.ridgeH||0)*rf*rf*(1-ht);
+    const y=(Math.max(0,h)*m*(1-wf)-9*wf)*(1-.8*ht)+hh+(curMap.ridgeH||0)*rf*rf*(1-ht);hmap[j*(MW+1)+i]=y>0?y*HK:y;
   }
 }
 function hAt(x,z){

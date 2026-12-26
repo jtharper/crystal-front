@@ -3,7 +3,7 @@ no names = everything; --preview DIR also renders a picture of each; --look rend
 import importlib, os, re, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
-import cfart, cfbake, pack
+import cfart, cfbake, lod, pack
 
 
 def write_list():
@@ -29,7 +29,7 @@ def main():
             try: a = fn(); a.build(preview=os.path.join(prev, a.name + '.jpg') if prev else None, only_preview=look); made.append(n)
             except Exception: traceback.print_exc(); print('FAILED', n); continue
             try:
-                if not look: pack.pack(a.name)
+                if not look: lod.add(a.name); pack.pack(a.name)
             except Exception: traceback.print_exc(); print('FAILED', n)
     if not look: write_list()
     print('made', len(made), 'models')

@@ -85,7 +85,7 @@ const LAYOUTS={
 /* maps were laid out on a 64-tile grid (48 for the small ones). On today's bigger maps everything within K0 tiles of an edge
    keeps its place (bases, their home crystal fields, the start yard) and the middle stretches, so the battlefield between
    the bases grows while every base keeps the spacing it was balanced for. */
-let curLayout=null,FIELDS=[];
+let curLayout=null,FIELDS=[],BLOCKS=[];
 function layoutOf(M){
   const B=M.base||64,K0=B>=64?20:16,H=B/2,k=(MW/2-K0)/(H-K0);
   const c=v=>{const d=Math.min(v,B-v),dn=d<=K0?d:K0+(d-K0)*k;return v<=H?dn:MW-dn};
@@ -124,31 +124,47 @@ function genMap(noPaint){
       else line(F.pts.map(p=>tr(p[0],p[1])),F.w,F.t,F.gaps);
     }
   }
-  /* filler for the stretched middle: mirrored copses and rock outcrops, kept off roads, fields, bases, hills and bridges */
-  {const B=M.base||64,K0=B>=64?20:16,dry=!!M.dry,N=Math.round((B>=64?7:3)*(MW/B-1)/.25);
-   const rd=L.road,segD=(x,y)=>{let m=1e9;for(let i=1;i<rd.length;i++){const [ax,ay]=rd[i-1],[bx,by]=rd[i],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot(x-ax-dx*t,y-ay-dy*t))}return m};
-   const busy=(x,y,r)=>BASES.some(b=>Math.hypot(x-b[0],y-b[1])<13+r)||L.fields.some(f=>Math.hypot(x-f[0],y-f[1])<f[2]+3+r)||HILLS.some(h=>Math.hypot(x-h[0],y-h[1])<h[2]+2+r)||
-     pendB.some(p=>Math.hypot(x-p.mx,y-p.my)<6+r)||segD(x,y)<2.6+r||Math.hypot(x-MW/2,y-MH/2)<5+r||openNot(x,y,r+2.5);
-   const openNot=(x,y,R)=>{for(let j=Math.floor(y-R);j<=y+R;j++)for(let i=Math.floor(x-R);i<=x+R;i++){if(i<0||j<0||i>=MW||j>=MH)return true;if(ter[j*MW+i]&&Math.hypot(i+.5-x,j+.5-y)<=R)return true}return false};
-   for(let n=0,t=0;n<N&&t<300;t++){const x=2+rng()*(MW/2-3),y=MH/2+1+rng()*(MH/2-3),r=1+rng()*1.4;
-     if(Math.min(x,MH-y)<K0-4||busy(x,y,r))continue;n++;const tp=dry?(rng()<.75?1:3):(rng()<.6?3:1);
-     for(let c=0;c<4;c++){const [a,b]=cornerXY(c,x,y);blob(a,b,r,tp)}}}
-  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(x<1||y<1||x>=MW-1||y>=MH-1){ter[y*MW+x]=1;occ[y*MW+x]=1}
-  for(let i=0;i<MW*MH;i++){const x=i%MW,y=(i/MW)|0;if(!ter[i]&&rng()<.0035){set(x,y,1)}}
+  /* distance to a line of points, in tiles */
+  const segD=(x,y,P)=>{let m=1e9;for(let i=1;i<P.length;i++){const [ax,ay]=P[i-1],[bx,by]=P[i],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot(x-ax-dx*t,y-ay-dy*t))}return m};
+  /* what stays open: the bases, the crystal fields and the hills */
   const fields=[];
   for(const [x,y,r] of L.fields)for(let c=0;c<4;c++){const [a,b]=cornerXY(c,x,y);if(!fields.some(f=>Math.hypot(f[0]-a,f[1]-b)<1))fields.push([a,b,r])}
   FIELDS=fields;
   const clear=[...BASES.map(b=>[b[0],b[1],10]),...fields.map(f=>[f[0],f[1],f[2]+1.8]),...HILLS.map(h=>[h[0]-.5,h[1]-.5,h[2]-1.1])];
   const inZone=(x,y,pad)=>clear.some(c=>Math.hypot(x-c[0],y-c[1])<c[2]+pad);
+  const open=(x,y,w,h,g)=>{for(let b=y-g;b<y+h+g;b++)for(let a=x-g;a<x+w+g;a++)if(a<1||b<1||a>=MW-1||b>=MH-1||ter[b*MW+a])return false;return true};
+  /* ruined towns: large buildings of three by two or two by two tiles, two and two together, the first pair beside the road, with room for a
+     column of tanks on every side (BLOCKS: first tile and size). Like everything else they are mirrored to all four corners */
+  BLOCKS=[];
+  for(let n=0,t=0,p=null,since=0;n<(MW>100?4:2)&&t<1500;t++,since++){
+    const w=2+(rng()*2|0),h=w===3?2:2+(rng()*2|0),pair=n&1&&since<200,u=rng(),v=rng(),k=.25+rng()*.75;let x,y;
+    if(pair){x=p[0]+(u*17|0)-8;y=p[1]+(v*17|0)-8}
+    else if(n<2&&t<700){const q=k*(L.road.length-1),i=Math.min(L.road.length-2,q|0),[ax,ay]=L.road[i],[bx,by]=L.road[i+1],a=u*6.283,r=3.6+v*4.4;x=Math.round(ax+(bx-ax)*(q-i)+Math.cos(a)*r-w/2);y=Math.round(ay+(by-ay)*(q-i)+Math.sin(a)*r-h/2)}
+    else{x=3+(u*(MW/2-8)|0);y=MH/2+3+(v*(MH/2-8)|0);if(n>1&&BLOCKS.some(b=>Math.hypot(b[0]-x,b[1]-y)<14))continue}
+    if(x<3||x+w>MW/2-3||y<MH/2+3||y+h>MH-3||segD(x+w/2,y+h/2,L.road)<3.4)continue;
+    const Q=[0,1,2,3].map(c=>cornerBox(c,x,y,w,h));if(Q.some(([a,b])=>!open(a,b,w,h,2)||inZone(a+w/2,b+h/2,5)||pendB.some(q=>segD(a+w/2,b+h/2,[q.a,q.b])<5.5)))continue;
+    for(const [a,b] of Q){BLOCKS.push([a,b,w,h]);for(let j=0;j<h;j++)for(let i=0;i<w;i++)set(a+i,b+j,4)}n++;p=[x,y];since=0}
+  const inTown=(x,y,g)=>BLOCKS.some(([a,b,w,h])=>x>=a-g&&y>=b-g&&x<a+w+g&&y<b+h+g);
+  /* filler for the stretched middle: mirrored copses and rock outcrops, kept off roads, fields, bases, hills and bridges */
+  {const B=M.base||64,K0=B>=64?20:16,dry=!!M.dry,N=Math.round((B>=64?7:3)*(MW/B-1)/.25);
+   const busy=(x,y,r)=>BASES.some(b=>Math.hypot(x-b[0],y-b[1])<13+r)||L.fields.some(f=>Math.hypot(x-f[0],y-f[1])<f[2]+3+r)||HILLS.some(h=>Math.hypot(x-h[0],y-h[1])<h[2]+2+r)||
+     pendB.some(p=>Math.hypot(x-p.mx,y-p.my)<6+r)||segD(x,y,L.road)<2.6+r||inTown(x,y,r+2)||Math.hypot(x-MW/2,y-MH/2)<5+r||openNot(x,y,r+2.5);
+   const openNot=(x,y,R)=>{for(let j=Math.floor(y-R);j<=y+R;j++)for(let i=Math.floor(x-R);i<=x+R;i++){if(i<0||j<0||i>=MW||j>=MH)return true;if(ter[j*MW+i]&&Math.hypot(i+.5-x,j+.5-y)<=R)return true}return false};
+   for(let n=0,t=0;n<N&&t<300;t++){const x=2+rng()*(MW/2-3),y=MH/2+1+rng()*(MH/2-3),r=1+rng()*1.4;
+     if(Math.min(x,MH-y)<K0-4||busy(x,y,r))continue;n++;const tp=dry?(rng()<.75?1:3):(rng()<.6?3:1);
+     for(let c=0;c<4;c++){const [a,b]=cornerXY(c,x,y);blob(a,b,r,tp)}}}
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(x<1||y<1||x>=MW-1||y>=MH-1){ter[y*MW+x]=1;occ[y*MW+x]=1}
+  for(let i=0;i<MW*MH;i++){const x=i%MW,y=(i/MW)|0;if(!ter[i]&&rng()<.0035&&!inTown(x,y,2)){set(x,y,1)}}
   for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(inZone(x,y,0))set(x,y,0);
   /* bridges: water under the deck becomes tile 5 (walkable, not buildable); anything blocking the approaches is cleared */
   for(const p of pendB){const [ax,ay]=p.a,[bx,by]=p.b,len=Math.hypot(bx-ax,by-ay),dx=(bx-ax)/len,dy=(by-ay)/len;
     for(let d=-1.6;d<=len+1.6;d+=.2)for(let o=-p.w/2;o<=p.w/2;o+=.2){const x=Math.floor(ax+dx*d-dy*o),y=Math.floor(ay+dy*d+dx*o);if(x<1||y<1||x>=MW-1||y>=MH-1)continue;
       const i=y*MW+x;if(d>=0&&d<=len&&ter[i]===2){ter[i]=5;occ[i]=0}else if(ter[i]!==2&&ter[i]!==5){ter[i]=0;occ[i]=0}}
     BRIDGES.push({ax:ax*T,az:ay*T,bx:bx*T,bz:by*T,len:len*T,dx,dz:dy,hw:p.w/2*T,w:p.w*T})}
+  /* smaller ruins, bunkers and wrecks of one tile: half of them in the towns, the others anywhere */
   for(let n=0,tries=0;n<Math.round(M.ruins*AREA*1.4)&&tries<800;tries++){
-    const x=2+(rng()*(MW-4)|0),y=2+(rng()*(MH-4)|0),pts=[0,1,2,3].map(c=>cornerXY(c,x,y));
-    if(pts.some(([a,b])=>ter[b*MW+a]||inZone(a,b,4)))continue;
+    const B=BLOCKS.length&&rng()<.5?BLOCKS[(rng()*BLOCKS.length)|0]:null,x=B?B[0]+(rng()*15|0)-6:2+(rng()*(MW-4)|0),y=B?B[1]+(rng()*15|0)-6:2+(rng()*(MH-4)|0),pts=[0,1,2,3].map(c=>cornerXY(c,x,y));
+    if(pts.some(([a,b])=>!open(a,b,1,1,1)||inZone(a,b,4)||segD(a,b,L.road)<1.6))continue;
     for(const [a,b] of pts){ter[b*MW+a]=4;occ[b*MW+a]=1}n++;
   }
   for(const [fx,fy,r] of fields)for(let y=Math.floor(fy-r-1);y<=fy+r+1;y++)for(let x=Math.floor(fx-r-1);x<=fx+r+1;x++){
@@ -159,7 +175,7 @@ function genMap(noPaint){
   while(q.length){const c=q.pop(),cx=c%MW,cy=(c/MW)|0;for(let k=0;k<4;k++){const nx=cx+DX[k],ny=cy+DY[k];if(nx<0||ny<0||nx>=MW||ny>=MH)continue;const ni=ny*MW+nx;if(!occ[ni]&&!seen[ni]){seen[ni]=1;q.push(ni)}}}
   if(!ent.slice(1).every(([a,b])=>seen[b*MW+a])){for(const [bx,by] of ent)for(let t=0;t<=1;t+=.005){const cx=Math.round(bx+(MW/2-bx)*t),cy=Math.round(by+(MH/2-by)*t);
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=cx+dx,y=cy+dy;if(x<1||y<1||x>=MW-1||y>=MH-1)continue;ter[y*MW+x]=0;occ[y*MW+x]=0}}}
-  genHeights([...clear,...BRIDGES.flatMap(b=>[[b.ax/T,b.az/T,1.2],[b.bx/T,b.bz/T,1.2]])]);
+  genHeights([...clear,...BLOCKS.map(([x,y,w,h])=>[x+w/2,y+h/2,3]),...BRIDGES.flatMap(b=>[[b.ax/T,b.az/T,1.2],[b.bx/T,b.bz/T,1.2]])]);
   /* how high the road lies on a bridge (looks only). Where the far end lies in the water and land only beside it, a landing stage fills the gap
      (b.quay, scenery.js) and the bridge proper stops before it, or at the bank before that: b.vis is the length of the bridge as drawn */
   for(const b of BRIDGES){const at=u=>hAt(b.ax+b.dx*u,b.az+b.dz*u);b.hA=Math.max(at(0),0);b.hB=Math.max(at(b.len),0);b.vis=b.len;b.quay=!curMap.chasm&&at(b.len+T)<-3;

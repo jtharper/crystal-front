@@ -1,12 +1,5 @@
 'use strict';
 /* ---------- input ---------- */
-function entityAt(wx,wy,pred){
-  let best=null,bd=14;
-  for(const u of units){if(!pred(u))continue;const d=Math.hypot(u.x-wx,u.y-wy);if(d<bd){bd=d;best=u}}
-  if(best)return best;
-  for(const b of blds){if(pred(b)&&wx>=b.tx*T&&wx<(b.tx+b.w)*T&&wy>=b.ty*T&&wy<(b.ty+b.h)*T)return b}
-  return null;
-}
 /* a group's own members are about to move, so only other units' positions count when spacing them out */
 function openSpotFor(u,x,y,taken,list){const hide=list.filter(o=>o!==u&&!o.dead).map(o=>[o,o.dead]);for(const [o] of hide)o.dead=true;
   try{return openSpot(x,y,u,taken)}finally{for(const [o,d] of hide)o.dead=d}}
@@ -19,7 +12,7 @@ function groupDests(list,wx,wy){
   const taken=[];us.sort((a,b)=>sepR(b)-sepR(a)||Math.hypot(a.x-wx,a.y-wy)-Math.hypot(b.x-wx,b.y-wy));
   for(const u of us){const s=openSpotFor(u,wx,wy,taken,list);taken.push({x:s.x,y:s.y,r:sepR(u)});u._dx=s.x;u._dy=s.y}
 }
-function ping(x,y,col){fxs.push({t:'ping',x,y,age:0,life:.5,r:18,col})}
+function ping(x,y,col){fxs.push({t:'ping',x,y,age:0,life:.5,r:13,col})}
 function command(sx,sy,amove){
   const us=sel.filter(e=>e.k==='u'&&!e.dead&&e.side===ME);if(!us.length)return;
   sfx('ack');
@@ -49,11 +42,14 @@ function screenToWorld(sx,sy){
   return {x,y:z};
 }
 function toScreen(x,h,z){_v.set(x,h,z).project(camera);return {x:(_v.x+1)/2*W,y:(1-_v.y)/2*H,behind:_v.z>1}}
-/* where a unit is on screen: aircraft are picked at their altitude */
-const uPickH=u=>{if(u.air){const r=ents.get(u.id);return (r?r.g.position.y:gH(u.x,u.y)+u.alt)+5}return gH(u.x,u.y)+9};
+/* pixels per world unit in the middle of the picture */
+const pxUnit=()=>H*.5*camera.projectionMatrix.elements[5]/camDist;
+/* where the middle of a unit is on screen: aircraft are picked at their altitude */
+const uPickH=u=>{if(u.air){const r=ents.get(u.id);return (r?r.g.position.y:gH(u.x,u.y)+u.alt)+4}return gH(u.x,u.y)+UTOP[u.type]*.4};
 function pickScreen(sx,sy,pred){
-  let best=null,bd=20;
-  for(const u of units){if(!pred(u))continue;const p=toScreen(u.x,uPickH(u),u.y);if(p.behind)continue;const d=Math.hypot(p.x-sx,p.y-sy)-(u.air?10:0);if(d<bd){bd=d;best=u}}
+  /* a click counts anywhere on a unit, and never less than 20 pixels around its middle */
+  let best=null,bd=1;const px=pxUnit();
+  for(const u of units){if(!pred(u))continue;const p=toScreen(u.x,uPickH(u),u.y);if(p.behind)continue;const d=Math.hypot(p.x-sx,p.y-sy)/Math.max(20,(UDEF[u.type].r+(u.air?5:3))*px);if(d<bd){bd=d;best=u}}
   if(best)return best;
   const gs=[];for(const b of blds){if(!pred(b))continue;const r=ents.get(b.id);if(r&&r.g.visible)gs.push(r.g)}
   if(gs.length){ndc.set(sx/W*2-1,-(sy/H)*2+1);ray.setFromCamera(ndc,camera);const hit=ray.intersectObjects(gs,true).find(h=>h.object.name!=='dome'&&h.object.visible); /* clicks pass through shield domes */
@@ -253,10 +249,16 @@ $('#sideTgl').addEventListener('click',()=>{const off=document.body.classList.to
     fs.addEventListener('click',()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
       else{const r=(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(r&&r.then)r.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(err){}}).catch(()=>{fs.hidden=true})}}catch(err){fs.hidden=true}})}}
 if(TOUCH){$('#placeTxt').textContent='Drag to move';$('#repTxt').textContent='Tap damaged buildings to repair';$('#sellTxt').textContent='Tap a building to sell it for half price'}
-else{$('#repTxt').textContent='Click damaged buildings to repair';$('#sellTxt').textContent='Click a building to sell it for half price';
+else{$('#repTxt').textContent='Click damaged buildings to repair';$('#sellTxt').textContent='Click a building to sell it for half price';$('#riftTxt').textContent='Click where the squad should jump';
   const dl=document.querySelector('.howto .keys');if(dl)dl.innerHTML=[['Left-click','Select · drag a box to select many'],['Right-click','Move / attack · cancel placement'],['Double-click','Select all of that unit type'],
     ['A + click','Attack-move'],['R','Rotate a building while placing'],['Arrows','Scroll (or move the mouse to the screen edge) · Q / E rotate · wheel zoom'],['Ctrl+A','Select whole army'],['Ctrl+1-9','Save a group · 1-9 recall it'],
     ['X / G','Sell / repair mode'],['H','Jump to your base'],['Space','Jump to the latest alert'],['Esc / P','Game menu / pause']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* full screen on a desktop: a button in the main menu and one in the game menu. Browsers that can hand Esc over to the game keep it for the game menu */
+{const bs=[$('#fullBtn'),$('#escFull')],can=!TOUCH&&document.fullscreenEnabled,sync=()=>{for(const b of bs)b.textContent='Full screen: '+(document.fullscreenElement?'On':'Off')};
+  for(const b of bs){b.hidden=!can;b.addEventListener('click',()=>{sfx('click');
+    if(document.fullscreenElement)document.exitFullscreen();
+    else document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>{const k=navigator.keyboard;if(k&&k.lock)k.lock(['Escape']).catch(()=>{})}).catch(()=>msg('Full screen is not available here.','bad'))})}
+  document.addEventListener('fullscreenchange',sync);sync()}
 function toggleRepair(){if(state!=='play')return;place=null;mode=mode==='repair'?null:'repair';sfx('click')}
 function repairAt(sx,sy){
   const b=pickScreen(sx,sy,e=>e.k==='b'&&e.side===ME&&!e.dead);if(!b)return;

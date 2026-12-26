@@ -52,10 +52,8 @@ for(const c of ['b','d','i','v','a']){
       b.setAttribute('aria-label',`${U.name}: ${U.desc} Cost ${U.cost}, ${U.time}s.`);
       b.innerHTML=`<img alt="" src="${upgIcon(k)}"><i class="pg"></i><span class="nm">${U.name}</span><span class="cs">$${U.cost}</span><span class="bd"></span><i class="pgb"></i>`;
       b.addEventListener('click',()=>onResearch(k));b.addEventListener('contextmenu',e=>{e.preventDefault();if(state==='play')issue({c:'research',k,cancel:1})});
-      b.addEventListener('pointerenter',e=>{if(e.pointerType!=='mouse')return;const r=b.getBoundingClientRect(),c2=$('#console').getBoundingClientRect(),hr=$('#hud').getBoundingClientRect();
-        icKey='upg:'+k;icEl.innerHTML=upgHTML(k);icEl.hidden=false;const w=icEl.offsetWidth,hh=icEl.offsetHeight;
-        const x=DESK?Math.min(r.left,c2.left)-hr.left-w-12:r.left+r.width/2-hr.left-w/2,y=DESK?r.top+r.height/2-hr.top-hh/2:r.top-hr.top-hh-10;
-        icEl.style.left=Math.max(8,Math.min(hr.width-w-8,x))+'px';icEl.style.top=Math.max(8,Math.min(hr.height-hh-8,y))+'px'});
+      b.addEventListener('pointerenter',e=>{if(e.pointerType!=='mouse')return;
+        icKey='upg:'+k;icEl.innerHTML=upgHTML(k);const [x,y,a]=cardAt(b);placeInfo(x,y,a)});
       b.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideInfo()});
       sec.appendChild(b);rsBtn[k]=b}
   tabsEl.appendChild(sec)}
@@ -181,7 +179,7 @@ function buildSelBar(us){
   const sp=$('#selBar');selRefs=[];sp.classList.remove('sbTiles');sp.style.width='';
   const desel=`<button type="button" class="sbX" aria-label="Deselect">&#10005;</button>`;
   if(us.length===1){
-    const e=us[0],ro=ROLE[e.type]||[''],hint=UDEF[e.type].deploy?'Drive to open ground, then deploy (D) to build a Forward Base':e.type==='eng'?'Tap an enemy or map building to capture it':e.type==='harv'?'Tap crystals to harvest there':'Tap ground to move · enemy to attack';
+    const e=us[0],ro=ROLE[e.type]||[''],hint=UDEF[e.type].deploy?'Drive to open ground, then deploy (D) to build a Forward Base':e.type==='eng'?PRESS2+' an enemy or map building to capture it':e.type==='harv'?PRESS2+' crystals to harvest there':PRESS2+' the ground to move, an enemy to attack';
     sp.innerHTML=`<div class="sbOne"><div class="sbPort"><img alt="" src="${thumb(e.type,skinOf(e.side),220)}"></div>
       <div class="sbInfo"><div class="sbName">${nm(e.type,e.side)}</div><div class="sbRole">${ro[0]}</div>
       <div class="sbRow"><span class="lbl">Health</span><span class="sbV ht"></span></div><div class="hp hpm"><i></i></div>`+
@@ -192,7 +190,7 @@ function buildSelBar(us){
   }else if(DESK){
     /* desktop: one entry per selected unit, never a scrollbar. A few units get full rows (picture, name, health);
        a big army switches to compact tiles and the panel widens until every unit fits on screen. */
-    const head=78,avail=Math.max(200,H-16-16-head),rowH=58,tile=58,gap=6,rows=us.length*rowH<=avail;
+    const head=78,avail=Math.max(200,H/UIS-16-16-head),rowH=58,tile=58,gap=6,rows=us.length*rowH<=avail;
     let cols=1;if(!rows){const maxR=Math.max(1,Math.floor((avail+gap)/(tile+gap)));cols=Math.max(5,Math.ceil(us.length/maxR))}
     sp.classList.toggle('sbTiles',!rows);sp.style.width=rows?'':(cols*(tile+gap)-gap+24)+'px';sp.style.setProperty('--cols',cols);
     sp.innerHTML=`<div class="sbArmy"><div class="sbAHead"><span class="sbN">${us.length}</span><span class="lbl">units selected</span></div>
@@ -231,7 +229,7 @@ function buildBldBar(b){
     <p class="sbDesc">${DESC[b.type]||''}</p>
     <div class="sbRow"><span class="lbl">Health</span><span class="sbV ht"></span></div><div class="hp hpm"><i></i></div>${fight}
     <div class="sbStat"></div>
-    ${prod?`<div class="sbRow"><span class="lbl">Production</span></div><div class="sbQ"></div><div class="sbHint">${TOUCH?'Tap':'Right-click'} the ground to set its rally point</div>`:''}
+    ${prod?`<div class="sbRow"><span class="lbl">Production</span></div><div class="sbQ"></div><div class="sbHint">${PRESS2} the ground to set its rally point</div>`:''}
     ${own?'':`<div class="sbHint">${b.side<0?'Neutral: send an Engineer to capture it':d.cap?'Enemy-held: send an Engineer to take it back':'Enemy structure: '+nm(b.type,b.side)}</div>`}
     </div></div><button type="button" class="sbX" aria-label="Deselect">&#10005;</button>`;
   const rb=sp.querySelector('[data-a="rep"]'),sb=sp.querySelector('[data-a="sell"]');
@@ -311,21 +309,22 @@ function infoHTML(t,side){
     ${ro[1]||ro[2]?`<div class="icVs">${ro[1]?`<span class="g">Strong vs ${ro[1]}</span>`:''}${ro[2]?`<span class="r">Weak vs ${ro[2]}</span>`:''}</div>`:''}
     ${meta?`<div class="icMeta">${meta}</div>`:''}</div>`;
 }
-function showInfo(t,side,x,y,anchor){
-  const k=t+':'+side;if(icKey!==k){icEl.innerHTML=infoHTML(t,side);icKey=k}
-  icEl.hidden=false;const hr=$('#hud').getBoundingClientRect(),w=icEl.offsetWidth,h=icEl.offsetHeight;
-  let lx,ly;if(anchor==='above'){lx=x-w/2;ly=y-h-10}else if(anchor==='left'){lx=x-w-12;ly=y-h/2}else{lx=x+18;ly=y-h/2;if(lx+w>hr.width-8)lx=x-w-18}
-  icEl.style.left=Math.max(8,Math.min(hr.width-w-8,lx))+'px';icEl.style.top=Math.max(8,Math.min(hr.height-h-8,ly))+'px';
+/* where an element is, in interface pixels (the desktop interface is enlarged as a whole, see uiSize) */
+function hudBox(el){const r=el.getBoundingClientRect(),h=$('#hud').getBoundingClientRect();return {x:(r.left-h.left)/UIS,y:(r.top-h.top)/UIS,w:r.width/UIS,h:r.height/UIS}}
+/* the hover card of a build card: on a desktop left of the command console, level with the card, otherwise above it */
+function cardAt(b){const r=hudBox(b);return DESK?[Math.min(r.x,hudBox($('#console')).x),r.y+r.h/2,'left']:[r.x+r.w/2,r.y,'above']}
+function placeInfo(x,y,anchor){
+  icEl.hidden=false;const W1=W/UIS,H1=H/UIS,w=icEl.offsetWidth,h=icEl.offsetHeight;
+  let lx,ly;if(anchor==='above'){lx=x-w/2;ly=y-h-10}else if(anchor==='left'){lx=x-w-12;ly=y-h/2}else{lx=x+18;ly=y-h/2;if(lx+w>W1-8)lx=x-w-18}
+  icEl.style.left=Math.max(8,Math.min(W1-w-8,lx))+'px';icEl.style.top=Math.max(8,Math.min(H1-h-8,ly))+'px';
 }
+function showInfo(t,side,x,y,anchor){const k=t+':'+side;if(icKey!==k){icEl.innerHTML=infoHTML(t,side);icKey=k}placeInfo(x,y,anchor)}
 function hideInfo(){icEl.hidden=true}
 /* build cards: hover with a mouse, or press and hold on touch */
 for(const t in btn){const b=btn[t];let lp=0,shown=false;
-  const at=()=>{const r=b.getBoundingClientRect(),hr=$('#hud').getBoundingClientRect();return [r.left+r.width/2-hr.left,r.top-hr.top]};
-  /* desktop: the card opens to the left of the command console, level with the hovered card */
-  const atL=()=>{const r=b.getBoundingClientRect(),c=$('#console').getBoundingClientRect(),hr=$('#hud').getBoundingClientRect();return [Math.min(r.left,c.left)-hr.left,r.top+r.height/2-hr.top]};
-  b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){if(DESK){const [x,y]=atL();showInfo(t,ME,x,y,'left')}else{const [x,y]=at();showInfo(t,ME,x,y,'above')}}});
+  b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showInfo(t,ME,...cardAt(b))});
   b.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideInfo();clearTimeout(lp)});
-  b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;shown=false;clearTimeout(lp);lp=setTimeout(()=>{const [x,y]=at();showInfo(t,0,x,y,'above');shown=true;try{navigator.vibrate&&navigator.vibrate(12)}catch(er){}},420)});
+  b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;shown=false;clearTimeout(lp);lp=setTimeout(()=>{showInfo(t,0,...cardAt(b));shown=true;try{navigator.vibrate&&navigator.vibrate(12)}catch(er){}},420)});
   for(const ev of ['pointerup','pointercancel'])b.addEventListener(ev,e=>{clearTimeout(lp);if(e.pointerType!=='mouse'&&shown)setTimeout(hideInfo,1600)});
   b.addEventListener('click',e=>{if(shown){shown=false;e.stopImmediatePropagation();e.preventDefault()}},true);
   b.addEventListener('contextmenu',e=>{if(e.pointerType!=='mouse')e.preventDefault()});
@@ -336,9 +335,9 @@ cvs.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||state!=='play
   /* cursor lock: the browser still reports the hidden system cursor here; only the drawn cursor's moves count */
   if(typeof PL!=='undefined'&&PL.on&&e.isTrusted)return;const now=performance.now();if(now-hovT<90)return;hovT=now;
   const r=cvs.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=pickScreen(x,y,o=>!o.dead&&o.type==='yard'&&o.side===ME);
-  if(hit){hovE=hit;clearTimeout(hovE._t);showInfo(hit.type,hit.side,x,y)}else{hovE=null;hideInfo()}});
+  if(hit){hovE=hit;clearTimeout(hovE._t);showInfo(hit.type,hit.side,x/UIS,y/UIS)}else{hovE=null;hideInfo()}});
 cvs.addEventListener('pointerleave',e=>{if(typeof PL!=='undefined'&&PL.on&&e.isTrusted)return;hovE=null;hideInfo()});
 cvs.addEventListener('pointerdown',e=>{if(typeof PL!=='undefined'&&PL.on&&e.isTrusted)return;hideInfo()});
 /* touch: tap the portrait in the selection panel */
 $('#selBar').addEventListener('click',e=>{const p=e.target.closest('.sbPort');if(!p)return;const one=sel.filter(o=>!o.dead)[0];if(!one)return;
-  if(!icEl.hidden){hideInfo();return}const r=p.getBoundingClientRect(),hr=$('#hud').getBoundingClientRect();showInfo(one.type,one.side,r.left+r.width/2-hr.left,r.top-hr.top,'above');e.stopPropagation()});
+  if(!icEl.hidden){hideInfo();return}const r=hudBox(p);showInfo(one.type,one.side,r.x+r.w/2,r.y,DESK?undefined:'above');e.stopPropagation()});

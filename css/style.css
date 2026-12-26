@@ -516,6 +516,11 @@ body.menu #wxVeil{opacity:.6}
 .lobby{width:100%;max-width:860px}
 @media (max-width:720px){.lbName>span{display:none}.lbTitle{letter-spacing:.2em}.lbTabs button{min-width:60px;padding:0 12px}.lbRow{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 52px 52px}.lbBtn{min-width:120px}}
 .smk.auto{opacity:.75;box-shadow:0 0 0 2px rgba(255,255,255,.55)}.smk.you.auto{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--a55)}
+/* a monitor has room for all the maps at once and a larger picture of the battlefield; Skirmish and Online are equally tall */
+body.desk .lobby{--lm:clamp(150px,calc(100*var(--vh,1vh) - 316px),318px);width:100%;max-width:1000px}
+body.desk .lbMain{height:var(--lm)}body.desk .lbItem{height:26px}
+body.desk .lbArt .artEmb{height:min(58%,190px)}
+body.desk .olStart{min-height:calc(var(--lm) + 176px)}body.desk .olMain{height:calc(var(--lm) - 10px)}
 /* native dropdown lists: dark options so the text stays readable */
 .lobby select{color-scheme:dark}
 .lobby select option{background:#15191c;color:#eef1ef}
@@ -547,8 +552,12 @@ body:not(.touch) #placeHint{display:none!important}
 .lbArt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 .lbArt .artEmb{width:auto;height:min(68%,120px);aspect-ratio:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 16px var(--a35))}
 .lbArt .artName{font:700 16px var(--display);letter-spacing:.16em;text-transform:uppercase;color:#fff;text-align:center;text-shadow:0 1px 3px #000}
-/* ---------- desktop monitor layout (mouse + window at least 1200x680): classic right-hand command sidebar ---------- */
+/* ---------- desktop layout (any window with a mouse): classic right-hand command sidebar ----------
+   The interface is enlarged as a whole: --ui for the interface of a match, --mui for the menus (uiSize in main.js).
+   Sizes below are interface pixels, and --eh is the height of the window in them */
 body.desk{--sw:300px}
+body.desk #hud{right:auto;bottom:auto;width:calc(100%/var(--ui));height:calc(100%/var(--ui));transform:scale(var(--ui));transform-origin:0 0}
+body.desk #overlay,body.desk #escMenu,body.desk #loadScr{right:auto;bottom:auto;width:calc(100%/var(--mui));height:calc(100%/var(--mui));transform:scale(var(--mui));transform-origin:0 0;--vh:calc(1vh/var(--mui))}
 body.desk #hudMap{width:var(--sw);height:var(--sw);padding:6px;box-sizing:border-box}
 body.desk #pauseBtn{right:calc(var(--sr) + var(--sw) + 10px)}
 body.desk .rail{top:calc(var(--st) + var(--sw) + 8px);bottom:auto;width:var(--sw);display:block}
@@ -568,7 +577,7 @@ body.desk #tray .bt .cs{font-size:11px}
 body.desk #tray .subtabs{flex:0 0 100%;flex-direction:row;gap:6px}
 body.desk #tray .stb{height:30px;font-size:10.5px}
 body.desk #selBar{right:calc(var(--sr) + var(--sw) + 12px);max-width:960px}
-body.desk #selChip{max-width:calc(100vw - var(--sl) - var(--sr) - var(--sw) - 300px)}
+body.desk #selChip{max-width:calc(100% - var(--sl) - var(--sr) - var(--sw) - 300px)}
 body.desk .placebar{left:calc(50% - var(--sw)/2)}
 body.desk #msgs,body.desk .alertBtn,body.desk .mhint{left:calc(50% - var(--sw)/2)}
 /* menu backdrop: cross-fade when the map changes */
@@ -631,12 +640,12 @@ body.online #escRestart{display:none}
 .olStart{min-height:calc(clamp(126px,34vh,210px) + clamp(120px,30vh,176px))}
 .olCol p{text-align:left}
 /* cursor lock: the game draws its own cursor */
-#vcur{position:absolute;left:0;top:0;z-index:50;width:26px;height:26px;pointer-events:none;will-change:transform}
+#vcur{--cs:calc(28px*var(--ui,1));position:absolute;left:0;top:0;z-index:50;width:var(--cs);height:var(--cs);pointer-events:none;will-change:transform}
 #vcur[hidden]{display:none}
-#vcur svg{display:block;width:26px;height:26px;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.8))}
+#vcur svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.8))}
 #vcur .ar{fill:#f4f7f3;stroke:#0b0f0c;stroke-width:1.4;stroke-linejoin:round}
 #vcur .xh{display:none;fill:none;stroke:#ff6a50;stroke-width:2}
-#vcur[data-k="cross"]{margin:-13px 0 0 -13px}#vcur[data-k="cross"] .ar{display:none}#vcur[data-k="cross"] .xh{display:block}
+#vcur[data-k="cross"]{margin:calc(var(--cs)/-2) 0 0 calc(var(--cs)/-2)}#vcur[data-k="cross"] .ar{display:none}#vcur[data-k="cross"] .xh{display:block}
 #vcur[data-k="copy"] .ar{fill:#8dff9f}#vcur[data-k="point"] .ar{fill:#ffd27a}
 body.plOn #cv{cursor:none}
 .plHov{filter:brightness(1.25)}
@@ -714,7 +723,7 @@ body.desk #tabbar{flex-direction:row;gap:5px}
 body.desk #tabbar .tb{flex:1 1 0;width:auto;height:50px;border-radius:5px;background:linear-gradient(180deg,#222d27,#0f1512);
   box-shadow:inset 0 0 0 1px rgba(130,170,145,.28),0 2px 6px rgba(0,0,0,.4)}
 body.desk #tabbar .tb svg{width:24px;height:24px}
-body.desk #tabbar .tb span{font-size:8px;letter-spacing:.06em;opacity:.85}
+body.desk #tabbar .tb span{font-size:9.5px;letter-spacing:.03em;opacity:.9}
 body.desk #tabbar .tb.on{color:#1a1405;background:linear-gradient(180deg,#ffd77a,#c98f22);box-shadow:0 0 12px rgba(230,176,67,.35)}
 body.desk #tabbar .tb.on span{opacity:1}
 /* build grid: three columns of square icons filling the rest of the console */
@@ -723,22 +732,20 @@ body.desk #tray[hidden]{display:block;visibility:hidden}
 body.desk #tray .tab{gap:5px}
 body.desk #tray .bt{flex:0 0 calc((100% - 10px)/3);height:auto;aspect-ratio:1;border-radius:5px}
 body.desk #tray .bt img{inset:6% 10% 24%;width:80%;height:70%}
-body.desk #tray .bt .nm{font-size:9px;padding:3px 4px;letter-spacing:.02em}
-body.desk #tray .bt .cs{font-size:9.5px;top:3px;right:3px}
-body.desk #tray .bt .bd{font-size:9px;top:3px;left:4px}
+body.desk #tray .bt .nm{font-size:10.5px;padding:3px 4px;letter-spacing:0;line-height:1.02;white-space:normal}
+body.desk #tray .bt .cs{font-size:10.5px;top:3px;right:3px}
+body.desk #tray .bt .bd{font-size:10px;top:3px;left:4px}
 /* the army panel can now start at the very top on the left */
 body.desk #selBar{top:var(--st);max-height:calc(100% - var(--st) - var(--sb))}
 body.desk #hudMap{overflow:visible}
 body.desk #console>#pauseBtn{width:42px;height:38px}
 body.desk #console .rbtn{border-radius:5px!important}
-/* tall screens: two columns of bigger build cards fill the console */
-@media (min-height:900px){
-  body.desk #tray .bt{flex-basis:calc((100% - 5px)/2)}
-  body.desk #tray .bt img{inset:5% 12% 22%;width:76%;height:72%}
-  body.desk #tray .bt .nm{font-size:11px;padding:4px 6px}
-  body.desk #tray .bt .cs{font-size:11px;top:5px;right:5px}
-  body.desk #tray .bt .bd{font-size:10px;top:5px;left:6px}
-}
+/* tall windows: two columns of bigger build cards, as tall as four rows allow, so that every card of a tab is in sight */
+body.desk.tall #tray .bt{flex-basis:calc((100% - 5px)/2);aspect-ratio:auto;height:clamp(96px,calc((var(--eh) - 516px)/4),129px)}
+body.desk.tall #tray .bt img{inset:3% 10% 20%;width:80%;height:78%}
+body.desk.tall #tray .bt .nm{font-size:12.5px;padding:3px 6px 4px;line-height:1.05}
+body.desk.tall #tray .bt .cs{font-size:12px;top:5px;right:5px}
+body.desk.tall #tray .bt .bd{font-size:11px;top:5px;left:6px}
 /* army panel v2: one entry per unit, sized to fit, never scrolls */
 body.desk #selBar{max-height:none;overflow:visible;bottom:auto}
 body.desk #selBar .sbArmy{flex:none;gap:7px}
@@ -761,7 +768,7 @@ body.desk #selBar.sbTiles .sbUnits{display:grid;grid-template-columns:repeat(var
 body.desk #console{bottom:auto;max-height:100%;grid-template-rows:auto auto auto auto auto;border-bottom-left-radius:10px;
   box-shadow:-10px 0 28px rgba(0,0,0,.55),inset 0 -1px 0 rgba(230,176,67,.45)}
 body.desk #tray[hidden]{display:none}
-body.desk #tray{max-height:calc(100vh - 486px)}
+body.desk #console>#tray{max-height:calc(var(--eh) - 486px)}
 /* queued count on a build card */
 .bt .qn{position:absolute;right:5px;bottom:24px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;box-sizing:border-box;display:grid;place-items:center;
   font:700 13px var(--mono);color:#1a1405;background:linear-gradient(180deg,#ffd77a,#c98f22);box-shadow:0 1px 4px rgba(0,0,0,.6),0 0 0 1.5px #1a1405;z-index:2}
@@ -780,6 +787,12 @@ body.desk #selBar .sbBld .sbPort{height:160px}
 .sbQe{font:500 11px var(--mono);color:#7e9486}
 .sbBtns{display:flex;gap:8px;margin-top:8px}.sbBtns .scBtn{flex:1;height:36px;font-size:12px}
 .sbRow .lbl{font:600 10.5px var(--mono);color:var(--dim);letter-spacing:.05em;text-transform:uppercase}
+/* small print stays readable on a small laptop, where the interface is drawn at 84% */
+body.desk .sbRole,body.desk .sbHint,body.desk .sbRow .lbl,body.desk .sbStat,body.desk .sbQe{font-size:12px}
+body.desk .sbV,body.desk .sbDesc,body.desk .icDesc{font-size:13px}
+body.desk .icRole,body.desk .icVs,body.desk .icMeta{font-size:12px}
+body.desk .icStat{font-size:11.5px}body.desk .icStat span{width:58px}
+body.desk .msg{font-size:13.5px}
 
 /* Secret Shrine research cards */
 .bt.rsc{background:radial-gradient(circle at 50% 42%,#3a2d4a,#0d0a12 72%)}
@@ -794,7 +807,7 @@ body.desk #selBar .sbBld .sbPort{height:160px}
 .ldScr::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,rgba(4,7,10,.1),rgba(4,7,10,.86) 82%);pointer-events:none}
 .ldBody,.ldFoot{position:relative;z-index:1;width:min(980px,100%);margin:0 auto}
 .ldBody{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(18px,3.4vw,44px);align-items:center}
-.ldMap{position:relative;height:clamp(180px,58vh,520px);aspect-ratio:1;box-shadow:0 0 0 1px rgba(255,255,255,.28),0 0 0 5px rgba(8,12,15,.9),0 0 0 6px var(--acc),0 18px 60px rgba(0,0,0,.7)}
+.ldMap{position:relative;height:clamp(180px,calc(58*var(--vh,1vh)),520px);aspect-ratio:1;box-shadow:0 0 0 1px rgba(255,255,255,.28),0 0 0 5px rgba(8,12,15,.9),0 0 0 6px var(--acc),0 18px 60px rgba(0,0,0,.7)}
 .ldMap img{display:block;width:100%;height:100%}
 #ldMarks i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;display:grid;place-items:center;font:700 14px var(--display);color:#fff;text-shadow:0 1px 2px #000;
   background:color-mix(in srgb,var(--c) 62%,#0a0c0e);box-shadow:0 0 0 2px #fff,0 0 16px var(--c)}

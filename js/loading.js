@@ -6,7 +6,7 @@
 const LOADING={on:false,id:0,t0:0,moved:0,at:0,hide:0};
 const LOAD_TIPS=['Harvesters bring crystals to your Refinery. A second Refinery pays for itself quickly.','Low power takes your radar and your defenses offline. Build a Power Plant before you need it.',
   'War Factories repair vehicles parked next to them.','Mined crystals slowly grow back when a field is left alone for a while.','An Outpost Crawler drives out and unfolds into a new place to build.',
-  'Hold down on the ground to attack-move: your units fight whatever they meet on the way.','Grenades and heavy shells hurt everything near the spot they hit. Spread your soldiers out.','Double-tap a unit to select every unit of that type.'];
+  (TOUCH?'Hold down on the ground':'Press A and click')+' to attack-move: your units fight whatever they meet on the way.','Grenades and heavy shells hurt everything near the spot they hit. Spread your soldiers out.',(TOUCH?'Double-tap':'Double-click')+' a unit to select every unit of that type.'];
 /* what a match with these factions on this map draws, as a list of checks */
 function matchNeeds(M,facs){
   const L=[],sf=[...new Set(facs)].map(f=>'_'+'vsh'[f]),model=k=>L.push(()=>!!(ART.m[k]||ART.failed[k]));
