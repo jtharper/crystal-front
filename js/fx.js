@@ -174,8 +174,8 @@ const FX_OWN={boom:1,smoke:1,dust:1,steam:1,puff:1,flash:1,trail:1,flame:1,glowp
 function fxShot(p,L,x,y,z,col,d){
   if(L.trail){const q=p.tl||(p.tl=[x,y,z]),dx=x-q[0],dy=y-q[1],dz=z-q[2],d=Math.hypot(dx,dy,dz),big=L.trail===true,gap=(big?5:10)/(GFX==='low'?.5:1);
     if(d>gap){const n=Math.min(12,Math.floor(d/gap));for(let i=1;i<=n;i++){const k=i/n;fxAdd({k:FK.smoke,x:q[0]+dx*k,y:q[1]+dy*k,z:q[2]+dz*k,vx:1.5+vr1()*2,vy:2.5+vr()*2,vz:vr1()*2,s0:big?1.5:1,s1:big?6.8:3.8,life:big?1.25+vr()*.5:.7,f0:2+vr()*4,f1:24,c:[.70,.69,.67],a:big?.62:.4,in:0,out:.25,r:vrA(),vr:vr1()*.5})}p.tl=[x,y,z]}}
-  if(L.flame){fxNow.push(fxGlow(x,y,z,3.4,[1,.62,.22],1.7));fxNow.push(fxLine(x,y,z,d,9,1.1,[1,.60,.22],1.6));if(vr()<.3)fxLight(x,y,z,34,[1,.6,.25],.55,.07)}
-  if(L.glow){const c=fxCol(col);fxNow.push(fxLine(x+d.x*L.s[0]*.6,y+d.y*L.s[0]*.6,z+d.z*L.s[0]*.6,d,L.s[0]*2.2,L.glow*.36,c,1.7));fxNow.push(fxGlow(x,y,z,L.glow*.95,c,.55));if(L.glow>6&&vr()<.4)fxLight(x,y,z,L.glow*5,c,.5,.07)}
+  if(L.flame){fxNow.push(fxGlow(x,y,z,1.9,[1,.72,.38],1.15));fxNow.push(fxGlow(x-d.x*2,y-d.y*2,z-d.z*2,4.6,[1,.50,.16],.16));fxNow.push(fxLine(x,y,z,d,12,.95,[1,.64,.28],1.9));if(vr()<.3)fxLight(x,y,z,34,[1,.6,.25],.55,.07)}
+  if(L.glow){const c=fxCol(col);fxNow.push(fxLine(x+d.x*L.s[0]*.6,y+d.y*L.s[0]*.6,z+d.z*L.s[0]*.6,d,L.s[0]*2.2,L.glow*.36,c,1.7));fxNow.push(fxGlow(x,y,z,L.glow*.42,c,.8));fxNow.push(fxGlow(x,y,z,L.glow*1.15,c,.16));if(L.glow>6&&vr()<.4)fxLight(x,y,z,L.glow*5,c,.5,.07)}
   if(L.warm){const w=L.warm;fxNow.push(fxLine(x,y,z,d,w*4.4,w*.27,[1,.66,.24],1.9))}}
 const fxGlow=(x,y,z,s,t,h)=>({k:FK.glow,x,y,z,s0:s,s1:s,f0:0,f1:0,fp:1,age:.5,life:1,r:0,st:1,c:t,a:0,in:0,out:1,t,h});
 /* a line of light of length l and width w that ends at x,y,z and trails off against direction d */

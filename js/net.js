@@ -112,8 +112,8 @@ function netGo(cfg){
 function netFail(kind,text){
   if(NET.ended)return;NET.ended=true;olWait(false);
   if(state!=='play')return;
-  state='over';sfx(kind==='left'?'win':'lose');
-  $('#ovTitle').textContent=kind==='left'?'Victory':'Match ended';$('#ovTitle').hidden=false;
+  state='over';document.body.classList.add('over');sfx(kind==='left'?'win':'lose');
+  $('#ovTitle').textContent=kind==='left'?'Victory':'Match ended';$('#ovTitle').hidden=false;$('#ovTitle').classList.remove('lost');
   $('#ovText').textContent=text+(kind==='left'?' You win.':'');showPanel('end');$('#overlay').hidden=false;
   setTimeout(netClose,500);
 }

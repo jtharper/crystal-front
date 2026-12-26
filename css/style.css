@@ -910,12 +910,21 @@ body.menu #pHome .howto{max-width:none}
 /* in metal, the light follows the pointer */
 body.metal .mbtn{background:none;border:0 solid transparent;border-radius:0;border-image:var(--m-bar) 28 160 28 104 fill/14px 80px 14px 52px stretch}
 body.metal .mbtn.go,body.metal .mbtn:hover,body.metal .mbtn:focus-visible{border-image-source:var(--m-barOn);color:var(--ink);text-shadow:none;filter:drop-shadow(0 0 9px var(--lampd,rgba(255,184,77,.45)))}
-body.metal #pHome:has(.mbtn:hover) .mbtn.go:not(:hover){border-image-source:var(--m-bar);color:#e8ebe4;text-shadow:0 1px 2px #000;filter:none}
+body.metal .pnl:has(.mbtn:hover) .mbtn.go:not(:hover){border-image-source:var(--m-bar);color:#e8ebe4;text-shadow:0 1px 2px #000;filter:none}
 body.menu .howto summary.mbtn{display:flex;padding:0 20px 0 58px;clip-path:none;font-size:18px;letter-spacing:.20em}
 body.menu .howto[open] summary.mbtn::before{transform:rotate(90deg)}
-body.menu .howto .keys{margin:9px 0 0;padding:14px 18px;background:rgba(6,9,8,.80);border-left:2px solid var(--lamp,#ffb84d);font-size:13px}
-@media (max-height:420px){.mbtn,body.menu .howto summary.mbtn{height:42px;font-size:15px;letter-spacing:.14em}body.menu .card:has(#pHome:not([hidden])){width:min(292px,40%);gap:8px}body.menu #pHome{gap:7px;margin-top:2px}}
+/* the help opens beside the buttons, so nothing moves */
+body.menu .card:has(#pHome:not([hidden])){position:relative}
+body.menu .howto .keys{position:absolute;left:calc(100% + 26px);bottom:0;box-sizing:border-box;width:min(450px,calc(100vw/var(--mui,1) - 100% - 90px));max-height:calc(100vh/var(--mui,1) - 24px);overflow:auto;margin:0;padding:18px 22px;background:rgba(6,9,8,.88);border-left:2px solid var(--lamp,#ffb84d);font-size:14px;gap:5px 16px}
+body.desk.metal .howto .keys{padding:30px 32px;background:none;border:0 solid transparent;border-image:var(--m-plate) 48 fill/28px stretch;filter:drop-shadow(0 14px 36px rgba(0,0,0,.7))}
+@media (max-height:420px){.mbtn,body.menu .howto summary.mbtn{height:42px;font-size:15px;letter-spacing:.14em}body.menu .card:has(#pHome:not([hidden])){width:min(292px,40%);gap:8px}body.menu #pHome{gap:7px;margin-top:2px}body.menu .tag{font-size:13px;letter-spacing:.2em;white-space:nowrap}body.menu .howto .keys{left:calc(100% + 16px);width:calc(100vw - 100% - 88px);max-height:calc(100vh - 16px);padding:10px 14px;font-size:12px;gap:3px 12px}}
 @media (prefers-reduced-motion:reduce){.maBox,.maBox i{animation:none}}
+/* the end of a match: the console steps aside */
+body.over #hud{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+#pEnd .setupBtns{width:min(600px,calc(100vw/var(--mui,1) - 40px));margin:6px auto 0}
+#pEnd .mbtn{flex:1 1 0;min-width:0;white-space:nowrap}
+#ovTitle{background:linear-gradient(180deg,#fff6dc,#ffdc8c 34%,#a86a14 52%,#ffc95e 60%,#e0982a);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none;filter:drop-shadow(0 2px 1px rgba(0,0,0,.8)) drop-shadow(0 8px 22px rgba(0,0,0,.6))}
+#ovTitle.lost{background-image:linear-gradient(180deg,#ffe3dc,#ef7a62 34%,#6d140a 52%,#d8432c 60%,#97200f)}
 /* lobby, online panel and loading screen in the same metal */
 body.desk.metal .lobby{--lm:clamp(150px,calc(100*var(--vh,1vh) - 352px),318px);max-width:1040px;padding:25px 27px 23px;background:none;clip-path:none;border:0 solid transparent;border-radius:0;box-shadow:none;border-image:var(--m-plate) 48 fill/28px stretch;filter:drop-shadow(0 18px 46px rgba(0,0,0,.72))}
 body.desk.metal .lobby .lbPanel{background:rgba(5,7,8,.80);box-shadow:inset 0 0 0 1px var(--a38),0 1px 0 rgba(255,255,255,.10)}

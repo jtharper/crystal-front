@@ -41,7 +41,7 @@ function newWorld0(sd0,facs,opt){
    No battlefield is built behind it: the menu is there at once, and the last match is taken out of memory ---------- */
 function menuScene(){
   sel=[];place=null;mode=null;if(typeof hideGameFx==='function')hideGameFx();freeWorld();
-  state='menu';document.body.classList.add('menu');uiSkin(pickFac);ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);
+  state='menu';document.body.classList.remove('over');document.body.classList.add('menu');uiSkin(pickFac);ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);
 }
 /* sparks from the burning town, and a few close to the eye, out of focus. Where the player asked for less motion the picture stands still */
 const MFX={P:[],w:0,h:0,on:!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)};
@@ -82,7 +82,7 @@ function lobbyResolve(){
    res (optional): the lobby's setup as lobbyResolve() gave it to the loading screen */
 function startGame(dk,cfg,res){
   unlocked.d=unlocked.i=unlocked.v=false;mode=null;showTab("b");$('#ovTitle').hidden=true;
-  document.body.classList.remove('menu');
+  document.body.classList.remove('menu','over');
   diffKey=dk;SANDBOX=!cfg&&pickMode==='sandbox';document.body.classList.toggle('sandbox',SANDBOX);
   const L=cfg||res||lobbyResolve();newWorld(L.seed!=null?L.seed:(Date.now()^0x5bd1e995),L.facs,L);
   document.documentElement.style.setProperty('--tc',TCOL(ME));uiSkin(sides[ME].fac);applyThumbs();
@@ -97,8 +97,8 @@ function startGame(dk,cfg,res){
   msg(SANDBOX?'Sandbox: everything is free and instant':'Build a Power Plant, then a Refinery','');
 }
 function endGame(win){
-  say(win?'Mission accomplished':'Mission failed','end',0);state='over';sfx(win?'win':'lose');
-  $('#ovTitle').textContent=win?'Victory':'Defeat';$('#ovTitle').hidden=false;
+  say(win?'Mission accomplished':'Mission failed','end',0);state='over';document.body.classList.add('over');sfx(win?'win':'lose');
+  $('#ovTitle').textContent=win?'Victory':'Defeat';$('#ovTitle').hidden=false;$('#ovTitle').classList.toggle('lost',!win);
   $('#ovText').textContent=win?(sides.filter(s=>enemy(ME,s.id)).length>1?'Every rival commander has fallen.':FACTIONS[facOf(sides.find(s=>enemy(ME,s.id)).id)].name+' has been defeated.'):'Your base has fallen.';showPanel('end');
   $('#againBtn').hidden=NET.on;$('#overlay').hidden=false;
   if(NET.on){NET.ended=true;olWait(false);if(sides[ME].resigned)$('#ovText').textContent='You surrendered.';else if(sides.some(sd=>sd.id!==ME&&sd.resigned))$('#ovText').textContent='Your opponent surrendered.';setTimeout(netClose,2000)}
