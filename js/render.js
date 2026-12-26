@@ -73,46 +73,15 @@ const CFS={value:1.12},CFZ={value:new THREE.Vector2(WW,WH)},CFU={value:visTex},C
 /* fog of war outside the map: 0 = unseen (in a match), 1 = lit (menu backdrop, build-menu pictures) */
 const CFE={value:1};
 function cfCompile(sh){
-  sh.uniforms.uCfVis=CFU;sh.uniforms.uCfTint=CFT;sh.uniforms.uSat=CFS;sh.uniforms.uCfSize=CFZ;sh.uniforms.uCfEdge=CFE;
+  Object.assign(sh.uniforms,CFX);sh.uniforms.uCfVis=CFU;sh.uniforms.uCfTint=CFT;sh.uniforms.uSat=CFS;sh.uniforms.uCfSize=CFZ;sh.uniforms.uCfEdge=CFE;
   sh.vertexShader='varying vec3 vCfW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vec4 cfp=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\n cfp=instanceMatrix*cfp;\n#endif\n vCfW=(modelMatrix*cfp).xyz;');
-  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+sh.fragmentShader.replace('#include <dithering_fragment>',
+  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+SHADE_PARS+sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+SHADE_RIM.replace('CF_RIM','.45'))
+    /* glowing parts keep brightness above white, which only the bloom pass sees */
+    .replace('#include <fog_fragment>','gl_FragColor.rgb+=uCfHdr*max(totalEmissiveRadiance-.2,0.);\n#include <fog_fragment>')
+    .replace('#include <dithering_fragment>',
     '{float sl=dot(gl_FragColor.rgb,vec3(.299,.587,.114));gl_FragColor.rgb=max(mix(vec3(sl),gl_FragColor.rgb,uSat),0.);}\n vec2 cfuv=vCfW.xz/uCfSize;float cfv=texture2D(uCfVis,cfuv).r;\n vec2 cfd=min(cfuv,1.-cfuv)*uCfSize/32.;cfv=mix(min(cfv,uCfEdge),cfv,clamp(min(cfd.x,cfd.y)+1.,0.,1.));\n float cfl=dot(gl_FragColor.rgb,vec3(.299,.587,.114));\n gl_FragColor.rgb=mix(vec3(pow(cfl,1.35))*uCfTint.rgb*uCfTint.a+.015,gl_FragColor.rgb,cfv);\n#include <dithering_fragment>');
 }
 function fogify(m){m.onBeforeCompile=cfCompile;return m}
-/* photo-scanned ground (CC0 texture sets from Poly Haven): leafy mud (A) and dry cracked mud (B), colour + normal maps */
-const GTU={uGA:{value:null},uGNA:{value:null},uGB:{value:null},uGNB:{value:null},uGOn:{value:0},
-  uGMeanA:{value:new THREE.Vector3(.395,.329,.2)},uGMeanB:{value:new THREE.Vector3(.812,.662,.506)}};
-(()=>{const L=new THREE.TextureLoader(),src={uGA:'tex/leaf_d.jpg',uGNA:'tex/leaf_n.jpg',uGB:'tex/crack_d.jpg',uGNB:'tex/crack_n.jpg'},keys=Object.keys(src);let n=0;
-  for(const k of keys){const t=L.load(src[k],()=>{if(++n===keys.length)GTU.uGOn.value=1},undefined,()=>console.warn('ground texture missing: '+src[k]));
-    t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;GTU[k].value=t}})();
-/* o.mask: per-map canvas texture (r = photo amount, g = cracked-mud share); o.raw: 0 = keep map colours, 1 = photo colours;
-   o.w: overall strength; o.crack: cracked-mud share when there is no mask; o.ns: bump strength */
-function groundify(m,o){o=o||{};
-  const gU={uGMask:{value:o.mask||TEX.gdet},uGCfg:{value:new THREE.Vector4(o.mask?1:0,o.raw||0,o.w==null?1:o.w,o.crack||0)},uGNs:{value:o.ns==null?1:o.ns}};m.userData.gU=gU;
-  m.onBeforeCompile=sh=>{cfCompile(sh);sh.uniforms.uDet={value:TEX.gdet};Object.assign(sh.uniforms,GTU,m.userData.gU);
-    sh.fragmentShader='uniform sampler2D uDet,uGA,uGNA,uGB,uGNB,uGMask;\nuniform float uGOn,uGNs;\nuniform vec3 uGMeanA,uGMeanB;\nuniform vec4 uGCfg;\n'+sh.fragmentShader
-    .replace('#include <map_fragment>',`#include <map_fragment>
- vec3 cfD1=texture2D(uDet,vCfW.xz/88.).rgb,cfD2=texture2D(uDet,vCfW.xz/330.+.37).rgb;
- vec4 cfGM=uGCfg.x>.5?texture2D(uGMask,vCfW.xz/uCfSize):vec4(1.,uGCfg.w,0.,1.);
- float cfGW=cfGM.r*uGCfg.z*uGOn,cfGC=uGCfg.x>.5?cfGM.g:uGCfg.w;
- float cfGB=smoothstep(-.25,.25,sin(vCfW.x/173.+1.3)*sin(vCfW.z/211.)+sin((vCfW.x+vCfW.z)/97.)*.5);
- mat2 cfR=mat2(.8,-.6,.6,.8);vec2 cfUA=vCfW.xz/118.,cfUB=vCfW.xz/150.,cfUA2=cfR*cfUA*.61+.37,cfUB2=cfR*cfUB*.61+.37;
- vec3 cfPh=mix(mix(texture2D(uGA,cfUA).rgb,texture2D(uGA,cfUA2).rgb,cfGB),mix(texture2D(uGB,cfUB).rgb,texture2D(uGB,cfUB2).rgb,cfGB),cfGC),cfMn=mix(uGMeanA,uGMeanB,cfGC);
- vec3 cfPt=diffuseColor.rgb*(.74+cfD2*.52);
- float cfPl=dot(cfPt,vec3(.299,.587,.114))/dot(cfMn,vec3(.299,.587,.114));
- vec3 cfPhoto=mix(cfPt*pow(cfPh/cfMn,vec3(.85)),cfPh*cfPl,uGCfg.y);
- diffuseColor.rgb=mix(cfPt*(.42+cfD1*1.16),cfPhoto*(.9+cfD1*.2),cfGW);`)
-    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- if(cfGW>.002){
-  vec3 cfA1=texture2D(uGNA,cfUA).xyz*2.-1.,cfA2=texture2D(uGNA,cfUA2).xyz*2.-1.,cfB1=texture2D(uGNB,cfUB).xyz*2.-1.,cfB2=texture2D(uGNB,cfUB2).xyz*2.-1.;
-  cfA2.xy=cfA2.xy*cfR;cfB2.xy=cfB2.xy*cfR;
-  vec3 cfTn=mix(mix(cfA1,cfA2,cfGB),mix(cfB1,cfB2,cfGB),cfGC);cfTn.xy*=uGNs*cfGW;
-  vec3 cfTx=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,cfTz=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;
-  cfTx=normalize(cfTx-normal*dot(normal,cfTx));cfTz=normalize(cfTz-normal*dot(normal,cfTz));
-  normal=normalize(cfTx*cfTn.x+cfTz*cfTn.y+normal*max(cfTn.z,.05));
- }`)};return m}
-/* how each map uses the photo ground: raw = how much of the photo's own colour shows through */
-const GPHOTO={valley:{raw:.55},delta:{raw:.55},cross:{raw:.55},dunes:{raw:.5},bowl:{raw:.5},canyon:{raw:.25},frost:{raw:0,w:.5,ns:.7},oasis:{raw:.5},crater:{raw:.25},lake:{raw:.55},sea:{raw:.5}};
 const mat=(c,o)=>fogify(new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:.25,flatShading:false,envMapIntensity:.6},o||{})));
 /* procedural surface textures (greyscale, tinted by each material's colour) */
 const ANISO=renderer?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1;
@@ -147,20 +116,6 @@ const TEX={
 TEX.brick=mkTex(x=>{speck(x,'#d8d2cc',.1,3000);x.fillStyle='rgba(0,0,0,.32)';
   for(let r=0;r<16;r++){x.fillRect(0,r*16,256,2);for(let c=0;c<8;c++)x.fillRect(((c*32+(r%2)*16)%256),r*16,2,16)}
   for(let i=0;i<60;i++){x.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,240,220'},${Math.random()*.12})`;x.fillRect((Math.random()*8|0)*32,(Math.random()*16|0)*16,32,16)}grime(x,.45)});
-TEX.gdet=(()=>{const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.fillStyle='#808080';x.fillRect(0,0,512,512);
-  const wrap=(fn)=>{for(const ox of [-512,0,512])for(const oy of [-512,0,512]){x.save();x.translate(ox,oy);fn();x.restore()}};
-  for(let i=0;i<26000;i++){const v=Math.random()<.5?0:255;x.fillStyle=`rgba(${v},${v},${v},${Math.random()*.09})`;x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2)}
-  for(let i=0;i<60;i++){const px=Math.random()*512,py=Math.random()*512,r=20+Math.random()*70,a=Math.random()<.5?'0,0,0':'255,255,255',al=.04+Math.random()*.05;
-    wrap(()=>{const g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,`rgba(${a},${al})`);g.addColorStop(1,`rgba(${a},0)`);x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2)})}
-  for(let i=0;i<900;i++){const px=Math.random()*512,py=Math.random()*512,rx=1+Math.random()*3.2,ry=rx*(.5+Math.random()*.5),an=Math.random()*3,l=150+Math.random()*80|0;
-    wrap(()=>{x.fillStyle='rgba(0,0,0,.28)';x.beginPath();x.ellipse(px+1,py+1.2,rx,ry,an,0,6.3);x.fill();x.fillStyle=`rgb(${l},${l},${l-8})`;x.beginPath();x.ellipse(px,py,rx,ry,an,0,6.3);x.fill()})}
-  x.lineCap='round';for(let i=0;i<40;i++){let px=Math.random()*512,py=Math.random()*512,a=Math.random()*6.3;const pts=[[px,py]];for(let j=0;j<7;j++){a+=(Math.random()-.5)*1.2;px+=Math.cos(a)*(6+Math.random()*10);py+=Math.sin(a)*(6+Math.random()*10);pts.push([px,py])}
-    wrap(()=>{x.strokeStyle='rgba(0,0,0,.22)';x.lineWidth=.8+Math.random();x.beginPath();pts.forEach((p,k)=>k?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke()})}
-  for(let i=0;i<500;i++){const px=Math.random()*512,py=Math.random()*512,l=3+Math.random()*6,a=-Math.PI/2+(Math.random()-.5)*1.4;
-    wrap(()=>{x.strokeStyle=`rgba(${Math.random()<.5?'40,40,30':'200,200,170'},.22)`;x.lineWidth=1;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()})}
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t})();
-TEX.rock=mkTex(x=>{speck(x,'#c4c0b8',.16,5000);for(let i=0;i<22;i++){const y=Math.random()*256,h=2+Math.random()*7;x.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,250,240'},${.05+Math.random()*.1})`;x.fillRect(0,y,256,h)}
-  x.strokeStyle='rgba(0,0,0,.3)';for(let i=0;i<12;i++){let px=Math.random()*256,py=Math.random()*256;x.lineWidth=.6+Math.random();x.beginPath();x.moveTo(px,py);for(let j=0;j<5;j++){px+=(Math.random()-.5)*30;py+=Math.random()*24;x.lineTo(px,py)}x.stroke()}});
 TEX.haz=(()=>{const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');x.fillStyle='#e8b52a';x.fillRect(0,0,512,64);x.fillStyle='#16181a';
   for(let i=-1;i<9;i++){x.beginPath();x.moveTo(i*64,64);x.lineTo(i*64+32,64);x.lineTo(i*64+64,0);x.lineTo(i*64+32,0);x.closePath();x.fill()}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t})();
 TEX.grid=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#86c4f2';x.fillRect(0,0,256,256);
@@ -170,10 +125,10 @@ const MT={
   char:mat(0x1b1d1a,{roughness:1,metalness:0}),steel:mat(0x6a736f,{metalness:.6,roughness:.4}),gun:mat(0x2a2f31,{metalness:.55,roughness:.45}),
   dark:mat(0x141718,{metalness:.3,roughness:.7}),plate:mat(0x2b302e,{roughness:.85}),plate2:mat(0x3d4542,{metalness:.4,roughness:.55}),
   yellow:mat(0xc99a2a),skin:mat(0xc9b08a),door:mat(0x0b0d0e),orange:mat(0xff8a3d,{emissive:0xff5a00,emissiveIntensity:1.1}),
-  crys:mat(0xb45cf0,{emissive:0x7a2bd0,emissiveIntensity:.8,flatShading:true,roughness:.25}),spike:mat(0x9aa29e,{metalness:.85,roughness:.25})
+  crys:mat(0x2fc552,{emissive:0x14a432,emissiveIntensity:.8,flatShading:true,roughness:.25}),spike:mat(0x9aa29e,{metalness:.85,roughness:.25})
 };
 Object.assign(MT,{lamp:mat(0xfff2c8,{emissive:0xffd890,emissiveIntensity:1.6}),concrete:mat(0x8e8f88,{roughness:.92,metalness:0,side:THREE.DoubleSide}),rust:mat(0x6e4430,{roughness:.9,metalness:.3}),
-  ceram:mat(0x7d8986,{roughness:.38,metalness:.2}),sand:mat(0x8b7b57,{roughness:1,metalness:0}),olive:mat(0x4d5636,{roughness:.8,metalness:.05}),brass:mat(0xc8a048,{roughness:.35,metalness:.8}),gold:mat(0xa88444,{roughness:.35,metalness:.7}),osuit:mat(0xd8641e,{roughness:.7,metalness:.05}),visor:mat(0x6cff6a,{emissive:0x1f8a24,emissiveIntensity:.8,roughness:.1,metalness:.3}),blackpad:mat(0x26292b,{roughness:.75,metalness:.35}),brick:mat(0x8a4a38,{roughness:.95,metalness:0}),pool:mat(0x8a34d8,{emissive:0x4a0ea0,emissiveIntensity:.75,roughness:.12,metalness:.15}),canopy:mat(0x16242e,{metalness:.9,roughness:.08,envMapIntensity:1.3}),
+  ceram:mat(0x7d8986,{roughness:.38,metalness:.2}),sand:mat(0x8b7b57,{roughness:1,metalness:0}),olive:mat(0x4d5636,{roughness:.8,metalness:.05}),brass:mat(0xc8a048,{roughness:.35,metalness:.8}),gold:mat(0xa88444,{roughness:.35,metalness:.7}),osuit:mat(0xd8641e,{roughness:.7,metalness:.05}),visor:mat(0x6cff6a,{emissive:0x1f8a24,emissiveIntensity:.8,roughness:.1,metalness:.3}),blackpad:mat(0x26292b,{roughness:.75,metalness:.35}),brick:mat(0x8a4a38,{roughness:.95,metalness:0}),pool:mat(0x1f8f3a,{emissive:0x0c7a22,emissiveIntensity:.75,roughness:.12,metalness:.15}),canopy:mat(0x16242e,{metalness:.9,roughness:.08,envMapIntensity:1.3}),
   haz:mat(0xffffff,{map:TEX.haz,roughness:.55,metalness:.2}),win:mat(0xffffff,{map:TEX.grid,emissive:0x5aa0e0,emissiveMap:TEX.grid,emissiveIntensity:.55,roughness:.25,metalness:.1}),
   pad:mat(0x979891,{roughness:.85,metalness:.05}),crane:mat(0xf0b419,{roughness:.42,metalness:.3})});
 MT.found=mat(0x5e4e3c,{roughness:1,metalness:0});
@@ -192,7 +147,7 @@ const TG=COLORS.map(F=>mat(F.gl,{emissive:F.ge,emissiveIntensity:1.4}));
 for(const m of [MT.plate2,MT.gun,MT.steel,MT.door,MT.dark,...TD])m.map=TEX.panel;
 for(const m of [MT.plate,MT.concrete,MT.sand])m.map=TEX.concrete;MT.pad.map=TEX.panel;MT.blackpad.map=TEX.panel;MT.crane.map=TEX.panel;
 MT.ceram.map=TEX.ceram;MT.brick.map=TEX.brick;MT.brickD=mat(0x55585a,{roughness:.92,metalness:.05});MT.brickD.map=TEX.brick;MT.rust.map=TEX.concrete;
-TEX.panelN=nrmMap(TEX.panel,6);TEX.concreteN=nrmMap(TEX.concrete,4);TEX.rockN=nrmMap(TEX.rock,7);TEX.ceramN=nrmMap(TEX.ceram,4);TEX.brickN=nrmMap(TEX.brick,5);
+TEX.panelN=nrmMap(TEX.panel,6);TEX.concreteN=nrmMap(TEX.concrete,4);TEX.ceramN=nrmMap(TEX.ceram,4);TEX.brickN=nrmMap(TEX.brick,5);
 {const N={[TEX.panel.uuid]:[TEX.panelN,.55],[TEX.concrete.uuid]:[TEX.concreteN,.45],[TEX.ceram.uuid]:[TEX.ceramN,.4],[TEX.brick.uuid]:[TEX.brickN,.6]};
   for(const m of [...Object.values(MT),...TD,...TM]){const n=m.map&&N[m.map.uuid];if(n){m.normalMap=n[0];m.normalScale=new THREE.Vector2(n[1],n[1])}}}
 for(const m of TM){m.map=TEX.panel;m.normalMap=TEX.panelN;m.normalScale=new THREE.Vector2(.35,.35)}
@@ -223,7 +178,7 @@ const tmpl={};
 function fromTmpl(key,build){
   if(!tmpl[key]){const g=build(),subs=[],f=+key.split(':')[2]||0;g.traverse(o=>{if(o.isGroup)subs.push(o)});
     subs.forEach(s=>{if(typeof uberize==='function')try{uberize(s,f)}catch(e){console.warn(e)}bake(s)});tmpl[key]=g}
-  return tmpl[key].clone();
+  const c=tmpl[key].clone();return typeof artOwnBones==='function'?artOwnBones(c):c;
 }
 function spikes(g,pts,r,h,tilt){for(const p of pts)P(g,G.cone(r,h,4),MT.spike,p[0],p[1],p[2],p[3]||0,0,p[4]||0)}
 function edgeGlow(g,w,h,y,s){

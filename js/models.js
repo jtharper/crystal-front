@@ -262,6 +262,12 @@ function buildStank(g,s,f){
   for(const z of [-1.6,1.6]){P(t,G.cylx(.75,18),MT.steel,17,2.6,z);P(t,G.cylx(1,2.4),MT.dark,26,2.6,z)}
   P(t,G.sph(.6),TG[s],8.6,3.4,0);uEmblem(t,f,-3,5.25,0,1.9);g.add(t);
 }
+function shieldDome(g,s){
+  const dm=new THREE.Mesh(new THREE.SphereGeometry(SHIELD_R,40,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide}));
+  dm.name='dome';dm.userData.keep=true;dm.renderOrder=5;g.add(dm);
+  const rg=new THREE.Mesh(new THREE.TorusGeometry(SHIELD_R,1.2,6,96).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.45,depthWrite:false}));
+  rg.name='dome';rg.userData.keep=true;rg.position.y=1.5;g.add(rg);
+}
 function buildShieldGen(g,s,f,k,top){
   /* octagonal emitter plinth, coil column, three support pylons, and the dome it projects */
   P(g,G.cyl(7,8.5,6,24),MT.plate2,0,top+7,0);
@@ -271,10 +277,7 @@ function buildShieldGen(g,s,f,k,top){
     P(g,G.box(4,3,4),MT.gun,bx,top+5.5,bz);
     const v=new THREE.Vector3(-bx,26,-bz),L=v.length(),o=part(G.cyl(.8,1,+L.toFixed(1),8),MT.steel,bx/2,top+7+13,bz/2);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());g.add(o)}
   P(g,G.box(7,5,5),MT.plate2,14,top+4.5+2.5,12);P(g,new THREE.BoxGeometry(4,1,.3),TG[s],14,top+7,14.6);
-  const dm=new THREE.Mesh(new THREE.SphereGeometry(SHIELD_R,40,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide}));
-  dm.name='dome';dm.userData.keep=true;dm.renderOrder=5;g.add(dm);
-  const rg=new THREE.Mesh(new THREE.TorusGeometry(SHIELD_R,1.2,6,96).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.45,depthWrite:false}));
-  rg.name='dome';rg.userData.keep=true;rg.position.y=1.5;g.add(rg);
+  shieldDome(g,s);
 }
 
 /* ---------- armour kit for vehicles ---------- */
@@ -371,28 +374,13 @@ function artyHelix(g,s){
   for(const z of [-9,9])P(g,new THREE.BoxGeometry(4,1,2.2),MT.steel,-20,3,z,0,0,.5);
 }
 
-/* Blender model per vehicle type and faction [Vanguard, Syndicate, Helix]; emblem spots fixed for the first models,
-   read from 'emblem'/'emblemT' empties for the rest */
-const GMK={tank:['tank_v','tank_s','tank_h'],htank:['htank_v','htank_s','htank_h'],mlrs:['mlrs_v','mlrs_s','mlrs_h'],buggy:['buggy_v','buggy_s','buggy_h'],
-  arty:['arty_v','arty_s','arty_h'],harv:['harv_v','harv_s','harv_h'],stank:[null,'stank_s',null]};
-const GEMB={tank_v:[1,-6.2,5.87,0,1.9],htank_v:[1,-8.5,7.27,0,2.4],mlrs_v:[0,11.4,14.75,0,1.6],buggy_v:[0,-10.4,10.1,0,1.5],arty_v:[1,1.5,8.67,0,2.2],
-  harv_v:[0,8.6,20.62,6,2.1],tank_s:[1,1,8.45,3,2],tank_h:[1,-1,7.2,0,2.2]};
-const GER={htank_s:3,mlrs_s:1.8,buggy_s:1.6,arty_s:2.2,harv_s:2.2,stank_s:1.8,htank_h:2.6,mlrs_h:2.2,buggy_h:1.4,arty_h:2.2,harv_h:2.2};
 function buildUnit(type,f){
+  {const k=artKey(type,f);if(k)return artUnit(type,k,f)}
   if(UDEF[type].air)return buildAir(type,f);
   if(type==='mcv')return buildCrawler(f);
   const g=new THREE.Group(),st=f>>4,s=f&15;
   {const ur=UDEF[type].r+3;P(g,G.ring(ur,.55),TG[s],0,.5,0)}
-  /* Blender infantry (see /blender/infantry.py): legs swing from the hips, the gun group recoils */
-  {const ik='inf_'+type+'_'+'vsh'[st];if(GLB.scene[ik]){glbInto(g,ik,f,0,['legL','legR','gun']);return g}}
   if(type==='rifle'||type==='rocket'||type==='sniper'||type==='eng'||type==='gren')return buildInf(g,type,st,s);
-  /* Blender-made vehicles (see /blender), one per faction; the code-built versions are used until a model has loaded */
-  {const key=(GMK[type]||[])[st];
-   if(key&&GLB.scene[key]){const pts=glbInto(g,key,f,0,['turret'])||{},t=g.getObjectByName('turret'),E=GEMB[key];
-    if(E)uEmblem(E[0]&&t?t:g,f,E[1],E[2],E[3],E[4]);
-    else if(pts.emblemT&&t)uEmblem(t,f,pts.emblemT[0]-t.position.x,pts.emblemT[1]-t.position.y+.08,pts.emblemT[2]-t.position.z,GER[key]||2);
-    else if(pts.emblem)uEmblem(g,f,pts.emblem[0],pts.emblem[1]+.08,pts.emblem[2],GER[key]||2);
-    if(type==='harv')addBin(g,-5.6);return g}}
   if(type==='htank'){if(st===1)htankSyndicate(g,s,f);else if(st===2)htankHelix(g,s,f);else htankVanguard(g,s,f);return g}
   if(type==='mlrs'){if(st===1)mlrsSyndicate(g,s,f);else if(st===2)mlrsHelix(g,s,f);else mlrsVanguard(g,s,f);return g}
   if(type==='tank'){if(st===1)tankSyndicate(g,s,f);else if(st===2)tankHelix(g,s,f);else tankVanguard(g,s,f);return g}
@@ -433,22 +421,17 @@ function buildUnit(type,f){
   }
   return g;
 }
-/* aircraft (see /blender/aircraft.py): one model for every faction, finished in the side's colours. The model sits in an
-   inner group so the game can bank and pitch it; rotors / bombs / landing gear are named groups */
+/* aircraft: the model sits in an inner group so the game can bank and pitch it */
 const AIRS={gunship:1.12,bomber:1};
 function buildAir(type,f){
   const g=new THREE.Group(),s=f&15,inner=new THREE.Group();inner.name='air';g.add(inner);
-  const pts=GLB.scene[type]&&glbInto(inner,type,f,0,type==='gunship'?['rotorL','rotorR']:['bombs','gear']);
-  if(pts){if(pts.emblem)uEmblem(inner,f,pts.emblem[0],pts.emblem[1]+.1,pts.emblem[2],type==='bomber'?3.2:2.2)}
-  else if(type==='gunship'){P(inner,G.box(30,9,10),TD[s],0,8,0);for(const z of [-16,16])P(inner,G.cyl(7,7,4,16),MT.gun,0,10,z);P(inner,G.box(22,2,3),MT.gun,-18,10,0)}
+  if(type==='gunship'){P(inner,G.box(30,9,10),TD[s],0,8,0);for(const z of [-16,16])P(inner,G.cyl(7,7,4,16),MT.gun,0,10,z);P(inner,G.box(22,2,3),MT.gun,-18,10,0)}
   else{P(inner,G.box(48,6,8),TD[s],0,7,0);P(inner,new THREE.BoxGeometry(18,1.4,46),MT.gun,-8,7,0)}
   inner.scale.setScalar(AIRS[type]||1);return g;
 }
-/* Outpost Crawler (see /blender/outpost.py) */
+/* Outpost Crawler */
 function buildCrawler(f){
   const g=new THREE.Group(),s=f&15;P(g,G.ring(UDEF.mcv.r+3,.55),TG[s],0,.5,0);
-  const pts=GLB.scene.crawler&&glbInto(g,'crawler',f,0,[]);
-  if(pts){if(pts.emblem)uEmblem(g,f,pts.emblem[0],pts.emblem[1]+.1,pts.emblem[2],4.2);return g}
   for(const x of [-21,0,21])for(const z of [-14.6,14.6])P(g,G.whl(5.6,4.6),MT.dark,x,5.6,z);
   P(g,G.box(62,5,22),MT.gun,0,9.5,0);P(g,G.box(15,9,22),TD[s],25,16,0);P(g,G.box(40,14,24),MT.concrete,-8,19,0);P(g,G.box(40.6,2,24.6),TD[s],-8,22.5,0);
   return g;
@@ -540,6 +523,7 @@ function ladder(g,x,y,z,h,ry){const grp=new THREE.Group();grp.position.set(x,y,z
   grp.updateMatrix();for(const c of [...grp.children]){c.applyMatrix4(grp.matrix);g.add(c)}}
 const LAMPS={tech:[],guard:[],missile:[],power:[],refinery:[],barracks:[],factory:[],yard:[],turret:[]};
 function buildBld(type,f){
+  {const k=artKey(type,f);if(k){const g=artBld(type,k,f);if(type==='shield')shieldDome(g,f&15);return g}}
   const g=new THREE.Group(),d=BDEF[type],w=d.w*T,h=d.h*T,ty=3,k=kit(f),s=f&15,st=k.st,PT=ty+4;
   const gm=mat(0xffc94a,{emissive:0xffa020,emissiveIntensity:1.3});gm.userData.glow=true;
   const steam=[];
@@ -585,35 +569,20 @@ function buildBld(type,f){
     for(const dx of [-1.8,0,1.8]){P(g,G.cyl(.45,.6,3,8),MT.ceram,x+dx,PT+8.3,z);P(g,G.sph(.6),MT.ceram,x+dx,PT+9.9,z)}};
   switch(type){
     case 'shrine':{
-      /* Blender model (see /blender/shrine.py): stone temple, golden spiral, crystal tanks */
-      if(GLB.scene.shrine&&glbInto(g,'shrine',f,0,[]))break;
       P(g,G.cyl(30,30,2.2,8),MT.stone2,0,1.1,0);P(g,G.cyl(20,21,10,8),MT.stone,0,10.6,0);P(g,G.cyl(21.3,21.3,1.2,8),MT.bronze,0,15.2,0);
       P(g,G.dome(16.5),TD[s],0,15.6,0,0,0,0,1,.55,1);P(g,G.cyl(1,2.4,22,12),MT.sgold,0,36,0);P(g,G.sph(2.4),TG[s],0,51,0);
       for(const sx of [-20,20]){P(g,G.cyl(4.2,4.2,14,16),MT.crys,sx,14,-19);P(g,G.cyl(5,5,2,16),MT.bronze,sx,22,-19)}
       break}
     case 'outpost':{
-      /* Blender model (see /blender/outpost.py): hub on outrigger legs with a turning radar */
-      if(GLB.scene.outpost){const gp=glbInto(g,'outpost',f,0,['dish']);if(gp&&gp.emblem)emblem(g,f,gp.emblem[0],gp.emblem[1]+.3,gp.emblem[2],5);break}
       P(g,G.cyl(40,40,.6,8),MT.concrete,0,.3,0);P(g,G.cyl(20,18,14,8),W,0,14,0);P(g,G.cyl(20.5,20.5,1.6,8),TB,0,13,0);P(g,G.cyl(15,12,6,8),W,0,23.5,0);
       {const d=new THREE.Group();d.name='dish';d.position.set(0,38,0);P(d,G.cyl(7,7,1.5,20),MT.steel,0,3,0,.9,0,0);g.add(d);P(g,G.cyl(2.6,3,12,12),MT.gun,0,32,0)}
       for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2;P(g,G.cyl(5.5,5.8,1.4,12),MT.gun,Math.cos(a)*30,1,Math.sin(a)*30)}
       break}
     case 'airfield':{
-      /* Blender model (see /blender/airfield.py): arched hangar, control tower with turning radar, two landing pads */
-      if(GLB.scene.airfield&&glbInto(g,'airfield',f,0,['dish'])){emblem(g,f,24,12.1,-32,4.4);break}
       box(0,.3,0,w-2,.6,h-2,MT.concrete);for(const x of [-24,24]){P(g,G.cyl(16,16,.5,32),MT.ceram,x,.8,24);P(g,G.ring(10.5,.6),TB,x,1.1,24)}
       box(-26,2,-25,40,22,42,W);box(30,2,-28,26,10,30,W);P(g,G.cyl(4,4,34,16),MT.ceram,36,17,-24);P(g,G.cyl(6,5,5,12),MT.win,36,34,-24);
       break}
     case 'power':{
-      /* Blender model (see /blender/power_plant.py) when loaded */
-      const gp=GLB.scene.power&&glbInto(g,'power',f,0);
-      if(gp){
-        for(const k of ['steam1','steam2','steam3'])if(gp[k])steam.push(gp[k]);
-        for(const k of ['emblem1','emblem2'])if(gp[k])emblem(g,f,gp[k][0],gp[k][1]+.45,gp[k][2],3.4);
-        const TT=[[-1,38.4,-7,8.6]];
-        if(st===1)for(const [x,y,z,r] of TT)for(let a=0;a<4;a++){const an=a*Math.PI/2+.4;P(g,G.cone(1.1,5,4),MT.spike,x+Math.cos(an)*r,y+1.8,z+Math.sin(an)*r,Math.sin(an)*.4,0,-Math.cos(an)*.4)}
-        if(st===2)for(const [x,y,z,r] of TT){P(g,G.oct(1.7),MT.crys,x+r*.95,y-7,z,0,0,0,1,1.9,1);P(g,G.oct(1.2),MT.crys,x-r*.7,y-4,z-r*.7,0,.5,0,1,1.8,1)}
-        break}
       /* one compact plant: three cooling towers clustered round a reactor, looping coolant pipes */
       const TW=st===1?MT.brickD:st===2?MT.ceram:MT.concrete,top=ty+4.5;
       drop=top;
@@ -641,15 +610,6 @@ function buildBld(type,f){
       if(st===0)P(g,G.cyl(.3,.4,10,6),MT.steel,4,top+22,CZ+3);
       break}
     case 'refinery':{
-      /* Blender model (see /blender/refinery.py) when loaded: drive-in bay sized for the harvesters */
-      const gr=GLB.scene.refinery&&glbInto(g,'refinery',f,0);
-      if(gr){
-        for(const k of ['steam1','steam2'])if(gr[k])steam.push(gr[k]);
-        if(gr.emblem1)emblem(g,f,gr.emblem1[0],gr.emblem1[1]+.1,gr.emblem1[2],5);
-        if(st===1&&gr.vat)for(let a=0;a<12;a++){const an=a*.5236;P(g,G.cone(1,4.6,4),MT.spike,gr.vat[0]+Math.cos(an)*15.4,gr.vat[1]+2.6,gr.vat[2]+Math.sin(an)*15.4)}
-        if(st===2&&gr.silo){P(g,G.oct(2.2),MT.crys,gr.silo[0],gr.silo[1]+3.4,gr.silo[2],0,0,0,1,1.8,1);
-          for(let a=0;a<3;a++)P(g,G.oct(1.3),MT.crys,gr.silo[0]+Math.cos(a*2.09)*5,gr.silo[1]-1.2,gr.silo[2]+Math.sin(a*2.09)*5,0,a,0,1,1.7,1)}
-        break}
       /* one integrated plant: crystal vat, storage drum, twin-stack processing tower, harvester ramp */
       const top=ty+3.6;
       drop=top;
@@ -754,10 +714,6 @@ function buildBld(type,f){
       drop=top;
       const wallEmb=(x,y,z,sz,ry)=>P(g,new THREE.PlaneGeometry(sz,sz),emblemMat(st,s),x,y,z,0,ry||0,0);
       const ocyl=(r,hh,n)=>gk('oc'+r+','+hh+','+n,()=>new THREE.CylinderGeometry(r,r,hh,n,1,true));
-      /* Vanguard: Blender research tower (see /blender/tech_vanguard.py) once loaded; radar and dish turn in-game */
-      if(st===0&&GLB.scene.tech_v){drop=0;const gt=glbInto(g,'tech_v',f,0,['dish','spin']);
-        if(gt.emblem1)emblem(g,f,gt.emblem1[0],gt.emblem1[1]+.1,gt.emblem1[2],5);if(gt.emblem2)emblem(g,f,gt.emblem2[0],gt.emblem2[1]+.1,gt.emblem2[2],3.6);
-        break}
       if(st===0){
         /* Vanguard: a three-lobed lab under faceted glass domes, joined by service pipes */
         const LB=[[-9,-5,14],[12.5,3,11],[-3,15,8.5]],WH=9;
@@ -989,7 +945,8 @@ function modelUnit(u){
   const fu=skinOf(u.side),g=fromTmpl('u:'+u.type+':'+fu,()=>buildUnit(u.type,fu));g.userData.ent=u;
   const tu=g.getObjectByName('turret')||null;
   let cm=null;if(UDEF[u.type].stealth){cm=[];g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;cm.push(o.material)}})}
-  return {g,e:u,cm,turret:tu,tx0:tu?tu.position.x:0,air:g.getObjectByName('air')||null,rotL:g.getObjectByName('rotorL')||null,rotR:g.getObjectByName('rotorR')||null,bombs:g.getObjectByName('bombs')||null,gear:g.getObjectByName('gear')||null,bin:g.getObjectByName('bin')||null,legL:g.getObjectByName('legL'),legR:g.getObjectByName('legR'),gun:g.getObjectByName('gun'),top:UTOP[u.type]};
+  return {g,e:u,cm,turret:tu,tx0:tu?tu.position.x:0,air:g.getObjectByName('air')||null,rotL:g.getObjectByName('rotorL')||null,rotR:g.getObjectByName('rotorR')||null,bombs:g.getObjectByName('bombs')||null,gear:g.getObjectByName('gear')||null,bin:g.getObjectByName('bin')||null,legL:g.getObjectByName('legL'),legR:g.getObjectByName('legR'),shinL:g.getObjectByName('shinL')||null,shinR:g.getObjectByName('shinR')||null,gun:g.getObjectByName('gun'),gx0:0,roll:g.getObjectByName('roll')||null,
+    /* Helix vehicles float */hov:UDEF[u.type].armor!=='inf'&&!UDEF[u.type].air&&/_h$/.test(g.userData.art||''),top:UTOP[u.type]};
 }
 function modelBld(b){
   const fb=skinOf(b.side),g=fromTmpl('b:'+b.type+':'+fb,()=>buildBld(b.type,fb));g.userData.ent=b;
@@ -998,34 +955,31 @@ function modelBld(b){
   const dish=g.getObjectByName('dish')||null,spin=g.getObjectByName('spin')||null,domes=[];g.traverse(o=>{if(o.name==='dome')domes.push(o)});
   return {g,e:b,glow,turret:g.getObjectByName('turret')||null,crane:g.getObjectByName('crane')||null,fans,doors,dish,spin,domes,cph:0};
 }
-let outPlane=null,world=null,entGroup=null,rocksM=null,crysM=null,fogTex=null,groundTex=null,groundMaskTex=null,ghost=null,detM=null,detTile=[],detBase=[];
-let rockBase=[],rockTile=[],rockCol=[],crysList=[];
+let outPlane=null,world=null,entGroup=null,crysM=null,fogTex=null,ghost=null;
+let crysList=[];
 const ents=new Map(),projM=new Map(),sprPool=[],ringPool=[],selRings=[],selBoxes=[];
 const zeroM=new THREE.Matrix4().makeScale(0,0,0),tmpC=new THREE.Color();
 /* free the GPU memory of a finished world: its terrain, scenery and textures (shared model parts are kept) */
 function disposeWorld(w){
-  const keepG=new Set(Object.values(gcache)),keepM=new Set([...Object.values(MT),...TD,...TM,...TG]),keepT=new Set(Object.values(TEX));
+  const keepG=new Set(Object.values(gcache)),keepM=new Set([...Object.values(MT),...TD,...TM,...TG]),keepT=new Set([...Object.values(TEX),DCL.c]);
   for(const k in PG)keepG.add(PG[k]);for(const k in PM)keepM.add(PM[k]);for(const k in boltMats)keepM.add(boltMats[k]);keepG.add(DG);
+  for(const k in ART.m){const A=ART.m[k];for(const p of A.parts)keepG.add(p.geo);keepT.add(A.c).add(A.n).add(A.e)}for(const k in ART.mats)keepM.add(ART.mats[k]);for(const k in PLANT.m)if(PLANT.m[k].tex)keepT.add(PLANT.m[k].tex);
   for(const k in tmpl)tmpl[k].traverse(o=>{if(o.isMesh){keepG.add(o.geometry);keepM.add(o.material)}});
   const geos=new Set(),mats=new Set();
   w.traverse(o=>{if(o===entGroup)return;if(!(o.isMesh||o.isLine||o.isPoints))return;let p=o;while(p){if(p===entGroup)return;p=p.parent}
-    if(!keepG.has(o.geometry))geos.add(o.geometry);for(const m of [].concat(o.material))if(m&&!keepM.has(m))mats.add(m)});
+    if(o.isInstancedMesh)o.dispose();if(!keepG.has(o.geometry))geos.add(o.geometry);for(const m of [].concat(o.material))if(m&&!keepM.has(m))mats.add(m)});
   for(const g of geos)g.dispose();
   for(const m of mats){for(const k of ['map','normalMap','emissiveMap'])if(m[k]&&!keepT.has(m[k])&&m[k]!==visTex)m[k].dispose();m.dispose()}
 }
 function build3D(){
-  if(world){scene.remove(world);try{disposeWorld(world)}catch(e){console.warn(e)}if(groundTex)groundTex.dispose();if(groundMaskTex)groundMaskTex.dispose()}
-  ents.clear();projM.clear();memG.clear();ghostCache={};
+  if(world){scene.remove(world);try{disposeWorld(world)}catch(e){console.warn(e)}}
+  ents.clear();projM.clear();memG.clear();ghostCache={};BATCH.length=0;noMirror.length=0;CU.x=1e9;wnFor=null;
   world=new THREE.Group();scene.add(world);
-  groundTex=new THREE.CanvasTexture(terrain);groundTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-  groundTex.encoding=THREE.LinearEncoding;
-  groundMaskTex=new THREE.CanvasTexture(groundMask);groundMaskTex.flipY=false;groundMaskTex.generateMipmaps=false;groundMaskTex.minFilter=groundMaskTex.magFilter=THREE.LinearFilter;
-  const GP=Object.assign({},GPHOTO[curMap.key]||{raw:.4},{mask:groundMaskTex});
-  const ground=new THREE.Mesh(terrainGeo(0,true),groundify(new THREE.MeshStandardMaterial({map:groundTex,vertexColors:true,roughness:.95,metalness:0,envMapIntensity:.12}),GP));
-  ground.receiveShadow=true;world.add(ground);
+  groundNeed(curMap);groundUse(curMap,true);scnMiss=!scnReady(curMap);if(scnMiss)scnNeed(curMap);
+  for(const g of groundGeos()){const ground=new THREE.Mesh(g,groundMat(1));ground.receiveShadow=true;world.add(ground);noMirror.push(ground)}
   outPlane=new THREE.Mesh(new THREE.PlaneGeometry(WW*9,WH*9),new THREE.MeshBasicMaterial({color:curMap.sky}));
-  outPlane.rotation.x=-Math.PI/2;outPlane.position.set(WW/2,-60,WH/2);world.add(outPlane);buildOutland();
-  buildRocks();buildCrystals();buildDetail();buildTrees();buildRuins();buildWater();buildBridges();buildWrecks();applyBiome();buildWeather();
+  outPlane.rotation.x=-Math.PI/2;outPlane.position.set(WW/2,CHW?-260:-60,WH/2);world.add(outPlane);buildOutland();
+  buildDecals();buildRocks();buildCrystals();buildDetail();buildTrees();buildRuins();buildWater();buildBridges();buildWrecks();applyBiome();buildWeather();
   entGroup=new THREE.Group();world.add(entGroup);
   ghost=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x5fd68a,transparent:true,opacity:.35,depthWrite:false}));
   ghost.visible=false;world.add(ghost);
@@ -1138,4 +1092,85 @@ function mlrsHelix(g,s,f){
   for(let i=0;i<3;i++)for(const z of [-2.8,2.8]){const x=-4.5+i*4.4;P(L,G.cyl(1,1.1,7,12),MT.ceram,x,9.4,z,0,0,-.2);P(L,G.cone(1,2.6,6),MT.crys,x-.8,14.2,z,0,0,-.2);P(L,G.ring(1.12,.28),TG[s],x-.2,8,z,0,0,-.2);P(L,G.ring(1.12,.28),TG[s],x-.5,11,z,0,0,-.2)}
   P(L,G.oct(1.4),MT.crys,7,5.4,0,0,0,0,1,1.6,1);
   uEmblem(g,f,-9,12.66,0,1.8);g.add(t);
+}
+
+/* ---------- the models above are stand-ins, shown only while a Blender model (art.js) has not arrived ----------
+   To keep them cheap, all plain parts of a group (body, turret, legs...) become ONE mesh with one material. Per-vertex
+   attributes carry what used to be separate materials: base colour, roughness, metalness, which surface texture (panel /
+   concrete / ceramic / brick), glow, and a flag (3) for the pulsing team glow. Hazard stripes, windows and glass keep their own. */
+const UB_PULSE={value:1},UB_MATS={};
+const ubTex=m=>{const t=m&&m.map;return !t?0:t===TEX.panel?1:t===TEX.concrete?2:t===TEX.ceram?3:t===TEX.brick?4:0};
+function ubGeo(list,y0){
+  let nv=0,ni=0;const ps=list.map(({g,src,flag})=>{const n=g.attributes.position.count,ic=g.index?g.index.count:n;nv+=n;ni+=ic;return {g,src,flag,n,ic}});
+  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),C=new Float32Array(nv*3),Mt=new Float32Array(nv*4),E=new Float32Array(nv*3),Hg=new Float32Array(nv),I=new Uint32Array(ni);
+  let vo=0,io=0;
+  for(const c of ps){const a=c.g.attributes;
+    for(let i=0;i<c.n;i++){const j=vo+i;P[j*3]=a.position.getX(i);P[j*3+1]=a.position.getY(i);P[j*3+2]=a.position.getZ(i);Hg[j]=P[j*3+1]+(y0||0);
+      if(a.normal){N[j*3]=a.normal.getX(i);N[j*3+1]=a.normal.getY(i);N[j*3+2]=a.normal.getZ(i)}
+      if(a.uv){U[j*2]=a.uv.getX(i);U[j*2+1]=a.uv.getY(i)}}
+    const fl=c.flag,src=fl?null:c.src;
+    const col=src?src.color:{r:1,g:1,b:1},rr=src?src.roughness:.5,mm=src?src.metalness:0,ti=src?ubTex(src):0;
+    const em=src&&src.emissive?src.emissive.clone().multiplyScalar(src.emissiveIntensity||0):{r:0,g:0,b:0};
+    for(let i=0;i<c.n;i++){const j=vo+i;C[j*3]=col.r;C[j*3+1]=col.g;C[j*3+2]=col.b;Mt[j*4]=rr;Mt[j*4+1]=mm;Mt[j*4+2]=fl;Mt[j*4+3]=ti;E[j*3]=em.r;E[j*3+1]=em.g;E[j*3+2]=em.b}
+    if(c.g.index){const ix=c.g.index;for(let i=0;i<c.ic;i++)I[io+i]=ix.getX(i)+vo}else for(let i=0;i<c.n;i++)I[io+i]=vo+i;
+    vo+=c.n;io+=c.ic;c.g.dispose()}
+  const out=new THREE.BufferGeometry(),A=(n,a,k)=>out.setAttribute(n,new THREE.BufferAttribute(a,k));
+  A('position',P,3);A('normal',N,3);A('uv',U,2);A('color',C,3);A('mat',Mt,4);A('emi',E,3);A('hgt',Hg,1);
+  out.setIndex(new THREE.BufferAttribute(I,1));out.computeBoundingSphere();out.computeBoundingBox();return out;
+}
+const UB_V=`
+vColor = vec3(1.0);
+#ifdef USE_COLOR
+ vColor *= color;
+#endif
+vMat = mat; vEmi = emi; vObj = vec3(position.x, hgt, position.z);
+int ubF = int(mat.z + 0.5);
+if (ubF > 0) { vColor = uFC[ubF]; vMat.xy = uFR[ubF]; vMat.w = uFT[ubF]; vEmi = uFE[ubF] * (ubF == 3 ? uPulse : 1.0); }
+#ifdef USE_INSTANCING_COLOR
+ vColor.xyz *= instanceColor.xyz;
+#endif`;
+const UB_MAP=`
+vec4 ubW = vec4(step(abs(vMat.w-1.),.5), step(abs(vMat.w-2.),.5), step(abs(vMat.w-3.),.5), step(abs(vMat.w-4.),.5));
+{ vec4 tx = texture2D(map,vUv)*ubW.x + texture2D(tConc,vUv)*ubW.y + texture2D(tCer,vUv)*ubW.z + texture2D(tBrk,vUv)*ubW.w + vec4(1.-dot(ubW,vec4(1.)));
+  diffuseColor *= mapTexelToLinear(tx);
+  /* wear: roughness follows the surface texture (grooves dull, raised metal polished) and dust gathers low down, in patches */
+  cfRg = vMat.x;
+  if (uCfQ > .5) { vec4 n1 = texture2D(uNz, (vObj.xz + vObj.yy*vec2(.7,.5))/64.), n2 = texture2D(uNz, vObj.zy/23. + .3);
+    float l = dot(tx.rgb, vec3(.333)), du = smoothstep(.42,.72,n1.r*.7+n2.g*.3) * (.14 + .5*(1.-smoothstep(1.,15.,vObj.y))) * (vMat.z > 2.5 && vMat.z < 3.5 ? 0. : 1.) * (1.-uCfWet*.6);
+    diffuseColor.rgb = mix(diffuseColor.rgb*(.93+n2.r*.14), uCfDirt*(.7+l*.3), du);
+    cfRg = clamp(vMat.x + (.86-l)*.7 + (n1.g-.5)*.34 + du*.4 - uCfWet*.2, .09, 1.); } }`;
+const UB_NRM=`
+{ vec2 nP=texture2D(normalMap,vUv).xy*2.-1., nC=texture2D(nConc,vUv).xy*2.-1., nE=texture2D(nCer,vUv).xy*2.-1., nB=texture2D(nBrk,vUv).xy*2.-1.;
+  vec3 mapN = vec3(nP*.55*ubW.x + nC*.45*ubW.y + nE*.4*ubW.z + nB*.6*ubW.w, 1.);
+  normal = perturbNormal2Arb( -vViewPosition, normal, normalize(mapN), faceDirection ); }`;
+function uberMat(f){
+  if(UB_MATS[f])return UB_MATS[f];
+  const s=f&15,st=f>>4,W=st===2?MT.ceram:st===1?MT.gun:MT.plate2,TW=st===1?MT.brickD:st===2?MT.ceram:MT.concrete;
+  const src=[null,TD[s]||MT.gun,TM[s]||MT.gun,TG[s]||MT.lamp,W,TW];
+  const U={uFC:{value:src.map(x=>x?x.color.clone():new THREE.Color(1,1,1))},uFR:{value:src.map(x=>new THREE.Vector2(x?x.roughness:.5,x?x.metalness:0))},
+    uFE:{value:src.map((x,i)=>x&&x.emissive?x.emissive.clone().multiplyScalar(i===3?1:(x.emissiveIntensity||0)):new THREE.Color(0,0,0))},uPulse:UB_PULSE,uFT:{value:src.map(x=>x?ubTex(x):0)},
+    tConc:{value:TEX.concrete},tCer:{value:TEX.ceram},tBrk:{value:TEX.brick},nConc:{value:TEX.concreteN},nCer:{value:TEX.ceramN},nBrk:{value:TEX.brickN}};
+  const m=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:TEX.panel,normalMap:TEX.panelN,roughness:.5,metalness:0});
+  m.onBeforeCompile=sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
+    sh.vertexShader='attribute vec4 mat;\nattribute vec3 emi;\nattribute float hgt;\nvarying vec4 vMat;\nvarying vec3 vEmi;\nvarying vec3 vObj;\nuniform vec3 uFC[6];\nuniform vec2 uFR[6];\nuniform vec3 uFE[6];\nuniform float uFT[6];\nuniform float uPulse;\n'+
+      sh.vertexShader.replace('#include <color_vertex>',UB_V);
+    sh.fragmentShader='varying vec4 vMat;\nvarying vec3 vEmi;\nvarying vec3 vObj;\nfloat cfRg;\nuniform sampler2D tConc;\nuniform sampler2D tCer;\nuniform sampler2D tBrk;\nuniform sampler2D nConc;\nuniform sampler2D nCer;\nuniform sampler2D nBrk;\n'+
+      sh.fragmentShader.replace('#include <map_fragment>',UB_MAP).replace('#include <roughnessmap_fragment>','float roughnessFactor = cfRg;')
+        .replace('#include <metalnessmap_fragment>','float metalnessFactor = vMat.y;').replace('#include <normal_fragment_maps>',UB_NRM)
+        .replace('#include <emissivemap_fragment>','totalEmissiveRadiance = vEmi;')};
+  m.customProgramCacheKey=()=>'uber';
+  /* keep the shader hooks when the game clones materials (stealth fade, build ghost) */
+  const ob=m.onBeforeCompile,ck=m.customProgramCacheKey;m.clone=function(){const c=THREE.MeshStandardMaterial.prototype.clone.call(this);c.onBeforeCompile=ob;c.customProgramCacheKey=ck;c.clone=this.clone;return c};
+  return UB_MATS[f]=m;
+}
+/* merge each group's plain-material meshes. Named parts (fans, doors, dish...), power-dependent lamps, glass, flat decals and special textures stay as they are. */
+let UB_REV=null;
+function ubRev(){if(UB_REV)return UB_REV;UB_REV=new Set([...Object.values(MT),...TD,...TM,...TG]);return UB_REV}
+function ubOK(o){const m=o.material;if(!o.isMesh||o.userData.keep||o.name||!m||Array.isArray(m)||!ubRev().has(m)||m.userData.glow||m.transparent||m.wireframe||m.flatShading||m.side===THREE.BackSide)return false;
+  if(m.map&&!ubTex(m))return false;return !/Plane|Shape|Circle/.test(o.geometry.type||'')}
+function uberize(grp,f){
+  const list=grp.children.filter(ubOK);if(list.length<3)return;
+  const s=f&15,items=list.map(o=>{o.updateMatrix();const g=(o.geometry.index?o.geometry.clone():o.geometry.clone()).applyMatrix4(o.matrix);if(!g.attributes.normal)g.computeVertexNormals();return {g,src:o.material,flag:o.material===TG[s]?3:0}});
+  const m=new THREE.Mesh(ubGeo(items,grp.parent?grp.position.y:0),uberMat(f));m.castShadow=m.receiveShadow=true;
+  for(const o of list)grp.remove(o);grp.add(m);
 }

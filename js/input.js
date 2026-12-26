@@ -29,7 +29,7 @@ function command(sx,sy,amove){
   const tg=amove?null:pickScreen(sx,sy,e=>e.side!==ME&&!ally(ME,e.side)&&!e.dead&&seenBy0(e));
   issue({c:'go',u:us.map(u=>u.id),x:wx,y:wy,a:amove?1:0,t:tg?tg.id:null});
   if(tg){ping(tg.x,tg.y,us.some(u=>UDEF[u.type].eng)&&tg.k==='b'?'#5fd68a':'#ff5b44');return}
-  ping(wx,wy,!amove&&cry[ti(wx,wy)]>0?'#c46bff':amove?'#ff5b44':'#5fd68a');
+  ping(wx,wy,!amove&&cry[ti(wx,wy)]>0?'#7fe3ff':amove?'#ff5b44':'#5fd68a');
 }
 function moveGroup(us,wx,wy,amove){
   const air=us.filter(u=>u.air);if(air.length){airGo(air,wx,wy,amove);us=us.filter(u=>!u.air);if(!us.length)return}
@@ -280,7 +280,7 @@ function exitToMenu(){
 }
 $('#escResume').addEventListener('click',closeEsc);
 $('#escSound').addEventListener('click',()=>{toggleMute();syncEscSound()});
-$('#escRestart').addEventListener('click',()=>escAsk('Restart this match?',()=>{closeEsc();startGame(diffKey)}));
+$('#escRestart').addEventListener('click',()=>escAsk('Restart this match?',()=>{closeEsc();startMatch(diffKey)}));
 $('#escExit').addEventListener('click',()=>escAsk(NET.on?'Surrender and leave this match?':'Leave this match?',exitToMenu));
 $('#escNo').addEventListener('click',escBack);
 $('#escYes').addEventListener('click',()=>{const a=escAction;escBack();if(a)a()});

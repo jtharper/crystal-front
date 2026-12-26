@@ -15,11 +15,11 @@ function newWorld(sd0,facs,opt){SIMIN++;try{newWorld0(sd0,facs,opt)}finally{SIMI
 function newWorld0(sd0,facs,opt){
   opt=opt||{};
   seed(sd0>>>0);curMap=MAPS[pickMap];setMapSize(mapSize(curMap));
-  units=[];blds=[];projs=[];fxs=[];sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
+  units=[];blds=[];projs=[];fxs=[];fxClear();sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
   genMap();
   const pc=playerCol(),cols=opt.cols||[pc,...COL_ORDER.filter(c=>c!==pc)],cor=opt.corners||[0,1,2,3];
   sides=facs.map((fc,id)=>({id,fac:fc,col:cols[id],corner:cor[id],team:(opt.teams||[])[id]||0,ai:opt.ai&&opt.ai[id]!=null?!!opt.ai[id]:id!==0,diff:(opt.diffs||[])[id]||diffKey,credits:opt.credits||2500,q:{b:[],d:[],i:[],v:[]},up:{},rs:null,ready:null,readyD:null,pw:0,use:0,low:false}));
-  if(typeof glbNeed==='function')for(const sd of sides)glbNeed(sd.fac);
+  for(const sd of sides)artNeed(sd.fac);
   for(const sd of sides){
     const c=sd.corner,m=(tx,ty,w,h)=>cornerBox(c,tx,ty,w,h),r0=CROT[c];
     addBld('yard',sd.id,...m(5,MH-12,3,3),r0);
@@ -60,7 +60,7 @@ function menuRefresh(){
   const pc=playerCol(),chg=new Set();
   if(sides[ME].fac!==pickFac||sides[ME].col!==pc){sides[ME].fac=pickFac;sides[ME].col=pc;chg.add(0)}
   const o=sides[1];if(o&&(o.fac===pickFac||o.col===pc)){if(o.fac===pickFac)o.fac=(pickFac+1)%3;if(o.col===pc)o.col=COL_ORDER.find(c=>c!==pc);chg.add(1)}
-  if(typeof glbNeed==='function')glbNeed(pickFac);
+  artNeed(pickFac);
   menuDrop(e=>chg.has(e.side));
 }
 /* forget the 3D models of some entities; the next frame rebuilds them from the current templates */
@@ -95,16 +95,17 @@ function lobbyResolve(){
   act.forEach((s,k)=>{if(cols[k]==null){const c=COL_ORDER.find(c=>!used.has(c));cols[k]=c;used.add(c)}});
   return {facs,cols,corners:lobbyCorners(act),teams:act.map(s=>s.team|0),diffs:act.map(s=>s.kind==='you'?'normal':s.diff||pickDiff),credits:LOBBY.credits||2500};
 }
-/* cfg (optional): a complete match setup {seed,facs,cols,corners,teams,diffs,credits,ai} - used by online matches and tests */
-function startGame(dk,cfg){
+/* cfg (optional): a complete match setup {seed,facs,cols,corners,teams,diffs,credits,ai} - used by online matches and tests
+   res (optional): the lobby's setup as lobbyResolve() gave it to the loading screen */
+function startGame(dk,cfg,res){
   unlocked.d=unlocked.i=unlocked.v=false;mode=null;showTab("b");$('#ovTitle').hidden=true;
   document.body.classList.remove('menu');
   diffKey=dk;SANDBOX=!cfg&&pickMode==='sandbox';document.body.classList.toggle('sandbox',SANDBOX);
-  const L=cfg||lobbyResolve();newWorld(L.seed!=null?L.seed:(Date.now()^0x5bd1e995),L.facs,L);
+  const L=cfg||res||lobbyResolve();newWorld(L.seed!=null?L.seed:(Date.now()^0x5bd1e995),L.facs,L);
   document.documentElement.style.setProperty('--tc',TCOL(ME));applyThumbs();
   {const im=$('#hudEmb');im.src=emblemURL(sides[ME].fac,sides[ME].col);im.alt=FACTIONS[sides[ME].fac].name;im.hidden=false}
   for(const b of blds)if(b.side!==ME)remember(b);showPanel(null);
-  SIMIN++;try{aiInit()}finally{SIMIN--}state='play';CFE.value=0;simTick=0;simAcc=0;
+  SIMIN++;try{aiInit()}finally{SIMIN--}state='play';CFE.value=.42;simTick=0;simAcc=0;
   {const c=sides[ME].corner,y=blds.find(b=>b.side===ME&&b.type==='yard');yaw=CYAW[c];lastRot=CROT[c];mmRot=NaN;
    const ux=-Math.sin(yaw),uy=-Math.cos(yaw),rx=Math.cos(yaw),ry=-Math.sin(yaw);cam.x=y.x+ux*T*1.5+rx*T*.5;cam.y=y.y+uy*T*1.5+ry*T*.5}
   camDist=zDef();camH=hAt(cam.x,cam.y);build3D();clampCam();updateCamera();updFog();if(typeof warmShaders==='function')warmShaders();
@@ -123,7 +124,7 @@ function update(dt){
   time+=dt;
   for(const s of sides){let pw=0,use=0;for(const b of blds){if(b.dead||b.side!==s.id)continue;const p=BDEF[b.type].power;if(p>0)pw+=p;else use-=p}s.pw=pw;s.use=use;s.low=use>pw}
   for(const sd of sides)tickProd(sd,dt);aiTick(dt);
-  for(const b of blds)if(b.type==='spike'&&b.side>=0&&!b.dead){sides[b.side].credits+=SPIKE_INC*dt;if(rng()<dt*1.2)fxs.push({t:'ping',x:b.x,y:b.y,age:0,life:.9,r:30,col:'#c46bff'})}
+  for(const b of blds)if(b.type==='spike'&&b.side>=0&&!b.dead){sides[b.side].credits+=SPIKE_INC*dt;if(rng()<dt*1.2)fxs.push({t:'ping',x:b.x,y:b.y,age:0,life:.9,r:30,col:'#5dff7a'})}
   for(const b of blds){if(!b.repairing||b.dead)continue;if(b.hp>=b.mhp){b.repairing=false;continue}
     const sd=sides[b.side],bd=BDEF[b.type],amt=Math.min(b.mhp-b.hp,b.mhp*.045*dt),cost=amt*((bd.cost||1500)/bd.hp)*.4;
     if(SANDBOX&&b.side===ME||sd.credits>=cost){if(!(SANDBOX&&b.side===ME))sd.credits-=cost;b.hp+=amt;if(rng()<dt*5)fxs.push({t:'flash',x:b.x+(rng()-.5)*b.w*T*.6,y:b.y+(rng()-.5)*b.h*T*.6,age:0,life:.15,r:3})}}
@@ -146,8 +147,8 @@ function update(dt){
         for(let i=0;i<2;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*20,y:t.y+(rng()-.5)*20,age:-rng()*.1,life:.35,r:11});fxs.push({t:'dust',x:t.x,y:t.y,h:2,age:0,life:.9,r:9})}
       if(p.wt==='shell'){for(const u of units)if(!u.dead&&u!==t&&enemy(u.side,p.side)&&!flying(u)&&Math.hypot(u.x-t.x,u.y-t.y)<T*1.4)hurt(u,p.dmg*.45*MUL.shell[armorOf(u)],p.src);
         for(let i=0;i<4;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*30,y:t.y+(rng()-.5)*30,age:-rng()*.15,life:.45,r:16});fxs.push({t:'smoke',x:t.x,y:t.y,age:0,life:1.4,r:12})}
-      if(p.laser)fxs.push({t:'flash',x:t.x,y:t.y,h:p.h1,col:p.col,age:0,life:.18,r:p.wt==='bullet'?4:9});
-      else fxs.push({t:'boom',x:p.x,y:p.y,age:0,life:.3,r:p.wt==='bullet'||p.wt==='snipe'?5:12});
+      if(p.laser)fxs.push({t:'flash',x:t.x,y:t.y,h:p.h1,col:p.col,age:0,life:.18,r:p.wt==='bullet'?4:9,hit:p});
+      else fxs.push({t:'boom',x:p.x,y:p.y,age:0,life:.3,r:p.wt==='bullet'||p.wt==='snipe'?5:12,hit:p});
     }else{p.x+=dx/dist*st;p.y+=dy/dist*st}
   }
   for(const b of blds)if(!b.dead&&b.hp<b.mhp*.5&&rng()<dt*5)fxs.push({t:'smoke',x:b.x+(rng()-.5)*b.w*T*.6,y:b.y+(rng()-.5)*b.h*T*.6,age:0,life:1.2,r:7});

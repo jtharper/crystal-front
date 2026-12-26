@@ -18,7 +18,7 @@
       <div id="hudRes" class="glass">
         <img id="hudEmb" class="hudEmb" alt="" hidden>
         <div class="resCol">
-          <div class="crRow"><span class="sbTag">Sandbox</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l5 6-2 13-3 1-3-1-2-13z" fill="#c46bff"/><path d="M12 2l5 6-5 2z" fill="#f3d2ff"/><path d="M12 10v12l-3-1-2-13z" fill="#6a2aa0"/></svg><span id="cr">$0</span></div>
+          <div class="crRow"><span class="sbTag">Sandbox</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l5 6-2 13-3 1-3-1-2-13z" fill="#3fd45c"/><path d="M12 2l5 6-5 2z" fill="#d2ffda"/><path d="M12 10v12l-3-1-2-13z" fill="#14702c"/></svg><span id="cr">$0</span></div>
           <div class="pwRow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><div class="pwbar"><i id="pmfill"></i></div></div>
         </div>
       </div>
@@ -54,6 +54,15 @@
       <div id="riftHint" class="mhint glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><span>Tap where the squad should jump</span><button class="pbtn" type="button" data-cancel>Cancel</button></div>
       <div id="sellHint" class="mhint glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 5.5v13M15.2 8.6c-.6-1-1.8-1.5-3.2-1.5-1.9 0-3.2 1-3.2 2.4 0 3.2 6.6 1.7 6.6 5 0 1.5-1.4 2.5-3.4 2.5-1.5 0-2.8-.6-3.4-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="sellTxt">Tap a building to sell it for half price</span><button class="pbtn" type="button" data-cancel>Done</button></div>
       <div hidden><span id="army"></span><button id="muteBtn" type="button"></button><button id="fsBtn" type="button"></button><button id="sideTgl" type="button"></button><div id="buildPanel"></div><div id="selPanel"></div></div>
+    </div>
+    <div id="loadScr" class="ldScr" hidden aria-live="polite">
+      <img id="ldBack" class="ldBack" alt="">
+      <div class="ldBody">
+        <div class="ldMap"><img id="ldImg" alt=""><div id="ldMarks"></div></div>
+        <div class="ldInfo"><span class="ldCap">Battlefield</span><h2 id="ldName"></h2><p id="ldTag"></p><div id="ldPl"></div></div>
+      </div>
+      <div class="ldFoot"><p id="ldTip"></p><div class="ldLine"><div class="ldTrack"><i id="ldBar"></i></div><span id="ldTxt"></span></div>
+        <div class="ldBtns"><button id="ldBack2" class="lbBtn" type="button">Back</button><button id="ldGo" class="lbBtn play" type="button" hidden>Start now</button></div></div>
     </div>
 <div id="escMenu" class="esc" hidden>
       <div class="escCard gframe" role="dialog" aria-label="Game menu">
@@ -192,11 +201,18 @@
 <script src="js/net.js"></script>
 <script src="js/input.js"></script>
 <script src="js/hud.js"></script>
+<script src="js/shade.js"></script>
 <script src="js/render.js"></script>
 <script src="js/models.js"></script>
-<script src="js/glb.js"></script>
 <script src="js/world.js"></script>
+<script src="js/water.js"></script>
 <script src="js/post.js"></script>
+<script src="js/ground.js"></script>
+<script src="js/pack.js"></script>
+<script src="js/art.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/loading.js"></script>
 <script src="js/main.js"></script>
 <script src="js/lock.js"></script>
 <script src="js/diag.js"></script>

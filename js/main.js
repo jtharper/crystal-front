@@ -19,7 +19,8 @@ let dprCap=Math.min(1.5,devicePixelRatio||1),pfT=0,pfN=0,pfA=0,lowFx=false;
 function perfTick(dt){
   if(state!=='play'||paused||!renderer)return;pfA+=dt;pfN++;pfT+=dt;if(pfT<2.5)return;
   const avg=pfA/pfN;pfT=pfA=pfN=0;
-  if(avg>1/42&&GFX==='high'){setGfx('medium');msg('Graphics lowered to Medium for smoother play','')}
+  if(avg>1/42&&GFX==='high'&&!gfxLite){gfxLite=true}
+  else if(avg>1/42&&GFX==='high'){setGfx('medium');msg('Graphics lowered to Medium for smoother play','')}
   else if(avg>1/48&&dprCap>1){dprCap=Math.max(1,dprCap-.25);resize()}
   else if(avg>1/30&&dprCap<=1&&!lowFx){lowFx=true;sun.shadow.mapSize.set(512,512);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
   else if(avg<1/57&&dprCap<Math.min(1.5,devicePixelRatio||1)){dprCap=Math.min(1.5,dprCap+.25);resize()}
@@ -45,7 +46,7 @@ function frameBody(now){
     while(simAcc>=TICK&&simCanStep()){simStep();simAcc-=TICK;if(++n>=15){simAcc=0;break}}
     if(simAcc>TICK*3)simAcc=TICK*3;
   }
-  if(!NODRAW)draw();
+  if(!NODRAW&&!LOADING.on)draw();
   uiT-=dt;if(uiT<=0){uiT=.1;updUI()}
 }
 resize();
@@ -60,7 +61,7 @@ else{
   fill('#selDf',[['easy','Easy'],['normal','Normal'],['hard','Hard']],pickDiff);
   const note=()=>{};
   const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(er){}};
-  $('#selFac').addEventListener('change',e=>{pickFac=+e.target.value;store('cf-fac',pickFac);if(typeof glbNeed==='function')glbNeed(pickFac);setEmb();refreshMenu()});
+  $('#selFac').addEventListener('change',e=>{pickFac=+e.target.value;store('cf-fac',pickFac);artNeed(pickFac);setEmb();refreshMenu()});
   fill('#selWx',WEATHER,pickWx);
   fill('#selMode',[['skirmish','Skirmish'],['sandbox','Sandbox']],pickMode);
   $('#selMap').addEventListener('change',e=>{const n=+e.target.value,ch=n!==pickMap;pickMap=n;store('cf-map',pickMap);if(ch)menuNewMap()});
@@ -72,7 +73,6 @@ else{
   /* ---------- skirmish lobby: map list / rules, start points, faction showcase, player slots ---------- */
   {
     const lob=$('#lobby'),FT=['Shielded bases and disciplined armour','Steel, spikes and stealth','Energy weapons and rift tech'];
-    const prevs=MAPS.map((M,i)=>mapPreview(i,true));
     const accent=hex=>{const c=new THREE.Color(hex),r=c.r*255|0,g=c.g*255|0,b=c.b*255|0,st=lob.style;st.setProperty('--acc',`rgb(${r},${g},${b})`);
       for(const p of [15,25,35,38,55,70])st.setProperty('--a'+p,`rgba(${r},${g},${b},${p/100})`);
       for(const p of [40,45,50,55,85])st.setProperty('--d'+p,`rgb(${r*p/100|0},${g*p/100|0},${b*p/100|0})`)};
@@ -103,7 +103,7 @@ else{
         return `<button type="button" class="smk${o>=0?' taken':''}${o===0?' you':''}${auto?' auto':''}" data-c="${c}" style="left:${(bx+.5)/N*100}%;top:${(by+.5)/N*100}%;--c:${col}" aria-label="Start point ${c+1}${o>=0?', player '+(o+1):''}">${o>=0?o+1:''}</button>`}).join('')};
     sm.addEventListener('click',e=>{const b=e.target.closest('.smk');if(!b)return;const c=+b.dataset.c,o=slots.findIndex(s=>s.kind!=='closed'&&s.corner===c);if(o===0&&slots[0].corner<0){slots[0].corner=c;saveLobby();syncMarks();return}
       if(o===0){slots[0].corner=-1}else{if(o>0)slots[o].corner=slots[0].corner;slots[0].corner=c}saveLobby();sfx('click');syncMarks()});
-    const syncMap=()=>{for(const b of ml.children)b.classList.toggle('on',+b.dataset.v===pickMap);$('#prevImg').src=prevs[pickMap];
+    const syncMap=()=>{for(const b of ml.children)b.classList.toggle('on',+b.dataset.v===pickMap);$('#prevImg').src=mapImage(pickMap);lobbyAsk(MAPS[pickMap],[pickFac,...active().map(s=>s.fac)]);
       syncMarks()};
     /* faction showcase */
     const syncArt=()=>{const pc=playerCol(),A=$('#lbArt');accent(COLORS[pc].ui||COLORS[pc].hex);document.documentElement.style.setProperty('--tc',COLORS[pc].col);
@@ -143,16 +143,21 @@ else{
   }
   $('#playBtn').addEventListener('click',()=>{audioInit();sfx('click');showPanel('setup')});
   $('#backBtn').addEventListener('click',()=>showPanel('home'));
-  $('#startBtn').addEventListener('click',()=>{audioInit();startGame(pickDiff);plRequest()});
-  $('#againBtn').addEventListener('click',()=>{audioInit();startGame(diffKey);plRequest()});
+  $('#startBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(pickDiff);plRequest()});
+  $('#againBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(diffKey);plRequest()});
   $('#menuBtn2').addEventListener('click',()=>{netReset();showPanel('home');menuScene()});
   setupPost();
   $('#escGfx').addEventListener('click',()=>{const i=GFX_LEVELS.findIndex(g=>g[0]===GFX);setGfx(GFX_LEVELS[(i+1)%GFX_LEVELS.length][0]);sfx('click')});setGfx(GFX);
-  showPanel('home');whenStartModels(()=>{if(state==='menu'){menuScene();glbMenuBuilt=true;thumbPrewarm()}},6000);
+  showPanel('home');whenStartModels(()=>{if(state==='menu'){menuScene();menuBuilt=true;thumbPrewarm()}},6000);
 }
+/* The graphics card has lost everything. three.js sends most things again by itself; textures whose copies in main memory were freed
+   after the upload have to be fetched again (they look grey or flat for a moment) */
+function gpuBack(){
+  packStart();envDone=false;makeEnv();GR.sets.clear();FXT.p=FXT.t=null;FXT.bad=false;fxLoad();
+  PACK.ready.then(()=>{if(DCL.c){DCL.p=null;decalLoad()}for(const k in PLANT.m)if(PLANT.m[k].tex)artFill(PLANT.m[k].tex,k+'_c.webp',TOUCH).catch(e=>console.warn('plants',k,e))});artRetex(true)}
 /* if the browser drops the GPU context (low memory, tab in background), pause and rebuild the 3D scene when it comes back */
 if(renderer){const cv=renderer.domElement;
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(state==='play'&&escEl.hidden)openEsc();msg('Graphics paused by the browser, restoring...','bad')});
-  cv.addEventListener('webglcontextrestored',()=>{try{for(const k in thCache)delete thCache[k];if(world)build3D();updFog();msg('Graphics restored','ok')}catch(e){console.error(e)}})}
+  cv.addEventListener('webglcontextrestored',()=>{try{for(const k in thCache)delete thCache[k];gpuBack();if(world)build3D();updFog();msg('Graphics restored','ok')}catch(e){console.error(e)}})}
 requestAnimationFrame(frame);
-window.__cf={place:()=>place,fc:()=>[fcount,uiT,state,paused],ui:()=>updUI(),autoPlace:t=>{for(let r=2;r<12;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const tx=BASES[0][0]+dx,ty=BASES[0][1]-3+dy;if(validPlace(0,t,tx,ty,0,0)){placeBuilding(sides[0],t,tx,ty,0);return true}}return false},select:a=>{sel=a},memB,hurt,hAt,start:startGame,step:(n)=>{for(let i=0;i<n;i++)simStep()},hash:()=>simHash(),tick:()=>simTick,get:()=>({units,blds,sides,state,sel,cam,ents,cd:camDist,yaw}),snd:()=>{audioInit();const r=[];for(const n in SFX){try{SFX[n](AC.currentTime+.01,1,0);r.push(n)}catch(e){r.push(n+"!"+e.message)}}try{say("Building","t",0);r.push("say")}catch(e){r.push("say!"+e.message)}return r.join(" ")+" ac="+AC.state},view:(d,y)=>{camDist=d;if(y!=null)yaw=y},br:()=>BRIDGES.map(b=>[b.ax/T,b.az/T,b.bx/T,b.bz/T,b.hA|0,b.hB|0]),hills:()=>HILLS,ter:()=>ter,occ:()=>occ,gH:(x,z)=>gH(x,z),reveal:()=>{REVEAL=true;updFog()},tex:()=>terrain.toDataURL(),spawn:(t,s,x,y)=>addUnit(t,s,x,y),thumb:(t,sk,sz)=>thumb(t,sk,sz),rift:(u,x,y)=>riftJump(u,x,y),scene:()=>scene,cam:()=>camera,info:()=>{const i=renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geos:i.memory.geometries,tex:i.memory.textures,progs:i.programs.length}},draw:()=>draw(),upd:dt=>update(dt)};
+window.__cf={place:()=>place,fc:()=>[fcount,uiT,state,paused],ui:()=>updUI(),autoPlace:t=>{for(let r=2;r<12;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const tx=BASES[0][0]+dx,ty=BASES[0][1]-3+dy;if(validPlace(0,t,tx,ty,0,0)){placeBuilding(sides[0],t,tx,ty,0);return true}}return false},select:a=>{sel=a},memB,hurt,hAt,start:startGame,step:(n)=>{for(let i=0;i<n;i++)simStep()},hash:()=>simHash(),tick:()=>simTick,get:()=>({units,blds,sides,state,sel,cam,ents,cd:camDist,yaw}),snd:()=>{audioInit();const r=[];for(const n in SFX){try{SFX[n](AC.currentTime+.01,1,0);r.push(n)}catch(e){r.push(n+"!"+e.message)}}try{say("Building","t",0);r.push("say")}catch(e){r.push("say!"+e.message)}return r.join(" ")+" ac="+AC.state},view:(d,y)=>{camDist=d;if(y!=null)yaw=y},br:()=>BRIDGES.map(b=>[b.ax/T,b.az/T,b.bx/T,b.bz/T,b.hA|0,b.hB|0]),hills:()=>HILLS,ter:()=>ter,occ:()=>occ,gH:(x,z)=>gH(x,z),reveal:()=>{REVEAL=true;updFog()},spawn:(t,s,x,y)=>addUnit(t,s,x,y),thumb:(t,sk,sz)=>thumb(t,sk,sz),rift:(u,x,y)=>riftJump(u,x,y),scene:()=>scene,cam:()=>camera,info:()=>{const i=renderer.info;return {calls:i.render.calls,tris:i.render.triangles,geos:i.memory.geometries,tex:i.memory.textures,progs:i.programs.length}},draw:()=>draw(),upd:dt=>update(dt)};
