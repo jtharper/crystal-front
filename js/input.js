@@ -12,7 +12,8 @@ function groupDests(list,wx,wy){
   const taken=[];us.sort((a,b)=>sepR(b)-sepR(a)||Math.hypot(a.x-wx,a.y-wy)-Math.hypot(b.x-wx,b.y-wy));
   for(const u of us){const s=openSpotFor(u,wx,wy,taken,list);taken.push({x:s.x,y:s.y,r:sepR(u)});u._dx=s.x;u._dy=s.y}
 }
-function ping(x,y,col){fxs.push({t:'ping',x,y,age:0,life:.5,r:13,col})}
+/* an order was given: arrows close in on the place (order: drawn with the marks of the selection, world.js) */
+function ping(x,y,col){fxs.push({t:'ping',x,y,age:0,life:.62,r:13,col,order:1})}
 function command(sx,sy,amove){
   const us=sel.filter(e=>e.k==='u'&&!e.dead&&e.side===ME);if(!us.length)return;
   sfx('ack');

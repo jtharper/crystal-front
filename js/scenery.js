@@ -10,9 +10,13 @@ const SCN_MAPS={valley:{t:[['broad',.84],['pine',.16]],leaf:[.74,.86,.72],grass:
   dunes:{t:[['dead',1]],leaf:[1.05,.98,.86],grass:[1.25,1.05,.70,.16]},bowl:{t:[['dead',1]],leaf:[1.05,.95,.82],grass:[1.25,1.02,.66,.14]},sea:{t:[['dead',.6],['palm',.4]],leaf:[1.05,1,.84],grass:[1.22,1.06,.70,.18]},
   canyon:{t:[['dead',1]],leaf:[1.05,.88,.74],grass:[1.2,.92,.60,.16]},crater:{t:[['dead',1]],leaf:[.9,.76,.66],grass:[1.05,.8,.56,.10]},frost:{t:[['snow',1]],leaf:[1,1,1],grass:[1.2,1.12,.98,.22]},oasis:{t:[['palm',.86],['broad',.14]],leaf:[1.02,1.04,.84],grass:[1.12,1.12,.70,.40]}};
 const scnMap=M=>SCN_MAPS[M.key]||SCN_MAPS.valley;
-const SCN_RUIN=[['p_ruin_house',.22],['p_ruin_shop',.16],['p_ruin_block',.15],['p_pillbox',.08],['p_fuel_depot',.09],['p_water_tower',.08],['p_traps',.05],['p_container',.07],['p_wreck_tank',.06],['p_wreck_truck',.05]],SCN_SMALL=['p_drums','p_crates','p_barrier'],SCN_CITY=[['c_ruin',.38],['c_flats',.26],['c_tower',.22],['c_works',.14]],SCN_TOWN=[['p_ruin_house',.4],['p_ruin_shop',.3],['p_ruin_block',.3]],SCN_BLOCK=[['c_ruin',.5],['c_flats',.25],['c_works',.25]];
+/* what stands on blocked tiles. One tile: bunkers, wrecks, remains; two by two: the houses of a town (green country, desert, snow); three by two: tall blocks */
+const SCN_RUIN=[['p_remains',.30],['p_pillbox',.13],['p_fuel_depot',.10],['p_water_tower',.10],['p_traps',.09],['p_container',.10],['p_wreck_tank',.10],['p_wreck_truck',.08]],SCN_SMALL=['p_drums','p_crates','p_barrier'];
+const SCN_HOUSE={green:[['n_villa',.22],['n_house',.22],['n_shops',.16],['n_flats',.15],['n_corner',.13],['n_gas',.06],['n_barn',.06]],dry:[['n_adobe',.32],['n_adobe2',.28],['n_corner',.12],['n_shops',.10],['n_flats',.10],['n_gas',.08]],ice:[['n_villa',.26],['n_house',.24],['n_barn',.14],['n_corner',.14],['n_shops',.12],['n_flats',.10]]};
+const SCN_BLOCK=[['c_ruin',.32],['c_flats',.28],['c_office',.22],['c_works',.18]],SCN_CITY=[['c_ruin',.26],['c_flats',.24],['c_tower',.22],['c_office',.16],['c_works',.12]];
+const scnHouses=M=>SCN_HOUSE[M.dry?'dry':M.ice?'ice':'green'];
 /* how large a model is set down, so that it fits the tanks and soldiers */
-const SCN_SIZE={p_pillbox:.86,p_traps:.72,p_container:.92,p_fuel_depot:.95,p_wreck_tank:.70,p_wreck_truck:.74,p_wreck_cars:.74};
+const SCN_SIZE={p_pillbox:.86,p_traps:.76,p_container:.92,p_wreck_tank:.70,p_wreck_truck:.94,p_wreck_cars:1.22,p_lamp:1.2,p_pole:1.25};
 const srWeigh=L=>{let r=sr()*L.reduce((a,b)=>a+b[1],0);for(const [k,w] of L)if((r-=w)<=0)return k;return L[0][0]};
 /* ---- plants: leaf cards cut out of a picture ---- */
 const PLANT={m:{},p:{}};
@@ -79,6 +83,8 @@ function stoneMat(A,lip){
 function stonePut(key,by,o){const A=ART.m[key];if(!A)return [];const m=stoneMat(A,key!=='m_rocks'),out=[];for(const p of A.parts)if(by[p.name]&&by[p.name].length)out.push([instBatch(p.geo,m,by[p.name],o),by[p.name]]);return out}
 const scAt=(x,y,z,ry,sx,sy,sz,rx,rz)=>new THREE.Matrix4().compose(_p.set(x,y,z),_q.setFromEuler(_e.set(rx||0,ry,rz||0)),_s.set(sx,sy==null?sx:sy,sz==null?sx:sz));
 const scTone=(a,b)=>{const v=a+sr()*(b-a),w=(sr()-.5)*.05;return new THREE.Color(v*(1+w),v,v*(1-w))};
+/* the same for grass: some tufts are green, others dry as straw */
+const scStraw=(a,b)=>{const v=a+sr()*(b-a),q=sr();const w=curMap.ice?.35:1;return new THREE.Color(v*(1+.20*q*w),v*(1-(.10-.04*q)*w),v*(1-(.18+.10*q)*w))};
 const lowG=(x,z,r)=>{let h=1e9;for(const [a,b] of [[0,0],[-r,-r],[r,-r],[-r,r],[r,r]]){const X=x+a,Z=z+b;h=Math.min(h,outDist(X,Z)>.01?outH(X,Z):hAt(X,Z))}return h};
 /* put a finished model on the ground many times; parts keep their place inside the model */
 function artScatter(key,list,o){const A=ART.m[key],out=[];if(!A||!list.length)return out;const m=artMat(key,-1);for(const p of A.parts){const L=p.at.lengthSq()<1e-6?list:list.map(i=>({m:i.m.clone().multiply(new THREE.Matrix4().makeTranslation(p.at.x,p.at.y,p.at.z))}));out.push(instBatch(p.geo,m,L,Object.assign({cast:true},o)))}return out}
@@ -95,7 +101,7 @@ function artBridges(){
     if(b.quay)qy.push({m:mt([b.bx,QUAY[3],b.bz],yaw+Math.PI,0,1,1,1)})}
   artScatter('p_quay',qy);return artParts('p_bridge',by)}
 /* ---- loading ---- */
-const scnKeys=M=>['m_rocks','m_mesa',...SCN_RUIN.map(a=>a[0]),...SCN_SMALL,'p_wreck_cars','p_fence',...SCN_CITY.map(a=>a[0]),M.dry||M.ice?'p_pole':'p_lamp','p_bridge',...(M.key==='lake'?['p_quay']:[])].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
+const scnKeys=M=>['m_rocks','m_mesa',...SCN_RUIN.map(a=>a[0]),...scnHouses(M).map(a=>a[0]),...SCN_SMALL,'p_wreck_cars','p_fence',...SCN_CITY.map(a=>a[0]),M.dry||M.ice?'p_pole':'p_lamp','p_bridge',...(M.key==='lake'?['p_quay']:[])].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
 const scnReady=M=>{M=M||curMap;return (DCL.c||DCL.bad)&&scnKeys(M).every(k=>ART.m[k]||ART.failed[k])&&scnPlants(M).every(k=>PLANT.m[k])};
 let scnMiss=false;
 function scnNeed(M){return Promise.all([...scnKeys(M).map(k=>artLoad(k)),...scnPlants(M).map(plantLoad),decalLoad(),yardLoad()]).then(()=>{if(scnMiss&&world&&curMap===M)build3D()})}
@@ -150,6 +156,8 @@ function treeAt(by,x,y,z,s){const S=scnMap(curMap).t,k='t_'+srWeigh(S),v='v'+(1+
 function buildTrees(){
   srSeed(8101+MW);const by={},sc=curMap.tree==='dead'?1.25:1.62;
   for(let i=0;i<MW*MH;i++){if(ter[i]!==3)continue;const tx=i%MW,ty=(i/MW)|0,n=sr()<.28?2:1;for(let k=0;k<n;k++){const x=(tx+.16+sr()*.68)*T,z=(ty+.16+sr()*.68)*T;treeAt(by,x,hAt(x,z)-.6,z,sc*(.78+sr()*.5))}}
+  /* gardens: a tree in front of a villa, at the corner of many another house */
+  for(const R of RUINS){if(R[1][0]!=='n'||sr()<(R[1]==='n_villa'?.1:curMap.dry?.7:.5))continue;const [x,z]=R[1]==='n_villa'?plotAt(R,-21,21):plotAt(R,sr()<.5?-29:29,sr()<.6?-29:27);treeAt(by,x,hAt(x,z)-.6,z,sc*(.50+sr()*.24))}
   if(MESA)for(let i=0;i<MW*MH;i++)if(MESA.core[i]&&sr()<(curMap.dry?.10:.24)){const x=(i%MW+sr())*T,z=((i/MW|0)+sr())*T,d=mesaD(x,z);if(d>18&&Math.abs(d-MS_2)>24)treeAt(by,x,cH(x,z)-.6,z,sc*(.55+sr()*.4))}
   const L={},dead=curMap.dry,nC=Math.round((dead?26:64)*(GFX==='low'||TOUCH?.45:1));
   for(let c=0;c<nC;c++){let cx=0,cz=0,d=0,ok=false;for(let q=0;q<40&&!ok;q++){cx=-620+sr()*(WW+1240);cz=-620+sr()*(WH+1240);d=outDist(cx,cz);ok=d>30&&d<620&&sr()<Math.exp(-d/330)+.08}if(!ok)continue;
@@ -172,7 +180,7 @@ function bundleGeo(v){return gk('bundle'+v,()=>{const S=shardMaker(211+v*97),rn=
   S.shard(0,0,.112,1,u(-.10,.10),u(-.10,.10),6,rn()*6.28,1);ring(2+v%2,.10,.16,.04,.20,.60,.86,.070,.100,6);ring(5,.12,.24,.18,.46,.36,.66,.050,.078,5);ring(6,.22,.38,.30,.74,.18,.40,.034,.056,5);ring(5,.34,.52,.1,.7,.07,.17,.026,.046,4);return S.geo()})}
 /* three splinters */
 function splintGeo(){return gk('splint',()=>{const S=shardMaker(5);S.shard(0,0,.13,1,.10,.05,5,.3,1);S.shard(.20,.08,.095,.66,.30,.10,5,1,.9);S.shard(-.15,.18,.080,.50,-.30,.28,4,2,.8);return S.geo()})}
-const crysMt=()=>{const m=new THREE.MeshStandardMaterial({envMapIntensity:.85,color:0xffffff,emissive:0x0fb52a,emissiveIntensity:.5,roughness:.13,metalness:.02});m.onBeforeCompile=crystalCompile;m.customProgramCacheKey=()=>'crystal';return m};
+const crysMt=()=>{const ice=curMap.ice,m=new THREE.MeshStandardMaterial({envMapIntensity:ice?.40:.85,color:ice?0xa4b2a6:0xffffff,emissive:0x0fb52a,emissiveIntensity:.5,roughness:.13,metalness:.02});m.onBeforeCompile=crystalCompile;m.customProgramCacheKey=()=>'crystal';return m};
 /* what a harvester carries: a heap of shards in its hopper. World.js raises it with the load */
 function addHeap(g,x){
   const q=gk('heap',()=>{const S=shardMaker(77),L=[],v=(a,b,c)=>new THREE.Vector3(a,b,c),n=[[.5,.5,.5],[.5,.5,.5],[.5,.5,.5]];S.tri([v(-8,.5,-6.4),v(-8,.5,6.4),v(8,.5,6.4)],n,.3);S.tri([v(-8,.5,-6.4),v(8,.5,6.4),v(8,.5,-6.4)],n,.3);
@@ -227,11 +235,14 @@ function buildDetail(){
   /* grass, thicker in patches and near trees */
   {const by={},D=GMAPS[M.key]||GMAPS.valley,N=Math.round(11500*AR*S.grass[3]*lite);
    for(let n=0,t=0;n<N&&t<N*6;t++){const x=sr()*WW,z=sr()*WH,i=ti(x,z);if(!free(i)&&ter[i]!==3&&!(MESA&&mesaD(x,z)>9))continue;if(inPlaza(x/T,z/T)||roadAt(x,z)<25)continue;const a=NZN(x/1500,z/1500)*.6+NZN(x/430,z/430)*.4,b=NZN(x/170,z/170);if(sr()>.18+b*1.1-(a>D.mix[0]?.25:0))continue;n++;
-     const s=.55+sr()*.72;plantAdd(by,'t_grass','v'+(1+((sr()*3)|0)),{m:scAt(x,cH(x,z)-.25,z,sr()*6.283,s,s*(.8+sr()*.5)),col:scTone(.78,1.12)})}
+     const s=.55+sr()*.72;plantAdd(by,'t_grass','v'+(1+((sr()*3)|0)),{m:scAt(x,cH(x,z)-.25,z,sr()*6.283,s,s*(.8+sr()*.5)),col:scStraw(.74,1.08)})}
    for(const [c] of plantPut(by,{tint:S.grass,grass:1})){noMirror.push(...c.meshes);scat.push(c)}}
   /* bushes, mostly at the edge of woods */
   {const by={},far=(x,y)=>BASES.every(b=>Math.hypot(x-b[0],y-b[1])>12);for(let n=0,k=0;n<5200*AR&&k<520*AR*lite*(M.dry?.5:1);n++){const tx=1+(sr()*(MW-2)|0),ty=1+(sr()*(MH-2)|0),i=ty*MW+tx;if(!free(i)||!far(tx,ty)||inPlaza(tx,ty))continue;let near=false;for(let b=-2;b<=2&&!near;b++)for(let a=-2;a<=2;a++){const j=(ty+b)*MW+tx+a;if(j>=0&&j<ter.length&&ter[j]===3){near=true;break}}if(!near&&sr()<.8)continue;
      const x=(tx+sr())*T,z=(ty+sr())*T;if(roadAt(x,z)<28)continue;k++;const s=.85+sr()*sr()*1.0;plantAdd(by,'t_'+S.t[0][0],sr()<.5?'v4':'v5',{m:scAt(x,cH(x,z)-.3,z,sr()*6.28,s),col:scTone(.8,1.1)})}
+   /* hedges and overgrown gardens along the walls of the houses */
+   for(const R of RUINS)if(R[1][0]==='n'&&!/gas|corner/.test(R[1]))for(let q=0;q<9*lite;q++){if(sr()<(M.dry?.7:.35))continue;const e=sr()*4|0,o=(sr()-.5)*52,w=26+sr()*5,[x,z]=plotAt(R,e<1?-w:e<2?w:o,e===2?-w:e<2?o:sr()<.5?-w:w);if(roadAt(x,z)<26)continue;const s=.42+sr()*.5;
+     plantAdd(by,'t_'+S.t[0][0],sr()<.5?'v4':'v5',{m:scAt(x,cH(x,z)-.3,z,sr()*6.28,s),col:scTone(.8,1.1)})}
    for(const [c] of plantPut(by,{cast:true,tint:S.leaf}))scat.push(c)}
   /* loose stones: round rocks and cliffs, a few in the open */
   {const by={},put=(x,z,s)=>{const i=ti(x,z);if(x<2||z<2||x>WW-2||z>WH-2||occ[i]&&ter[i]!==6&&ter[i]!==1||cry[i]>0||roadAt(x,z)<20)return;const n='s'+(1+((sr()*3)|0));(by[n]||(by[n]=[])).push({m:scAt(x,cH(x,z)-.35*s,z,sr()*6.28,s,s*(.7+sr()*.6)),col:scTone(.8,1.12)})};
@@ -253,22 +264,29 @@ function crushAt(x,z,R){
       if(p.how===2)m.elements[13]+=.7;for(const q of p.L)q.set(p.i,m);
       if(fxOn()){fxDirt(p.x,p.y,p.z,4);if(p.how===2)fxSparks(p.x,p.y+3,p.z,3,40,[1,.75,.4]);else fxClods(p.x,p.y+2,p.z,p.how?4:7,42,p.how?[.10,.095,.09]:[.20,.15,.09])}}}}
 /* ---- ruins on blocked tiles, wrecks in the open, lamps or poles along the roads, a ruined town around the map ---- */
-/* what stands on the blocked tiles: [tile, model, x, z, turn, size] */
+/* what stands on the blocked tiles: [tile, model, x, z, turn, size]. A turn of 0 faces the camera (+z) */
 let RUINS=[];
 function ruinPlan(){
-  srSeed(9907+MW);RUINS=[];const big=new Set();
+  srSeed(9907+MW+curMap.key.length*17);RUINS=[];const big=new Set(),H=[];
   /* the large buildings of the towns stand square on their tiles */
   for(const [x,y,w,h] of BLOCKS){const L=[];for(let b=0;b<h;b++)for(let a=0;a<w;a++)L.push((y+b)*MW+x+a);if(L.some(i=>ter[i]!==4))continue;
     L.forEach(i=>big.add(i));RUINS.push([L[0],w===h?'c_tower':srWeigh(SCN_BLOCK),(x+w/2)*T,(y+h/2)*T,(h>w?Math.PI/2:0)+(sr()<.5?Math.PI:0),.97+sr()*.05])}
-  for(let i=0;i<MW*MH;i++)if(ter[i]===4&&!big.has(i)){const x=i%MW,y=i/MW|0,k=srWeigh(BLOCKS.some(b=>Math.hypot(b[0]+b[2]/2-x,b[1]+b[3]/2-y)<9)?SCN_TOWN:SCN_RUIN);
+  /* houses look onto the street: toward the nearest large building or road; no two alike side by side */
+  for(const [x,y] of HOUSES){const L=[0,1,MW,MW+1].map(k=>y*MW+x+k);if(L.some(i=>ter[i]!==4))continue;L.forEach(i=>big.add(i));const cx=x+1,cy=y+1,W=scnHouses(curMap);
+    let b=null,m=1e9;for(const q of BLOCKS){const dx=q[0]+q[2]/2-cx,dy=q[1]+q[3]/2-cy,d=Math.hypot(dx,dy);if(d<m){m=d;b=[dx,dy]}}
+    let k;for(let t=0;t<8;t++){k=srWeigh(W);if(!H.some(q=>q[2]===k&&Math.hypot(q[0]-cx,q[1]-cy)<(t<5?9:4)))break}H.push([cx,cy,k]);
+    const a=!b||sr()<.3?0:Math.abs(b[0])>Math.abs(b[1])?(b[0]>0?1:3):b[1]>0?0:2;RUINS.push([L[0],k,cx*T,cy*T,a*Math.PI/2+(sr()-.5)*.05,.97+sr()*.05])}
+  for(let i=0;i<MW*MH;i++)if(ter[i]===4&&!big.has(i)){const x=i%MW,y=i/MW|0,k=srWeigh(SCN_RUIN);
     RUINS.push([i,k,(x+.5)*T,(y+.5)*T,((sr()*4)|0)*Math.PI/2+(sr()-.5)*.5,(.94+sr()*.14)*(SCN_SIZE[k]||1)])}}
+/* a point beside a house, in its own directions: u to its right, v out of its front door */
+const plotAt=([,,x,z,a],u,v)=>[x+Math.cos(a)*u+Math.sin(a)*v,z-Math.sin(a)*u+Math.cos(a)*v];
 function buildRuins(){
   srSeed(9971+MW);const by={},F=[],ok=(x,z)=>x>T&&z>T&&x<WW-T&&z<WH-T&&roomAt(x,z,3)&&roadAt(x,z)>30;
   for(const [i,k,x,z,a,s] of RUINS){const c=k[0]==='c';
     /* of the high-rise only the upper floors look out of the rubble: a whole one would hide too much of the battlefield */
-    (by[k]||(by[k]=[])).push({m:scAt(x,lowG(x,z,c?40:12)-(k==='c_tower'?62:.3),z,a,s)});
+    (by[k]||(by[k]=[])).push({m:scAt(x,lowG(x,z,c?40:12)-(k==='c_tower'?36:.3),z,a,s)});
     /* a yard with a chain-link fence along one or two sides, some of its panels missing */
-    if(!/house|shop|block|depot|tower/.test(k)||sr()<.4)continue;const w=25,q=28+sr()*8;let d=(sr()*4)|0;
+    if(!/^p_.*(depot|tower|remains)/.test(k)||sr()<.35)continue;const w=25,q=28+sr()*8;let d=(sr()*4)|0;
     for(let c=sr()<.5?2:1;c>0;c--,d=(d+1)&3){const u=d*Math.PI/2,ux=Math.cos(u),uz=Math.sin(u);for(let j=-1.5;j<=1.5;j++){if(sr()<.22)continue;const X=x+ux*q-uz*j*w,Z=z+uz*q+ux*j*w;if(!ok(X,Z)||!ok(X-uz*12,Z+ux*12)||!ok(X+uz*12,Z-ux*12))continue;F.push({m:scAt(X,(hAt(X-uz*12,Z+ux*12)+hAt(X+uz*12,Z-ux*12))/2-.3,Z,-u-Math.PI/2+(sr()-.5)*.05,w/32,.72,w/32,(sr()-.5)*.16)})}}}
   for(const k in by)artScatter(k,by[k]);{const L=artScatter('p_fence',F);scat.push(...L);crushAdd(L,F,8,2)}}
 function buildWrecks(){
@@ -276,11 +294,13 @@ function buildWrecks(){
   /* cars in the open, most of them beside a road */
   for(let n=0,t=0;n<N&&t<900;t++){let x=(2+sr()*(MW-4))*T,z=(2+sr()*(MH-4))*T,a=sr()*6.28;if(ROADS.length&&sr()<.6){const P=srPick(ROADS),j=1+(sr()*(P.length-1)|0),dx=P[j][0]-P[j-1][0],dz=P[j][1]-P[j-1][1],l=Math.hypot(dx,dz)||1,o=(sr()<.5?-1:1)*(16+sr()*26);x=P[j][0]-dz/l*o;z=P[j][1]+dx/l*o;a=-Math.atan2(dz,dx)+(sr()-.5)*.9}
     if(!roomAt(x,z,11)||!far(x/T,z/T)||C.some(q=>Math.hypot(q.x-x,q.z-z)<70))continue;n++;C.push({x,z,m:scAt(x,hAt(x,z)-.2,z,a,SCN_SIZE.p_wreck_cars)})}
+  /* and in front of the houses */
+  for(const R of RUINS){if(R[1][0]!=='n'||sr()<.45)continue;const [x,z]=plotAt(R,(sr()-.5)*44,42+sr()*10);if(roomAt(x,z,12)&&!cry[ti(x,z)]&&!C.some(q=>Math.hypot(q.x-x,q.z-z)<56))C.push({x,z,m:scAt(x,hAt(x,z)-.2,z,R[4]+(sr()-.5)*.8+(sr()<.3?1.4:0),SCN_SIZE.p_wreck_cars)})}
   {const L=artScatter('p_wreck_cars',C);scat.push(...L);crushAdd(L,C,9,1)}
   /* one side of every road, facing it */
   {const k=curMap.dry||curMap.ice?'p_pole':'p_lamp',seen=[];for(const P of ROADS){let nx=90;for(let i=1;i<P.length;i++){if(P[i][2]<nx)continue;nx+=k==='p_lamp'?118:124;const dx=P[i][0]-P[i-1][0],dz=P[i][1]-P[i-1][1],l=Math.hypot(dx,dz)||1,x=P[i][0]-dz/l*29,z=P[i][1]+dx/l*29,j=ti(x,z);
      if(x<T||z<T||x>WW-T||z>WH-T||ter[j]||cry[j]>0||inPlaza(x/T,z/T)||BASES.some(b=>Math.hypot(x/T-b[0],z/T-b[1])<8)||seen.some(q=>Math.hypot(q[0]-x,q[1]-z)<70)||ROADS.some(Q=>Q!==P&&Q.some((p,a)=>a%3===0&&Math.hypot(p[0]-x,p[1]-z)<27)))continue;
-     seen.push([x,z]);if(k==='p_lamp'){const l=Math.hypot(dx,dz)||1;groundGlow(x+dz/l*9,z-dx/l*9,58,1)}add(k,scAt(x,hAt(x,z)-.3,z,Math.atan2(dx,dz)+(k==='p_lamp'?0:0),1,1,1,(sr()-.5)*.05,(sr()-.5)*.05))}}}
+     seen.push([x,z]);if(k==='p_lamp'){const l=Math.hypot(dx,dz)||1;groundGlow(x+dz/l*9,z-dx/l*9,58,1)}add(k,scAt(x,hAt(x,z)-.3,z,Math.atan2(dx,dz)+0,SCN_SIZE[k],SCN_SIZE[k],SCN_SIZE[k],(sr()-.5)*.05,(sr()-.5)*.05))}}}
   for(const k in by)artScatter(k,by[k]);buildCity()}
 function buildCity(){if(GFX==='low'||TOUCH)return;srSeed(11003+MW+curMap.key.length*13);const by={},P=[],N=Math.round((curMap.dry||curMap.ice?10:22)*MW/84);
   for(let k=0,t=0;k<N&&t<500;t++){const sd=(sr()*4)|0;if(sd===1&&sr()<.7)continue;const al=-120+sr()*(WW+240),d=95+sr()*sr()*330,[x,z]=sd===0?[al,-d]:sd===1?[al,WH+d]:sd===2?[-d,al]:[WW+d,al];if(P.some(q=>Math.hypot(q[0]-x,q[1]-z)<112))continue;let lo=1e9,hi=-1e9;for(let a=-1;a<=1;a+=.5)for(let b=-1;b<=1;b+=.5){const h=outH(x+a*46,z+b*38);lo=Math.min(lo,h);hi=Math.max(hi,h)}if(hi-lo>13)continue;
@@ -315,6 +335,7 @@ function buildDecals(){
   for(const [,k,x,z,a] of RUINS){
     /* rubble and burnt ground along the walls of a large building */
     if(k[0]==='c'){const c=Math.cos(a),s=Math.sin(a);for(const [u,v] of [[-36,-30],[4,-36],[40,-24],[42,24],[0,36],[-40,28]]){if(sr()<.25)continue;const X=x+u*c+v*s,Z=z-u*s+v*c;put(sr()<.7?DC.rubble:DC.burn,X,Z,46+sr()*30,sr()*6.28,.6+sr()*.3,RC)}continue}
-    const w=/ruin/.test(k)?[DC.rubble,52,20,.85]:/wreck/.test(k)?[DC.burn,44,16,.9]:/traps|pillbox/.test(k)?[DC.earth,46,16,.85]:[DC.rubble,40,12,.55];put(w[0],x+(sr()-.5)*8,z+(sr()-.5)*8,w[1]+sr()*w[2],sr()*6.28,w[3],w[0]===DC.earth?null:RC)}
+    if(k[0]==='n'){for(const [u,v] of [[-34,20],[30,34],[34,-22],[-20,40]]){if(sr()<.4)continue;const [X,Z]=plotAt([0,0,x,z,a],u,v);put(sr()<.55?DC.rubble:sr()<.5?DC.burn:DC.crack,X,Z,34+sr()*24,sr()*6.28,.45+sr()*.35,RC)}continue}
+    const w=/remains/.test(k)?[DC.rubble,52,20,.85]:/wreck/.test(k)?[DC.burn,44,16,.9]:/traps|pillbox/.test(k)?[DC.earth,46,16,.85]:[DC.rubble,40,12,.55];put(w[0],x+(sr()-.5)*8,z+(sr()-.5)*8,w[1]+sr()*w[2],sr()*6.28,w[3],w[0]===DC.earth?null:RC)}
   for(let i=0,q=0;i<6*AR&&q<200;q++){const P=srPick(ROADS),p=srPick(P);if(!p||!open(p[0],p[1],14))continue;i++;put(DC.oil,p[0]+(sr()-.5)*20,p[1]+(sr()-.5)*20,30+sr()*24,sr()*6.28,.35+sr()*.35,K)}
   for(const L of G)if(L.length)world.add(decalMesh(L))}

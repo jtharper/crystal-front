@@ -8,7 +8,7 @@
    Unit and building models are named TYPE_v, TYPE_s, TYPE_h (Vanguard, Syndicate, Helix) or TYPE_n (neutral). */
 const ART={m:{},asked:{},failed:{},mats:{}},ART_VER={};
 /* every model that exists (tools/build-web.mjs checks this list and publishes exactly these files) */
-const ART_LIST=('airfield_h airfield_s airfield_v arty_h arty_s arty_v barracks_h barracks_s barracks_v bomber_h bomber_s bomber_v buggy_h buggy_s buggy_v c_flats c_ruin c_tower c_works eng_h eng_s eng_v factory_h factory_s factory_v gren_h gren_s gren_v guard_h guard_s guard_v gunship_h gunship_s gunship_v harv_h harv_s harv_v htank_h htank_s htank_v m_mesa m_rocks mcv_h mcv_s mcv_v missile_h missile_s missile_v mlrs_h mlrs_s mlrs_v outpost_h outpost_s outpost_v p_barrier p_bridge p_container p_crates p_drums p_fence p_fuel_depot p_lamp p_pillbox p_pole p_quay p_ruin_block p_ruin_house p_ruin_shop p_traps p_water_tower p_wreck_cars p_wreck_tank p_wreck_truck power_h power_s power_v radar_n refinery_h refinery_s refinery_v rifle_h rifle_s rifle_v rift_h rocket_h rocket_s rocket_v shield_v shrine_h shrine_s shrine_v sniper_h sniper_s sniper_v spike_n stank_s tank_h tank_s tank_v tech_h tech_s tech_v turret_h turret_s turret_v yard_h yard_s yard_v').split(/\s+/),ART_SET=new Set(ART_LIST);
+const ART_LIST=('airfield_h airfield_s airfield_v arty_h arty_s arty_v barracks_h barracks_s barracks_v bomber_h bomber_s bomber_v buggy_h buggy_s buggy_v c_flats c_office c_ruin c_tower c_works eng_h eng_s eng_v factory_h factory_s factory_v gren_h gren_s gren_v guard_h guard_s guard_v gunship_h gunship_s gunship_v harv_h harv_s harv_v htank_h htank_s htank_v m_mesa m_rocks mcv_h mcv_s mcv_v missile_h missile_s missile_v mlrs_h mlrs_s mlrs_v n_adobe2 n_adobe n_barn n_corner n_flats n_gas n_house n_shops n_villa outpost_h outpost_s outpost_v p_barrier p_bridge p_container p_crates p_drums p_fence p_fuel_depot p_lamp p_pillbox p_pole p_quay p_remains p_traps p_water_tower p_wreck_cars p_wreck_tank p_wreck_truck power_h power_s power_v radar_n refinery_h refinery_s refinery_v rifle_h rifle_s rifle_v rift_h rocket_h rocket_s rocket_v shield_v shrine_h shrine_s shrine_v sniper_h sniper_s sniper_v spike_n stank_s tank_h tank_s tank_v tech_h tech_s tech_v turret_h turret_s turret_v yard_h yard_s yard_v').split(/\s+/),ART_SET=new Set(ART_LIST);
 const ART_NEU={spike:1,radar:1},artName=(type,f)=>type+'_'+(f<0||ART_NEU[type]?'n':'vsh'[f>>4]);
 /* the model of a unit or building once it has loaded, else null (the caller then falls back to the older look) */
 const artKey=(type,f)=>{const k=artName(type,f);return ART.m[k]?k:null};
@@ -43,7 +43,7 @@ function artRetex(all){return artRetexP=artRetexP.then(async()=>{await PACK.read
    normal map hardly differs from its blurred copy (nC) the copy is used: the squares left by the compression show in the glint of smooth shells */
 const ART_MAP=`
  vec4 aC=texture2D(map,vUv);float aTm=clamp(aC.a*2.-1.,0.,1.),aMt=clamp(1.-aC.a*2.,0.,1.);vec3 aNr=texture2D(normalMap,vUv).xyz;float aRg=aNr.b;
- vec3 aB=mix(aC.rgb,aC.rgb*uTeam*1.25,aTm);
+ vec3 aB=mix(aC.rgb,aC.rgb*uTeam*1.25,aTm);float aSn=0.;
  if(uCfQ>.5){vec4 n1=texture2D(uNz,(vObj.xz+vObj.yy*vec2(.7,.5))/64.),n2=texture2D(uNz,vObj.zy/23.+.3),n3=texture2D(uNz,vObj.xz/5.2+vObj.yy*vec2(.23,.17));
   float up=smoothstep(.45,.9,vUp),sd=1.-smoothstep(.2,.55,abs(vUp));
   /* paint: bleached and blotchy in the large; chipped down to primer and steel along edges and seams, where the relief bends */
@@ -53,23 +53,28 @@ const ART_MAP=`
   float st=smoothstep(.46,.80,texture2D(uNz,vec2((vObj.x+vObj.z)*.085,vObj.y*.011+vObj.x*.003)).r)*sd*smoothstep(2.,16.,vObj.y);aB*=1.-st*.40;
   float pu=up*smoothstep(.07,.0,abs(n1.r*.7+n2.g*.3-.52));aB*=1.-pu*.20-up*smoothstep(.55,.85,n1.g)*.22;
   float du=(smoothstep(.45,.8,n1.r*.65+n2.g*.35)*(.10+.42*(1.-smoothstep(1.,14.,vObj.y)))+up*smoothstep(.42,.78,n1.g*.5+n3.g*.5)*.22)*(1.-uCfWet*.7);
-  aB=mix(aB,uCfDirt*(.75+dot(aB,vec3(.33))*.5),du);aRg=clamp(aRg+du*.3+st*.15-uCfWet*.22,.05,1.);}
+  aB=mix(aB,uCfDirt*(.75+dot(aB,vec3(.33))*.5),du);aRg=clamp(aRg+du*.3+st*.15-uCfWet*.22,.05,1.);
+  /* snow on roofs, ledges and floors of the towns, blown up against the walls */
+  if(uSnow*uCfSnw>0.){float q=n1.r*.42+n1.g*.30+n3.g*.28;aSn=max(smoothstep(.45,.85,vUp)*smoothstep(.36,.47,q),.75*smoothstep(5.,.5,vObj.y+q*7.-2.5)*(1.-up));aB=mix(aB,vec3(.74,.80,.89)*(.82+q*.36),aSn);aMt*=1.-aSn;aRg=mix(aRg,.72,aSn);}}
  if(uDmg>0.){vec4 n1=texture2D(uNz,vObj.xz/41.+vObj.yy/57.),n2=texture2D(uNz,vObj.zy/17.+vObj.xx/29.);
   float s=smoothstep(.95-uDmg*.75,1.05-uDmg*.5,n1.g*.6+n2.r*.5);aB=mix(aB,vec3(.045,.04,.036)*(.6+n2.g),s*.92);aRg=mix(aRg,.95,s);aMt*=1.-s*.8;}
  diffuseColor.rgb*=aB;`;
 function artCompile(U,sq){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
   sh.vertexShader='attribute float hgt;\nvarying vec3 vObj;\nvarying float vUp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vObj=vec3(position.x,hgt,position.z);vUp=normal.y;');
-  sh.fragmentShader='varying vec3 vObj;\nvarying float vUp;\nuniform sampler2D tE;\nuniform vec3 uTeam,uGlow;\nuniform float uPow,uDmg;\n'+sh.fragmentShader
+  sh.fragmentShader='varying vec3 vObj;\nvarying float vUp;\nuniform sampler2D tE;\nuniform vec3 uTeam,uGlow;\nuniform float uPow,uDmg,uSnow;\n'+sh.fragmentShader
     .replace('#include <map_fragment>',ART_MAP)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg*roughness;')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=aMt*.92+metalness*(1.-aMt);')
-    .replace('#include <normal_fragment_maps>','vec2 aNx=aNr.xy;if(uCfQ>.5){vec2 nC=texture2D(normalMap,vUv,2.2).xy;aNx=mix(nC,aNx,smoothstep(.015,.05,distance(nC,aNx)));}vec3 mapN;mapN.xy=(aNx*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
-    .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);float aV=clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.55)*uPow*(.34+.76*aV*aV);');
+    .replace('#include <normal_fragment_maps>','vec2 aNx=aNr.xy;if(uCfQ>.5){vec2 nC=texture2D(normalMap,vUv,2.2).xy;aNx=mix(nC,aNx,smoothstep(.015,.05,distance(nC,aNx)));}vec3 mapN;mapN.xy=(aNx*2.-1.)*normalScale*(1.-aSn*.75);mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
+    .replace('#include <emissivemap_fragment>',`vec4 aE=texture2D(tE,vUv);float aV=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+ /* inside crystal and slurry the light drifts slowly through clouds and veins */
+ if(uCfQ>.5){float cy=smoothstep(.02,.08,aE.g-max(aE.r,aE.b)*1.3);if(cy>0.){float q=texture2D(uNz,vObj.xz/46.+vec2(uCfT*.006,uCfT*.004)+vObj.yy*.03).r,k=texture2D(uNz,vObj.xz/15.-q*.3+vObj.yy*.06).b;aE.rgb*=mix(1.,.30+1.1*smoothstep(.25,.8,q)+k*.9,cy);}}
+ totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.55)*uPow*(.34+.76*aV*aV);`);
   if(sq){sh.vertexShader=sqVS(sh.vertexShader,1);sh.fragmentShader='varying float vDk;\n'+sh.fragmentShader.replace('diffuseColor.rgb*=aB;','diffuseColor.rgb*=aB*(1.-vDk);')}}}
 /* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1, o.sq: soldiers of a squad (squad.js) */
 const artEnv=s=>.9*(typeof WXE==='number'?s<0?WXE*WXE:WXE:1);
 function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,sq=!!o.sq,k=key+'|'+s+'|'+pw+'|'+dm+(sq?'|sq':'');if(ART.mats[k])return ART.mats[k];
-  const A=ART.m[key],C=COLORS[s]||null,U={tE:{value:A.e},uTeam:{value:new THREE.Color(C?C.dark:0x8a8576)},uGlow:{value:new THREE.Color(C?C.ge:0xffc878)},uPow:{value:pw},uDmg:{value:dm}};
+  const A=ART.m[key],C=COLORS[s]||null,U={tE:{value:A.e},uTeam:{value:new THREE.Color(C?C.dark:0x8a8576)},uGlow:{value:new THREE.Color(C?C.ge:0xffc878)},uPow:{value:pw},uDmg:{value:dm},uSnow:{value:s<0?1:0}};
   const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:artEnv(s),skinning:!!A.rig&&!sq});if(sq)U.uBn={value:A.rig.at};
   m.onBeforeCompile=artCompile(U,sq);m.customProgramCacheKey=()=>sq?'squad':'art';m.userData.art={key,s,o:{pow:pw,dmg:dm},U};
   /* keep the shader hooks when the game clones materials (stealth fade, build ghost) */

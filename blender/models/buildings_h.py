@@ -1,6 +1,6 @@
 """Helix buildings: grown violet shells with pale ribs, curved tusks and crystals full of light."""
 from cfart import *
-from bkit import DEEP, inset, rect
+from bkit import DEEP, inset, ore, rect
 from grown import *
 
 
@@ -70,15 +70,6 @@ def maw(a, x, y, w, h, name=None, d=5., rx=0, glow='glowT', lip=1.3, mat='paint'
             for i in range(n): px = (i + .5) * w * .9 / n - w * .45; hh = h * (.96 if abs(px) < w * .2 else .84); a.hull([(px - w * .1, -.5, -hh), (px + w * .1, -.5, -hh), (px - w * .1, .3, -hh), (px + w * .1, .3, -hh), (px - w * .09, -.8, -hh * .5), (px + w * .09, -.8, -hh * .5), (px - w * .06, -.3, -(h * .96 - hh) - .3), (px + w * .06, -.3, -(h * .96 - hh) - .3)], 'paint3', ch=.12); a.pipe([(px, -.95, -hh * .96), (px, -1.1, -hh * .5), (px, -.6, -(h - hh) - 1)], .22, 'glowT' if i % 2 == 0 else 'paint2', n=5, hi=True)
 
 
-def pool(a, x, y, r, z, n=26, h=6.4):
-    """bed of crystals: tall in the middle, low at the rim"""
-    a.cyl(r, .3, (x, y, z), 'cloth', seg=28, cap=(0, 1))
-    for i in range(n):
-        k = math.sqrt((i + .5) / n); b = R(137.5 * i); q = r * .9 * k; s = (1.15 - .6 * k) * (.8 + .4 * a.rng.random())
-        with a.at(x + q * math.cos(b), y + q * math.sin(b), z - .4, ry=16 * k * math.cos(b), rx=-16 * k * math.sin(b), rz=40 * i): a.lathe([(r * .13 * s, 0), (r * .15 * s, h * s * .5), (0, h * s)], 6, mat='crystal', smooth=5)
-    for i in range(12): b = R(30 * i); a.light((x + r * .84 * math.cos(b), y + r * .84 * math.sin(b), z + 3), 'glowG', 1.4, 2)
-
-
 def power_h():
     """two crystal hearts in ribbed cups, joined by a grown body"""
     a = Art('power_h', 1024, ex=.8, zdust=6); a.fac = 'h'
@@ -125,7 +116,7 @@ def refinery_h():
     for u0, u1, m in ((.18, .28, 'paint3'), (.32, .42, 'team'), (.46, .56, 'paint3'), (.60, .70, 'paint3')): d.patch(u0, u1, 52, 88, .5, m); d.patch(u0, u1, 98, 134, .5, m)
     d.seam(-14, .14, .84, .55, 1.3); d.seam(194, .14, .84, .5, .8); [thorn(a, (x, 27), h, 1.3, 90, 5, z0=20) for x, h in ((-40, 38), (-28, 42), (-16, 40), (-5, 32))]
     # crystal basin
-    vx, vy = 13.5, -9.5; v = Dome(a, [(DEEP, 18, 18), (3, 16.4, 16.4), (8, 13, 13), (14, 14, 14), (18.4, 16, 16)], n=26, at=(vx, vy), cap=(0, 0)); v.hoop(1., 1.2); a.lathe([(16.2, 18.4), (14.0, 18.9), (13.4, 15.4)], 26, (vx, vy, 0), mat='paint3'); pool(a, vx, vy, 13.4, 15.6); v.ribs(10, 18, .02, 1, .9); v.band(.52, .55, k=10)
+    vx, vy = 13.5, -9.5; v = Dome(a, [(DEEP, 18, 18), (3, 16.4, 16.4), (8, 13, 13), (14, 14, 14), (18.4, 16, 16)], n=26, at=(vx, vy), cap=(0, 0)); v.hoop(1., 1.2); a.lathe([(16.2, 18.4), (14.0, 18.9), (13.4, 15.4)], 26, (vx, vy, 0), mat='paint3'); ore(a, vx, vy, 13.4, 15.0); v.ribs(10, 18, .02, 1, .9); v.band(.52, .55, k=10)
     for i in range(10): v.patch(.66, .9, 18 + 36 * i + 8, 18 + 36 * i + 28, .4, 'team' if i % 2 else 'paint3')
     for i in range(10): thorn(a, (vx + 16 * math.cos(R(36 * i + 18)), vy + 16 * math.sin(R(36 * i + 18))), 27 if i % 2 else 31, 1.0, 36 * i + 18, 3.6, z0=17)
     a.point('vat', (vx, vy, 16)); tusk(a, [(13.5, 5, 10), (12, 10, 14), (6, 16, 16), (0, 21, 15)], 2.6, 2.2, 'paint'); [a.torus(2.8, .5, p, 'paint2', 14, 6, rot) for p, rot in (((12.6, 8.2, 12.6), (60, 0, 30)), ((8.6, 13.4, 15.4), (90, 0, 40)))]
@@ -309,7 +300,7 @@ def shrine_h():
     """hollow of thorns around a floating heart crystal"""
     a = Art('shrine_h', 1024, ex=.8, zdust=6); a.fac = 'h'
     b = Dome(a, [(DEEP, 32, 32), (4, 31, 31), (8, 24, 24), (10.4, 18, 18), (9, 14, 14), (8, 12.6, 12.6)], n=30, wave=.02, cap=(0, 0)); b.ribs(12, 15, .04, .7, 1.1, .8); b.band(.3, .5, k=14); b.hoop(.62, .8); [b.patch(.34, .56, 30 * i + 21, 30 * i + 39, .5, 'team' if i % 3 == 0 else 'paint3') for i in range(12)]
-    pool(a, 0, 0, 13, 8.4, n=22, h=5.4)
+    ore(a, 0, 0, 13, 8.0, n=48, h=7.)
     for i in range(8):
         q = 45 * i + 22.5; h = 53 if i % 2 else 43; c, s = math.cos(R(q)), math.sin(R(q))
         with a.at(20 * c, 20 * s, 0, rz=q): tusk(a, [(0, 0, 5), (6, 0, h * .34), (4.4, 0, h * .68), (-6, 0, h * .94), (-13, 0, h)], 2.7, .2, 'paint2' if i % 2 else 'paint', n=10, k=6); a.pipe([(-2.6, 0, 9), (3.4, 0, h * .34), (2.4, 0, h * .62)], .45, 'glowG', n=6, bend=5); a.light((-3, 0, 14), 'glowG', 1.4, 1.8); a.light((1, 0, h * .5), 'glowG', 1.2, 1.6)

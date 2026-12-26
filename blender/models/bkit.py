@@ -159,3 +159,12 @@ def roller(a, name, x, y, z, w, h, mat='paint2', trim='haz', slats=7, glow=None)
 def pit(a, x, y, w, h, d=8, mat='black', floor='conc2'):
     """dark opening in a front wall (front at y), so an open door shows depth"""
     a.box(w, .3, h, (x, y, 0), mat); a.box(w * .8, .1, h * .12, (x, y - .16, h * .86), 'glowW', hi=True); a.light((x, y - 1.6, h * .8), 'glowW', .8, 1.4)
+
+
+def ore(a, x, y, r, z, n=54, h=8.):
+    """harvested crystal heaped up in a tank: leaning six-sided columns over dark slurry, tall in the middle, low and flat at the rim"""
+    a.cyl(r, .3, (x, y, z), 'slurry', seg=28, cap=(0, 1))
+    for i in range(n):
+        k = math.sqrt((i + .5) / n); b = R(137.5 * i + a.rng.uniform(-16, 16)); q = r * .9 * k; s = (1.2 - .62 * k) * a.rng.uniform(.55, 1.3); w = r * a.rng.uniform(.055, .10); t = 6 + 40 * k * a.rng.uniform(.5, 1.2)
+        with a.at(x + q * math.cos(b), y + q * math.sin(b), z - .8, ry=t * math.cos(b), rx=-t * math.sin(b), rz=40 * i): a.lathe([(w, 0), (w * 1.12, h * s * .74), (0, h * s)], 6, mat='crystal', smooth=5)
+    for i in range(10): b = R(36 * i); a.light((x + r * .8 * math.cos(b), y + r * .8 * math.sin(b), z + 3), 'glowG', 1.2, 2)

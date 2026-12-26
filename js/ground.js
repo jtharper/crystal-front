@@ -138,7 +138,7 @@ function renderTerrain(){
   chasmInit();mesaInit();PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;const i=PLAZAS.length;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5]);if(i<4)GU.uGPl.value[i].set(cx,cy,dx/G_YARD)}
   for(let i=PLAZAS.length;i<4;i++)GU.uGPl.value[i].set(1e6,1e6,1);
   /* cracked yards around the large buildings of the towns */
-  const yards=BLOCKS.map(([x,y,w,h])=>[x-1,y-1,x+w+1,y+h+1]);PLAZAS.push(...yards);
+  ruinPlan();const yards=BLOCKS.map(([x,y,w,h])=>[x-1,y-1,x+w+1,y+h+1]);for(const [,k,x,z] of RUINS)if(/^n_(shops|flats|corner|gas)/.test(k))yards.push([x/T-1.35,z/T-1.35,x/T+1.35,z/T+1.35]);PLAZAS.push(...yards);
   const mask=f=>{const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=+f((y/K|0)*MW+(x/K|0));return a};
   const blur=(a,r,n)=>{const b=new Float32Array(N);for(let k=0;k<n;k++){
     for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=a[o+Math.max(0,Math.min(W-1,x))];for(let x=0;x<W;x++){b[o+x]=s/(2*r+1);s+=a[o+Math.min(W-1,x+r+1)]-a[o+Math.max(0,x-r)]}}

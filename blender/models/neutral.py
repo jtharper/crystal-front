@@ -1,4 +1,4 @@
-"""Neutral structures (crystal spike, radar tower) and the scenery of the maps: ruins, bunkers, wrecks, street furniture and city blocks."""
+"""Neutral structures (crystal spike, radar tower) and the scenery of the maps: bunkers, wrecks, bridges, street furniture (houses and city blocks: town.py)."""
 from cfart import *
 from bkit import *
 
@@ -111,9 +111,9 @@ def radar_n():
 
 
 # ---------------------------------------------------------------------------------------------------- ruins (one tile)
-def p_ruin_house():
-    """shelled two-storey house: half its roof left, one corner fallen in"""
-    a = Art('p_ruin_house', 1024, ex=.7, zdust=5); a.fac = 'n'; W, D, H = 11.4, 8.6, 15.4
+def _house(a):
+    """shelled two-storey house: half its roof left, one corner fallen in (23 by 17; town.py enlarges it)"""
+    W, D, H = 11.4, 8.6, 15.4
     wi = lambda *x: [(s, s + 2.6, z, z + 3.8) for s in x for z in (2.8, 9.8)]
     wall(a, (-W, -D), (W, -D), 1.0, jag(a, (0, H), (10, H), (13, 12.4), (17, 7.6), (2 * W, 3.0)), wi(2.2, 14.2) + [(8.4, 11.6, DEEP, 6.4), (8.6, 11.2, 9.8, 13.6)], glass='glass')
     wall(a, (W, -D), (W, D), 1.0, jag(a, (0, 3.0), (6, 4.6), (10, 10.4), (2 * D, 13)), wi(11), glass='glass')
@@ -127,29 +127,18 @@ def p_ruin_house():
         for k in range(3): x = 2.2 + 2.7 * k; a.pipe([(x, s * (D + .8), H - .3 - (k == 2) * 1.4), (x - .2, s * D * (.05 if k < 1 else .35), H + (6.1 if k < 1 else 4.0) - (k == 2) * 1.2)], .3, 'wood', n=4)
     a.pipe([(-W, 0, H + 6.2), (3, 0, H + 6.0)], .32, 'wood', n=4); a.box(2.6, 2.6, 9, (-6.4, 2.6, H + 1), 'brick', ch=.1); a.box(3.2, 3.2, .7, (-6.4, 2.6, H + 10), 'conc2', ch=.1); a.cyl(.7, 1.2, (-6.4, 2.6, H + 10.7), 'rust', seg=8)
     rubble(a, 7.4, -5.8, 7.4, 6.2, 3.6, 10, ('brick', 'plaster', 'conc2'), 4); rubble(a, 4, 3, 6.4, 4.6, 2.6, 5, ('brick', 'plaster'), 8); [a.pipe([(x, y, 1), (x + dx, y + dy, z)], .32, 'wood', n=4) for x, y, dx, dy, z in ((2, -10.8, 7, 5, 6.4), (13, -3, -8, 3.4, 7), (9, 3, -6, -4, 6.4))]
-    a.box(5, 1.8, .7, (-1.4, -9.8, -.1), 'conc'); a.box(4, 1.2, .7, (-1.4, -9.5, .6), 'conc'); a.soot((6, -2, 6), 11, .5); a.soot((-1.2, -9, 14), 4, .6); return a
+    a.box(5, 1.8, .7, (-1.4, -9.8, -.1), 'conc'); a.box(4, 1.2, .7, (-1.4, -9.5, .6), 'conc'); a.soot((6, -2, 6), 11, .5); a.soot((-1.2, -9, 14), 4, .6)
 
 
-def p_ruin_block():
-    """corner of a concrete building: slabs, pillars, hanging floors and rebar"""
-    a = Art('p_ruin_block', 1024, ex=.7, zdust=5); a.fac = 'n'; a.box(27, 24, .5 - DEEP, (0, 0, DEEP), 'conc2', ch=.2)
+def _block(a):
+    """corner of a concrete building: slabs, pillars, hanging floors and rebar (27 by 24; town.py enlarges it)"""
     F = [[(-12.6, -11), (6, -11), (8.4, -5), (12, -1.4), (12.6, 11), (-12.6, 11)], [(-12.6, -11), (-1, -11), (1.4, -4.6), (6.4, .4), (8, 11), (-12.6, 11)], [(-12.6, -4), (-5, -2.4), (-3.4, 3), (2, 11), (-12.6, 11)]]
     for i, f in enumerate(F): a.prism(f, 1.0, (0, 0, 7.6 + 7.6 * i), ax='z', mat='conc', ch=.12)
     for x, y, h in ((-11.4, -9.8, 23.4), (-3.4, -9.8, 15.2), (4.4, -9.8, 9.6), (-11.4, 0, 27), (-2.6, .4, 23), (6, .4, 13), (11.2, 1, 6), (-11.4, 9.8, 28), (-3, 9.8, 24.6), (5.4, 9.8, 17), (11.4, 9.8, 11)): a.box(1.5, 1.5, h, (x, y, 0), 'conc', ch=.1); rebar(a, [(x + .4 * i, y + .4 * j, h) for i in (-1, 1) for j in (-1, 1)], .09, 1.4) if h not in (23.4, 28) else None
     wall(a, (-12.2, 10.6), (-12.2, -10.6), .8, jag(a, (0, 28), (12, 26), (16, 22), (21.2, 21)), [(s, s + 4.4, z, z + 3.6) for s in (2, 8.4, 14.6) for z in (2.6, 10.4, 18.2)], 'plaster', glass='glass'); wall(a, (12.2, 10.6), (-12.2, 10.6), .8, jag(a, (0, 10), (6, 13), (10, 19), (15, 25), (24.4, 28)), [(s, s + 4.4, z, z + 3.6) for s in (3, 10, 17) for z in (2.6, 10.4, 18.2)], 'plaster', glass='glass')
     wall(a, (-12.2, -10.6), (4, -10.6), .8, jag(a, (0, 14), (6, 11), (10, 5), (16.2, 2.6)), [(2, 6, 2.6, 6.2), (9.6, 13.4, 2.6, 6.2)], 'plaster')
     a.prism([(-6, 0), (6, 0), (6.6, 5), (4, 8), (-3, 8.4), (-6.4, 5)], .9, (7.4, -5.4, 4.0), ax='z', mat='conc', rot=(14, 38, 20)); rubble(a, 8, -7, 8, 6.4, 3.4, 12, ('conc', 'conc2', 'plaster'), 5, 'conc2'); rubble(a, -4, -3, 6, 5, 1.8, 5, ('conc', 'conc2'), 6, 'conc2')
-    rebar(a, [(6.4, -10, 8.1), (7.4, -7.6, 8.1), (8.6, -4.6, 8.1), (10.6, -2.4, 8.1), (0, -9, 15.7), (.9, -6, 15.7), (3.4, -2.4, 15.7), (5.8, 0, 15.7), (-4.2, -1, 23.3), (-3.4, 3, 23.3), (-1, 6.8, 23.3)], .1, 2.4); a.soot((-2, -6, 12), 12, .45); return a
-
-
-def p_ruin_shop():
-    """collapsed shop: front wall with a torn awning, roof fallen in"""
-    a = Art('p_ruin_shop', 1024, ex=.7, zdust=5); a.fac = 'n'; W, D, H = 12.4, 9.4, 9.8; a.box(2 * W, 2 * D, .3, (0, 0, .1), 'dirt')
-    wall(a, (-W, -D), (W, -D), 1.0, jag(a, (0, H + 2), (15, H + 2), (18, H), (21, 5), (2 * W, 3)), [(2, 7.4, 1.6, 7), (9, 12, DEEP, 7), (13.6, 19, 1.6, 7)], 'plaster', glass='glass')
-    wall(a, (W, -D), (W, D), 1.0, jag(a, (0, 3), (5, 2.4), (9, 6), (2 * D, H)), [(11, 14, 3, 6.6)], 'brick'); wall(a, (W, D), (-W, D), 1.0, jag(a, (0, H), (9, H - 1), (13, 5.4), (17, 8), (2 * W, H)), [(4, 7, 3, 6.6), (18, 21, 3, 6.6)], 'brick'); wall(a, (-W, D), (-W, -D), 1.0, jag(a, (0, H), (2 * D, H + .8)), [(4, 7, 3, 6.6), (11, 14, 3, 6.6)], 'brick', glass='glass')
-    a.prism([(-W, -D), (-3, -D), (-5.4, -2), (-2.6, 3), (-6, D), (-W, D)], .8, (0, 0, H), ax='z', mat='roof'); a.prism([(-6, -7), (5, -6), (7, 2), (3.4, 7), (-5, 6)], .7, (2.4, .6, 5.2), ax='z', mat='roof', rot=(-9, 27, 8)); rubble(a, 6, 1.6, 6, 6.4, 2.6, 9, ('brick', 'conc2', 'plaster'), 3)
-    for x0, x1, m in ((-10.6, -4.8, 'red'), (1, 6.8, 'red')): a.loft([[(x, -D - .6, 8.2), (x, -D - 4.4, 6.6 - (x > 3) * 1.6), (x, -D - 4.4, 6.2 - (x > 3) * 1.6), (x, -D - .6, 7.8)] for x in (x0, (x0 + x1) / 2, x1)], m, smooth=20)
-    a.box(9, .5, 1.6, (-7.6, -D - .8, 9.2), 'paint2', ch=.1); a.text('MARKET', 1.3, (-7.6, -D - 1.08, 10), (90, 0, 0), 'white'); acunit(a, 4, 3.4, 2.4, (-8.4, 3.6, H + .8)); a.crate(2.6, 2.4, 2.2, (-10.4, -12.6, 0)); a.crate(2.2, 2.2, 2, (-7.4, -13, 0), rot=(0, 0, 20)); a.soot((3, 0, 7), 10, .55); return a
+    rebar(a, [(6.4, -10, 8.1), (7.4, -7.6, 8.1), (8.6, -4.6, 8.1), (10.6, -2.4, 8.1), (0, -9, 15.7), (.9, -6, 15.7), (3.4, -2.4, 15.7), (5.8, 0, 15.7), (-4.2, -1, 23.3), (-3.4, 3, 23.3), (-1, 6.8, 23.3)], .1, 2.4); a.soot((-2, -6, 12), 12, .45)
 
 
 def p_pillbox():
@@ -352,7 +341,7 @@ def p_fence():
     [a.pipe([(-16, -.5 - .5 * k, 9 + .4 * k), (16, -.5 - .5 * k, 8.8 + .4 * k)], .1, 'rust', n=3) for k in range(2)]; return a
 
 
-# ---------------------------------------------------------------------------------------------------- city blocks beyond the map edge
+# ---------------------------------------------------------------------------------------------------- factory hall
 def facade(a, x0, x1, z0, z1, nx, nz, w=.62, h=.56, lit=.06, broken=.16, bal=False, mat='glass'):
     """grid of windows on a wall frame"""
     dx, dz = (x1 - x0) / nx, (z1 - z0) / nz; g = a.rng
@@ -364,42 +353,6 @@ def facade(a, x0, x1, z0, z1, nx, nz, w=.62, h=.56, lit=.06, broken=.16, bal=Fal
                 if r > .5: a.box(dx * w, .22, .6, (x, z + dz * h * .1, 0), 'conc2')
                 if r < lit: a.light((x, z, 1.5), 'glowW', .5, .8)
                 if bal and i % 2 == 0: a.box(dx * .92, dz * .30, 2.6, (x, z - dz * h * .62, 0), 'plaster', ch=.1)
-
-
-def tower(a, x, y, w, d, h, nx, ny, nz, mat, z0=10, cut=None, **kw):
-    """high block with windows on all sides; cut = height of a shelled corner"""
-    P = rect(x - w / 2, x + w / 2, y - d / 2, y + d / 2); a.frus(P, P, -14, h, mat); a.box(w + 1.6, d + 1.6, 2, (x, y, z0 - 2.4), 'conc2', ch=.2)
-    for i, n in ((0, nx), (1, ny), (2, nx), (3, ny)):
-        fr, L = side(P, P, 0, h, i)
-        with a.frame(fr): facade(a, 2.4, L - 2.4, z0, h - 3, n, nz, **kw); facade(a, 3, L - 3, 1.2, z0 - 3.4, max(2, n // 2), 1, .8, .8, .12, .3)
-    parapet(a, P, h, 1.6, 2.2, 'conc2'); a.prism(inset(P, 1.6), .3, (0, 0, h), ax='z', mat='roof')
-
-
-def c_tower():
-    a = Art('c_tower', 1024, ex=1.4, zdust=14); a.fac = 'n'; tower(a, 0, 0, 54, 44, 112, 8, 6, 15, 'conc')
-    a.box(20, 16, 11, (-9, 6, 112), 'plaster', ch=.3); a.box(22, 18, 1.4, (-9, 6, 123), 'conc2', ch=.2); [acunit(a, 9, 8, 6, (15, y, 112.3)) for y in (-10, 4)]; a.truss((-9, 6, 124), (-9, 6, 146), 3, 3, 6, .4, 'red'); a.sph(1.1, (-9, 6, 147), 'glowR', 8); a.light((-9, 4, 147), 'glowR', 1.4, 2)
-    # shelled upper corner
-    a.hull([(27.6, -22.6, 113.6), (8, -22.8, 113.8), (27.8, -4, 113.8), (27.8, -22.8, 80), (15, -22.8, 96), (27.8, -11, 94)], 'char', ch=.3); a.soot((26, -20, 100), 26, .8); a.soot((-24, -22, 50), 12, .7); return a
-
-
-def c_flats():
-    a = Art('c_flats', 1024, ex=1.4, zdust=14); a.fac = 'n'; tower(a, 0, 0, 92, 34, 62, 14, 4, 8, 'plaster', bal=True); [a.box(9, 10, 7, (x, 4, 62), 'conc', ch=.2) for x in (-30, 0, 30)]; [acunit(a, 6, 5, 4, (x, -8, 62.3)) for x in (-40, -18, 14, 38)]; a.antenna(16, (-30, 4, 69), .3); a.antenna(11, (30, 6, 69), .3); tank_up(a, 4, 9, (14, 8, 62.3), 'rust', None); a.soot((30, -17, 34), 16, .8); a.soot((-14, -17, 52), 10, .7); return a
-
-
-def c_ruin():
-    """gutted office block, floors showing where the front has come down"""
-    a = Art('c_ruin', 1024, ex=1.4, zdust=14); a.fac = 'n'; g = a.rng; a.box(74, 48, 14.4, (0, 0, -14), 'conc2')
-    F = [[(-34, -22), (22, -22), (28, -8), (34, 2), (34, 22), (-34, 22)], [(-34, -22), (12, -22), (17, -12), (26, 0), (34, 22), (-34, 22)], [(-34, -22), (2, -22), (6, -12), (16, 2), (24, 22), (-34, 22)], [(-34, -22), (-10, -22), (-4, -8), (4, 4), (14, 22), (-34, 22)], [(-34, -20), (-20, -14), (-14, 0), (-2, 10), (2, 22), (-34, 22)]]
-    for i, f in enumerate(F): a.prism(f, 1.8, (0, 0, 11 * (i + 1) - 1.8), ax='z', mat='conc', ch=.2); [a.box(2.6, 2.6, 9.6, (x, y, 11 * i - .3), 'conc') for x in range(-30, 34, 15) for y in (-18, 0, 18) if i == 0 or inpoly(F[i - 1], x, y)]
-    wn = [(s, s + 7, z, z + 6) for s in (4, 15, 26, 37, 48, 59) for z in (3, 14, 25, 36, 47)]; wall(a, (34, 22.6), (-34, 22.6), 1.4, jag(a, (0, 14), (10, 30), (24, 40), (38, 54), (68, 58), amp=2), wn, 'plaster', glass='glass', step=5); wall(a, (-34.6, 22), (-34.6, -22), 1.4, jag(a, (0, 58), (24, 56), (34, 46), (44, 40), amp=2), [w for w in wn if w[1] < 42], 'plaster', glass='glass', step=5); wall(a, (-34, -22.6), (24, -22.6), 1.4, jag(a, (0, 42), (10, 36), (18, 22), (30, 12), (58, 5), amp=2), [w for w in wn if w[1] < 56], 'plaster', glass='glass', step=5)
-    rubble(a, 18, -20, 26, 14, 9, 18, ('conc', 'conc2', 'plaster'), 7, 'conc2', 6); a.prism([(-12, 0), (12, 0), (10, 14), (-9, 16)], 1.6, (16, -16, 13), ax='z', mat='conc', rot=(-34, 20, 0)); a.soot((-6, -20, 34), 24, .6); return a
-
-
-def inpoly(P, x, y):
-    c = False
-    for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1]):
-        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0: c = not c
-    return c
 
 
 def c_works():
@@ -414,4 +367,4 @@ def c_works():
     chimney(a, 4.4, 76, (-34, 32, -6), 'brick', 'white', 'char', bands=(.8, .9)); catwalk(a, [(28, -16, 37), (28, 20, 37)], 3); a.soot((-20, 0, 34), 18, .5); return a
 
 
-ALL = [spike_n, radar_n, p_bridge, p_quay, p_ruin_house, p_ruin_block, p_ruin_shop, p_pillbox, p_traps, p_fuel_depot, p_water_tower, p_wreck_tank, p_wreck_truck, p_wreck_cars, p_pole, p_lamp, p_barrier, p_container, p_drums, p_crates, p_fence, c_tower, c_flats, c_ruin, c_works]
+ALL = [spike_n, radar_n, p_bridge, p_quay, p_pillbox, p_traps, p_fuel_depot, p_water_tower, p_wreck_tank, p_wreck_truck, p_wreck_cars, p_pole, p_lamp, p_barrier, p_container, p_drums, p_crates, p_fence, c_works]

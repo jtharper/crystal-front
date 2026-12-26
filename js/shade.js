@@ -19,14 +19,14 @@ const NZ_TEX=(()=>{
     D[o+3]=by(1.15-cell(x,y,30,131)[0]*1.35)}
   const t=new THREE.DataTexture(D,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t})();
 /* uCfQ: 1 = these effects on (High, Medium), 0 = plain shading (Low). uCfHdr: extra brightness of glowing parts for bloom.
-   uCfPen: how fast the sun's shadows soften with distance. uCfWet: rain-soaked ground. uCfCaus: caustics on river beds.
+   uCfPen: how fast the sun's shadows soften with distance. uCfWet: rain-soaked ground. uCfSnw: snow lies on the towns. uCfCaus: caustics on river beds.
    uCfCl: shadows of clouds that drift over the land: where they are (x, y), how large (z), how dark (w, 0 = none). */
 const CFX={uNz:{value:NZ_TEX},uCfQ:{value:0},uCfHdr:{value:0},uCfPen:{value:0},uCfWet:{value:0},uCfCaus:{value:0},uCfT:{value:0},uCfCl:{value:new THREE.Vector4(0,0,1/1500,0)},
   /* uCfTb: where crystal grows (ground.js), uCfTbK: how strongly it lights what stands in it */
-  uCfTb:{value:null},uCfTbK:{value:0},uCfDirt:{value:new THREE.Vector3(.4,.35,.26)},uCfCov:{value:new THREE.Vector4(.4,.4,.3,0)},
+  uCfTb:{value:null},uCfTbK:{value:0},uCfDirt:{value:new THREE.Vector3(.4,.35,.26)},uCfSnw:{value:0},uCfCov:{value:new THREE.Vector4(.4,.4,.3,0)},
   /* light thrown by explosions and shots (fx.js): place and reach, colour, how many */
   uFxL:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uFxC:{value:[0,1,2,3].map(()=>new THREE.Vector3())},uFxN:{value:0}};
-const SHADE_PARS=`uniform sampler2D uNz,uCfTb;uniform float uCfTbK,uCfQ,uCfHdr,uCfWet,uCfCaus,uCfT;uniform vec3 uCfDirt;uniform vec4 uCfCov,uCfCl,uFxL[4];uniform vec3 uFxC[4];uniform float uFxN;
+const SHADE_PARS=`uniform sampler2D uNz,uCfTb;uniform float uCfTbK,uCfQ,uCfHdr,uCfWet,uCfCaus,uCfT,uCfSnw;uniform vec3 uCfDirt;uniform vec4 uCfCov,uCfCl,uFxL[4];uniform vec3 uFxC[4];uniform float uFxN;
 float cfCloud(vec2 p){vec2 q=p*uCfCl.z+uCfCl.xy;return 1.-uCfCl.w*smoothstep(.45,.68,texture2D(uNz,q).r*.68+texture2D(uNz,q.yx*2.3+uCfCl.xy*.6+.37).g*.32);}
 vec3 cfToView(vec3 d){return normalize((viewMatrix*vec4(d,0.)).xyz);}
 vec3 cfFlash(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<4;i++){if(float(i)>=uFxN)break;vec3 d=uFxL[i].xyz-p;float q=dot(d,d)/(uFxL[i].w*uFxL[i].w);if(q<1.){float a=1.-q;s+=uFxC[i]*a*a/(1.+9.*q)*(.3+.7*max(0.,dot(n,cfToView(normalize(d)))));}}return s;}
@@ -62,7 +62,13 @@ float cfSoft(sampler2D map,vec2 size,vec3 c){
   return s/16.;
 }
 `;
-  THREE.ShaderChunk[k]=(src.slice(0,at)+pcss+src.slice(at,m)+mark+'\n if(uCfPen>0.){shadow=cfSoft(shadowMap,shadowMapSize,shadowCoord.xyz);}else{'+src.slice(m+mark.length).replace(tail,'#endif\n}}\nreturn shadow;'))
+  THREE.ShaderChunk[k]=(src.slice(0,at)+pcss+src.slice(at,m)+mark+'\n if(uCfPen>0.){shadow=cfSoft(shadowMap,shadowMapSize,shadowCoord.xyz);}else{'+src.slice(m+mark.length).replace(tail,`#endif
+}}
+/* every block of two by two pixels shares its samples: four times as many, so wide soft edges have no grain */
+#if __VERSION__ >= 300
+ if(uCfPen>0.){vec2 cq=mod(floor(gl_FragCoord.xy),2.)-.5;shadow-=dFdx(shadow)*cq.x;shadow=clamp(shadow-dFdy(shadow)*cq.y,0.,1.);}
+#endif
+return shadow;`))
     .replace('#ifdef USE_SHADOWMAP','#ifdef USE_SHADOWMAP\nuniform float uCfPen;')})();
 /* crystal: like cloudy green glass. What one sees inside (clouds, bright cracks) shifts with the view; the light sits deep in the
    body and gathers in the points; edges catch a thin line of light. All of a field breathes slowly */
@@ -88,7 +94,7 @@ function crystalCompile(sh){cfCompile(sh);
 function shadeBiome(){const M=curMap,k=pickWx==='storm'?wxKind():'';
   CFX.uCfDirt.value.set(M.dirt[0]/255*.72,M.dirt[1]/255*.72,M.dirt[2]/255*.72);if(M.ice)CFX.uCfDirt.value.set(.62,.66,.72);
   if(M.ice)CFX.uCfCov.value.set(.86,.9,.96,.92);else if(M.dry)CFX.uCfCov.value.set(M.gb[0]/255*.85,M.gb[1]/255*.85,M.gb[2]/255*.85,.6);else CFX.uCfCov.value.set(M.moss[0]/255*1.05,M.moss[1]/255*1.05,M.moss[2]/255*.95,.6);
-  CFX.uCfWet.value=k==='rain'?1:0;
+  CFX.uCfWet.value=k==='rain'?1:0;CFX.uCfSnw.value=M.ice&&GFX!=='low'?1:0;
   /* clouds: large patches in clear weather, a torn cover in rain and snow, none in a sandstorm; faint in moonlight */
   const cl=CFX.uCfCl.value;cl.w=GFX==='low'?0:pickWx==='night'?.30:k==='sand'?0:k?.34:M.dry?.38:.46;
   CFX.uCfTbK.value=GFX==='low'||!CFX.uCfTb.value?0:pickWx==='night'?1.7:pickWx==='storm'?1.2:.85;MISTU.uK.value=GFX==='low'?0:pickWx==='night'?.30:.30;MISTU.uC.value.setRGB(...(pickWx==='night'?[.030,.20,.075]:pickWx==='storm'?[.10,.36,.17]:[.17,.52,.25]));

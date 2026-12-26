@@ -488,8 +488,9 @@ function syncFx(){
       bm.visible=true;bm.position.set((x0+f.x1)/2,(y0+y1)/2,(z0+f.y1)/2);bm.quaternion.setFromUnitVectors(_Y,_dir.normalize());
       const w=f.w*2.3*(1-k*.5),U=bm.material.uniforms;bm.scale.set(w,L,w);U.uC.value.set(f.col);U.uA.value=1-k*k;U.uH.value=postHDR?1.7:.55;continue}
     if(f.t==='ping'){
-      const r=getRing(ringPool,ri++);r.visible=true;r.material.color.set(f.col);r.material.opacity=(1-k)*.8;
-      const d=6+f.r*k*1.6;r.scale.set(d,1,d);r.position.set(f.x,gH(f.x,f.y)+3,f.y);continue;
+      if(f.order){selOrd.push([f.x,f.y,k,f.col]);continue}
+      const r=getRing(ringPool,ri++);r.visible=true;r.material.color.set(f.col);/* a unit under fire: only a hint, the battle speaks for itself */
+      const hit=f.col==='#ff5b44';r.material.opacity=(1-k)*(hit?.26:.8);const d=6+f.r*k*(hit?.7:1.6);r.scale.set(d,1,d);r.position.set(f.x,gH(f.x,f.y)+3,f.y);continue;
     }
     if(own&&FX_OWN[f.t]||vis[ti(f.x,f.y)]!==2)continue;
     const s=getSpr(si++),m=s.material;s.visible=true;
@@ -512,8 +513,8 @@ const phEl=$('#placeHint'),repHintEl=$('#repHint');let exitMk=null;
    so model textures are uploaded only once */
 let thRT=null;const thCache={};
 const whiteTex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat);whiteTex.needsUpdate=true;
-const thScene=new THREE.Scene();thScene.add(new THREE.HemisphereLight(0xdfe8ff,0x30302a,.95));
-{const a=new THREE.DirectionalLight(0xfff0d8,1.15);a.position.set(1.2,2,1.6);thScene.add(a);const b=new THREE.DirectionalLight(0x7fb6ff,.7);b.position.set(-1.5,1,-1.2);thScene.add(b)}
+const thScene=new THREE.Scene();thScene.add(new THREE.HemisphereLight(0xc4d2ec,0x2a221a,.34));
+{const a=new THREE.DirectionalLight(0xffe2b8,1.30);a.position.set(.35,1.5,1.9);thScene.add(a);const b=new THREE.DirectionalLight(0x8fbcff,1.05);b.position.set(-1.2,1.1,-1.7);thScene.add(b)}
 const thCam=new THREE.PerspectiveCamera(28,1,1,5000);
 function thumb(type,side,size){
   const key=type+':'+side+':'+size;if(thCache[key]!==undefined)return thCache[key];
@@ -526,20 +527,25 @@ function thumb(type,side,size){
     const dir=new THREE.Vector3(1.25,.95,1.1).normalize();
     thCam.position.copy(c).addScaledVector(dir,r/Math.sin(THREE.MathUtils.degToRad(14))*.95);thCam.lookAt(c);thCam.updateProjectionMatrix();
     thScene.add(g);const prev=CFU.value,pe=CFE.value;CFU.value=whiteTex;CFE.value=1;let url='';
-    try{url=thShot(size)}finally{CFU.value=prev;CFE.value=pe;thScene.remove(g);if(typeof artFree==='function')artFree(g)}
+    /* where it stands on the ground, for its shadow: the footprint, pushed away from the light */
+    const foot=[[box.min.x,box.min.z],[box.max.x,box.min.z],[box.max.x,box.max.z],[box.min.x,box.max.z]].map(([x,z])=>{const v=new THREE.Vector3(x-(box.max.y-box.min.y)*.16,box.min.y,z-(box.max.y-box.min.y)*.20);thCam.updateMatrixWorld();v.project(thCam);return [(v.x+1)/2,(1-v.y)/2]});
+    try{url=thShot(size,foot)}finally{CFU.value=prev;CFE.value=pe;thScene.remove(g);if(typeof artFree==='function')artFree(g)}
     return thCache[key]=url;
   }catch(err){return thCache[key]=''}
 }
-/* one picture of thScene at twice the size, scaled down for smooth edges */
-function thShot(size){
+/* one picture of thScene, drawn at twice the size and scaled down for smooth edges: the model fills it, with its shadow below it */
+function thShot(size,foot){
   const S=size*2,R=renderer;if(!thRT||thRT.width!==S){if(thRT)thRT.dispose();thRT=new THREE.WebGLRenderTarget(S,S,{format:THREE.RGBAFormat})}
   const k={rt:R.getRenderTarget(),tm:R.toneMapping,te:R.toneMappingExposure,cc:R.getClearColor(new THREE.Color()).getHex(),ca:R.getClearAlpha(),ac:R.autoClear,sm:R.shadowMap.autoUpdate},px=new Uint8Array(S*S*4);
-  try{R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.2;R.setClearColor(0,0);R.autoClear=true;R.shadowMap.autoUpdate=false;thScene.environment=scene.environment||null;
+  try{R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.92;R.setClearColor(0,0);R.autoClear=true;R.shadowMap.autoUpdate=false;thScene.environment=scene.environment||null;
     R.setRenderTarget(thRT);R.clear();R.render(thScene,thCam);R.readRenderTargetPixels(thRT,0,0,S,S,px)}
   finally{R.setRenderTarget(k.rt);R.toneMapping=k.tm;R.toneMappingExposure=k.te;R.setClearColor(k.cc,k.ca);R.autoClear=k.ac;R.shadowMap.autoUpdate=k.sm}
-  const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=a.height=S;b.width=b.height=size;
-  const x=a.getContext('2d'),im=x.createImageData(S,S);for(let y=0;y<S;y++)im.data.set(px.subarray((S-1-y)*S*4,(S-y)*S*4),y*S*4);x.putImageData(im,0,0);
-  const z=b.getContext('2d');z.imageSmoothingQuality='high';z.drawImage(a,0,0,size,size);return b.toDataURL('image/png');
+  const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=a.height=S;b.width=b.height=size;let x0=S,x1=0,y0=S,y1=0;
+  const x=a.getContext('2d'),im=x.createImageData(S,S);for(let y=0;y<S;y++){const r=(S-1-y)*S*4;im.data.set(px.subarray(r,r+S*4),y*S*4);for(let i=0;i<S;i++)if(px[r+i*4+3]>60){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;y1=y}}
+  x.putImageData(im,0,0);if(x1<x0)return '';
+  const f=Math.min(size*.95/(x1-x0+1),size*.91/(y1-y0+1),.94),ox=size/2-(x0+x1)/2*f,oy=(size-(y1-y0)*f)*.62-y0*f,z=b.getContext('2d');
+  z.shadowColor='rgba(0,0,0,.85)';z.shadowBlur=size*.055;z.shadowOffsetX=size*3;z.beginPath();foot.forEach(([u,v],i)=>z[i?'lineTo':'moveTo'](u*S*f+ox-size*3,v*S*f+oy));z.fill();z.shadowColor='transparent';
+  z.imageSmoothingQuality='high';z.drawImage(a,ox,oy,S*f,S*f);return b.toDataURL('image/png');
 }
 function applyThumbs(){for(const t in btn){const im=btn[t].querySelector('img');const u=thumb(t,skinOf(ME),180);if(u)im.src=u;
   btn[t].hidden=def(t).fac!=null&&sides[ME].fac!==def(t).fac;
@@ -552,7 +558,10 @@ void main(){vQ=position.xz*(aS.xy+5.);vS=aS.xy;vK=aP.w;vC=aC;vec4 mv=viewMatrix*
  /* a little closer to the camera than it is, so bumps in the ground do not cut it */
  vec4 z=projectionMatrix*vec4(mv.xy,mv.z+2.2,1.);gl_Position.z=z.z/z.w*gl_Position.w;}`;
 const SEL_FS=`varying vec2 vQ,vS;varying vec3 vC;varying float vK;
-void main(){float r=vK<.5?vS.x:2.5;vec2 q=abs(vQ)-vS+r;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r,px=fwidth(d),b;
+void main(){
+ if(vK>1.5){float k=vK-2.,e=1.-(1.-k)*(1.-k);vec2 q=abs(vQ);q=q.x>q.y?q:q.yx;float t=q.x-mix(vS.x*.62,vS.x*.10,e)-q.y*.92,px=fwidth(t),w=1.-smoothstep(4.6,4.6+px,q.y),a=smoothstep(-px,px,t)*(1.-smoothstep(3.6-px,3.6+px,t))*w,o=smoothstep(-1.3-px,-1.3,t)*(1.-smoothstep(4.9,4.9+px,t))*(1.-smoothstep(5.9,5.9+px,q.y));
+  float f=1.-smoothstep(.62,1.,k);gl_FragColor=vec4(mix(vec3(.01),vC*1.5,a),max(a,o*.55)*f);return;}
+ float r=vK<.5?vS.x:2.5;vec2 q=abs(vQ)-vS+r;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r,px=fwidth(d),b;
  /* b: 1 on the four arcs of a ring and on the corners of a building, 0 on the thin line between them */
  if(vK<.5){vec2 u=abs(normalize(vQ+1e-4));b=smoothstep(.50,.56,min(u.x,u.y));}
  else{vec2 u=vS-abs(vQ);float L=min(min(vS.x,vS.y)*.42,15.);b=1.-smoothstep(L-px,L+px,max(u.x,u.y));}
@@ -569,13 +578,16 @@ function selRoom(n){
 }
 function selMark(kind,x,y,z,hw,hh,col){
   const i=selN++,q=Math.min(hw,14)*.8;let a=0,b=0;
-  if(!kind){a=(gH(x+q,z)-gH(x-q,z))/(2*q);b=(gH(x,z+q)-gH(x,z-q))/(2*q);if(Math.abs(a)>.9)a=0;if(Math.abs(b)>.9)b=0}
+  if(!kind||kind>=2){a=(gH(x+q,z)-gH(x-q,z))/(2*q);b=(gH(x,z+q)-gH(x,z-q))/(2*q);if(Math.abs(a)>.9)a=0;if(Math.abs(b)>.9)b=0}
   selA.aP.setXYZW(i,x,y,z,kind);selA.aS.setXYZW(i,hw,hh,a,b);selA.aC.setXYZ(i,col[0],col[1],col[2]);
 }
 /* the ring is as wide as the hull is long; a squad stands inside it */
 const selR=e=>{const d=UDEF[e.type];return d.armor==='inf'?d.r+3.5:d.r*2.3};
+/* orders just given: [x, y, how far, colour], filled by syncFx */
+let selOrd=[];
 function syncSel(){
-  selN=0;selRoom(sel.length);
+  selN=0;selRoom(sel.length+selOrd.length);
+  for(const [x,y,k,c] of selOrd)selMark(2+Math.min(.99,k),x,gH(x,y)+1.4,y,17,17,fxCol(c));selOrd.length=0;
   for(const e of sel){
     if(e.dead||!seenBy0(e))continue;const r=ents.get(e.id);
     if(e.k==='u'){const R=selR(e),gy=gH(e.x,e.y);selMark(0,e.x,e.air?(r?r.g.position.y:gy)+2:Math.max(gy,r&&!r.sq?r.g.position.y-.8:gy)+.7,e.y,R,R,SEL_RGB.own)}
@@ -732,10 +744,20 @@ function draw(){
   updWeather(state==='menu'?Math.min(.05,fdt||.016):fdt);CFX.uCfT.value+=fdt;{const c=CFX.uCfCl.value;c.x-=fdt*.0075;c.y+=fdt*.0034}if(waterAnim)WTU.uWTime.value+=fdt;
   if(state==='menu'){yaw+=fdt*.05;updateCamera();syncEntities();cullTick();shadowTick();reflectTick();renderScene();ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);return}
   updateCamera();syncEntities();syncProj();syncFx();syncSel();syncRange();syncGhost();
-  cvs.style.cursor=place?'copy':mode==='amove'?'crosshair':mode==='repair'||mode==='sell'?'pointer':'default';
+  curTick();
   cullTick();shadowTick();reflectTick();renderScene();
   drawOverlay();if(fcount%3===0)drawMini();
 }
+/* the ground of the radar is the battlefield photographed from above (the picture of the lobby, tex/maps), darker than it is, so that everything on it
+   stands out. The small relief of miniTerrain (ground.js) stands in until it is loaded */
+let mmPhoto=null;
+function radarPhoto(){const D=mmTerrain,im=new Image();mmPhoto=null;im.onload=()=>{if(mmTerrain!==D)return;const n=TOUCH?384:704,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,n,n);
+  g.globalCompositeOperation='multiply';g.fillStyle='#a2abb0';g.fillRect(0,0,n,n);mmPhoto=c};im.src=mapImage(MAPS.indexOf(curMap))}
+/* crystals on the radar: bright where they stand, bare earth where a field is mined out */
+let mmCry=null,mmCryN=0;
+function radarCrystals(){if(!mmCry||mmCry.width!==MW){mmCry=document.createElement('canvas');mmCry.width=mmCry.height=MW;mmCryN=0}if(mmCryN++%12)return mmCry;const g=mmCry.getContext('2d'),im=g.createImageData(MW,MH),d=im.data;
+  for(let i=0;i<MW*MH;i++)if(cryMax[i]>0){const a=cryMem[i],o=i*4;if(a>0){d[o]=34;d[o+1]=226;d[o+2]=84;d[o+3]=120+90*Math.min(1,a/600)}else if(mmPhoto){d[o]=58;d[o+1]=50;d[o+2]=38;d[o+3]=190}}
+  g.putImageData(im,0,0);return mmCry}
 function drawMini(){
   const S=mm.width/MW,q=DESK?mm.width/320:1; /* q: dots, lines and signs grow with the radar */
   {const r=sides[ME].low?0:Math.round(yaw/(Math.PI/2))*(Math.PI/2);if(r!==mmRot){mmRot=r;mm.style.transform=`rotate(${r}rad)`}}
@@ -748,10 +770,9 @@ function drawMini(){
     if(((performance.now()/450)|0)%2===0){mx.fillStyle='#ff6a50';mx.font=`700 ${18*q}px Rajdhani,Arial Narrow,sans-serif`;mx.textAlign='center';mx.fillText('LOW POWER',cx,cy+56*q)}
     return;
   }
-  mx.imageSmoothingEnabled=DESK;mx.drawImage(mmTerrain,0,0,mm.width,mm.height);
-  for(let i=0;i<MW*MH;i++)if(cryMem[i]>0){mx.fillStyle='#2ea34c';mx.fillRect((i%MW)*S,((i/MW)|0)*S,S,S)}
-  for(const b of blds)if(b.side===ME){mx.fillStyle=TCOL(ME);mx.fillRect(b.tx*S,b.ty*S,b.w*S,b.h*S)}
-  for(const m of memB.values()){mx.fillStyle=TCOL(m.side);mx.fillRect(m.tx*S,m.ty*S,m.w*S,m.h*S)}
+  mx.imageSmoothingEnabled=DESK||!!mmPhoto;mx.drawImage(mmPhoto||mmTerrain,0,0,mm.width,mm.height);mx.imageSmoothingEnabled=true;mx.drawImage(radarCrystals(),0,0,mm.width,mm.height);
+  const bld=(b,sd)=>{mx.fillStyle='rgba(0,0,0,.65)';mx.fillRect(b.tx*S-q,b.ty*S-q,b.w*S+2*q,b.h*S+2*q);mx.fillStyle=TCOL(sd);mx.fillRect(b.tx*S,b.ty*S,b.w*S,b.h*S)};
+  for(const b of blds)if(b.side===ME)bld(b,ME);for(const m of memB.values())bld(m,m.side);
   /* a dark rim keeps units visible on the crystals, for a green player too */
   for(const u of units)if(seenBy0(u)){const x=u.x/T*S,y=u.y/T*S;mx.fillStyle='rgba(0,0,0,.6)';mx.fillRect(x-2*q,y-2*q,5*q,5*q);mx.fillStyle=TCOL(u.side);mx.fillRect(x-q,y-q,3*q,3*q)}
   mx.imageSmoothingEnabled=true;mx.drawImage(fogC,0,0,mm.width,mm.height);

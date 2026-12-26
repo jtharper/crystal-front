@@ -5,8 +5,8 @@ const TOUCH=matchMedia('(hover:none) and (pointer:coarse)').matches;
 /* desktop layout: any window with a mouse, unless it is as small as a phone. UIS and MIS enlarge the interface of a match and the
    menus with the window, so that they cover the same share of a small laptop and of a 4K monitor (all three set in resize) */
 let DESK=false,UIS=1,MIS=1;
-/* the command sidebar is 300 interface pixels wide (--sw in style.css) */
-const sideW=()=>DESK?Math.round(300*UIS):0;
+/* the command sidebar is 314 interface pixels wide (--sw in style.css) */
+const sideW=()=>DESK?Math.round(314*UIS):0;
 /* camera distance: closest, farthest, at the start of a match. 325 shows about as much of the battlefield as Kane's Wrath does */
 const ZMIN=140,zMax=()=>DESK?950:760,zDef=()=>DESK?325:380;
 if(TOUCH)document.body.classList.add('touch');

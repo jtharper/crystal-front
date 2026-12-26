@@ -107,9 +107,7 @@ def refinery_s():
     acunit(a, 9, 8, 3, (-26, 23.6, 28.1), name='fan', mat='gun'); acunit(a, 9, 8, 3, (-14, 23.6, 28.1), mat='gun')
     # vat gripped by claws
     vx, vy, vr = 13.5, -9.5, 14.0
-    a.lathe([(vr + 2.6, DEEP), (vr + 1.6, 3), (vr - 1.2, 6), (vr - .6, 14), (vr + .9, 17.4), (vr + .9, 19.4), (vr - 1.4, 19.4), (vr - 1.8, 15.8)], 18, (vx, vy, 0), mat='paint', smooth=25); a.cyl(vr - 1.7, .3, (vx, vy, 15.6), 'crystal', seg=18, cap=(0, 1)); a.tube(vr + 1.1, vr - 1, 1.2, (vx, vy, 17.0), 'team', seg=18)
-    for i in range(7): b = R(51 * i + 8); q = vr * (.3 if i % 2 else .6); a.cyl(1.6, 4.6, (vx + q * math.cos(b), vy + q * math.sin(b), 15.4), 'crystal', seg=6, r2=.3, rot=(12 * math.sin(b), -12 * math.cos(b), 30 * i), smooth=5)
-    for i in range(10): b = R(36 * i); a.light((vx + (vr - 4) * math.cos(b), vy + (vr - 4) * math.sin(b), 17.8), 'glowG', 1.4, 2)
+    a.lathe([(vr + 2.6, DEEP), (vr + 1.6, 3), (vr - 1.2, 6), (vr - .6, 14), (vr + .9, 17.4), (vr + .9, 19.4), (vr - 1.4, 19.4), (vr - 1.8, 15.8)], 18, (vx, vy, 0), mat='paint', smooth=25); ore(a, vx, vy, vr - 1.7, 14.8); a.tube(vr + 1.1, vr - 1, 1.2, (vx, vy, 17.0), 'team', seg=18)
     for i in range(6): claw(a, (vx + (vr + 1.6) * math.cos(R(60 * i + 30)), vy + (vr + 1.6) * math.sin(R(60 * i + 30)), 0), 29, w=4.4, t=3.4, rz=60 * i + 30, bend=.7, out=.7, glow=False)
     a.point('vat', (vx, vy, 16)); a.duct([(13.5, 4.6, 9), (13.5, 13.6, 9), (3, 21, 12)], 2.0, 'rust')
     # stacks, spiked silo and pump house

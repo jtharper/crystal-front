@@ -34,7 +34,7 @@ function newWorld0(sd0,facs,opt){
   for(let c=0;c<4;c++){const [x,y]=cornerBox(c,sp0[0],sp0[1],2,2),p=free4(x,y)?[x,y]:spot(x,y);if(p)addBld('spike',-1,p[0],p[1],0)}
   for(const [x,y] of LY.radars||[[MW/2-1,17]]){const p=spot(x,y);if(!p)continue;addBld('radar',-1,p[0],p[1],0);
     const [mx,my]=cornerBox(1,p[0],p[1],2,2);if(!LY.radarOnce&&(mx!==p[0]||my!==p[1])&&[0,1,2,3].every(k=>{const i=(my+(k>>1))*MW+mx+(k&1);return !ter[i]&&!occ[i]&&!(cry[i]>0)}))addBld('radar',-1,mx,my,0)}
-  vis=new Uint8Array(MW*MH);visT=new Float32Array(MW*MH).fill(-1e9);cryMem=cry.slice();cryMax=cry.slice();cryIdle=new Float32Array(MW*MH);memB.clear();
+  vis=new Uint8Array(MW*MH);visT=new Float32Array(MW*MH).fill(-1e9);cryMem=cry.slice();cryMax=cry.slice();mmCryN=0;radarPhoto();cryIdle=new Float32Array(MW*MH);memB.clear();
   if(!fogC||fogC.width!==MW){fogC=document.createElement('canvas');fogC.width=MW;fogC.height=MH;fogX=fogC.getContext('2d');fogImg=fogX.createImageData(MW,MH)}
 }
 let menuSeed=0;
@@ -103,7 +103,7 @@ function startGame(dk,cfg,res){
   document.body.classList.remove('menu');
   diffKey=dk;SANDBOX=!cfg&&pickMode==='sandbox';document.body.classList.toggle('sandbox',SANDBOX);
   const L=cfg||res||lobbyResolve();newWorld(L.seed!=null?L.seed:(Date.now()^0x5bd1e995),L.facs,L);
-  document.documentElement.style.setProperty('--tc',TCOL(ME));applyThumbs();
+  document.documentElement.style.setProperty('--tc',TCOL(ME));uiSkin(sides[ME].fac);applyThumbs();
   {const im=$('#hudEmb');im.src=emblemURL(sides[ME].fac,sides[ME].col);im.alt=FACTIONS[sides[ME].fac].name;im.hidden=false}
   for(const b of blds)if(b.side!==ME)remember(b);showPanel(null);
   SIMIN++;try{aiInit()}finally{SIMIN--}state='play';CFE.value=.42;simTick=0;simAcc=0;

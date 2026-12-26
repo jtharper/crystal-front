@@ -19,6 +19,7 @@ function matchAsk(M,facs){for(const f of new Set(facs))artNeed(f);groundNeed(M);
 /* M: the map; L: {facs,cols,corners,names,diffs} as in startGame; fn starts the match; o.online: no way back */
 function loadMatch(M,L,fn,o){
   o=o||{};const id=++LOADING.id,E=$('#loadScr'),bar=$('#ldBar'),need=matchNeeds(M,L.facs),W=WEATHER.find(w=>w[0]===(o.wx||pickWx)),N=mapSize(M),B=basesFor(N),esc=s=>String(s).replace(/[<&]/g,'');
+  if(DESK)for(const im of uiFrames(L.facs[o.online?NET.slot:0]))need.push(()=>im.complete);
   LOADING.on=true;LOADING.t0=LOADING.moved=performance.now();LOADING.at=-1;clearTimeout(LOADING.hide);
   const me=o.online?NET.slot:0,name=k=>L.names&&L.names[k]?L.names[k]:k===me?LOBBY.name||'Commander':'Computer',c=k=>COLORS[L.cols[k]].col;
   E.style.setProperty('--acc',COLORS[L.cols[me]].ui?'#'+new THREE.Color(COLORS[L.cols[me]].ui).getHexString():c(me));

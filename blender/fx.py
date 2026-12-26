@@ -174,17 +174,17 @@ def hit(N, size):
     return blast(N, size, seed=14, jets=34, reach=1.5, grow=1.0, churn=18., cool=2.4, soot=.45, glow=.16, tend=.62, core=.13, z0=.42, half=1.05, ce=.62)
 
 
-def muzzle(N, size, seed=9, v=5.5, L=.95, cool=9.):
+def muzzle(N, size, seed=9, v=8.5, L=.95, cool=9.):
     """burning gas leaves a barrel at the left edge: a ragged cone, and short lobes from the muzzle brake. Seen level, from the side"""
     g = Gas(N, N, seed); rs = np.random.RandomState(seed + 3); n, n2 = g.noise(.06 * N, .24 * N, seed + 6), g.noise(.020 * N, .075 * N, seed + 7); X = [np.ascontiguousarray(q) for q in np.broadcast_arrays(g.x + .84, g.y, g.z - 1.)]; s = np.clip(X[0] / L, 0, 1); q = np.sqrt(X[1] ** 2 + X[2] ** 2)
-    R = .030 + .16 * s ** .75 * (1 - s) ** .45; B = np.clip(.5 - (q - R * (1 + .55 * n + .45 * n2)) * N / 3.5, 0, 1) * (X[0] > 0) * (X[0] < L) * np.clip(.55 + .8 * n2 + .3 * (1 - q / (R + .01)), 0, 1.3); k = (B > 0) * N * v * np.clip(1 + .5 * n + .35 * n2, .1, 2.6)
-    vr = k * .55 * (q / (R + .02)); V = [k * (.35 + 1.5 * s) * (1 - .55 * np.clip(q / (R + .02), 0, 1)), vr * X[1] / (q + .01), vr * X[2] / (q + .01)]
+    R = .030 + .118 * s ** .62 * (1 - s) ** .60; B = np.clip(.5 - (q - R * (1 + (.12 + .60 * s) * n + (.10 + .52 * s) * n2)) * N / 3.5, 0, 1) * (X[0] > 0) * (X[0] < L) * np.clip(1.05 - .35 * s + (.25 + .65 * s) * n2 + .3 * (1 - q / (R + .01)), 0, 1.35); k = (B > 0) * N * v * np.clip(1 + .5 * n + .35 * n2, .1, 2.6)
+    vr = k * .55 * (q / (R + .02)); V = [k * (.75 + .70 * s) * (1 - .55 * np.clip(q / (R + .02), 0, 1)), vr * X[1] / (q + .01), vr * X[2] / (q + .01)]
     for i in range(6):
-        a = i * np.pi / 3 + rs.rand() * .5; d = np.array([-.28 + .25 * rs.rand(), np.cos(a), np.sin(a)]); d /= np.linalg.norm(d); l = rs.uniform(.20, .38); t, m = capsule(X, (.03, 0, 0), d, l); b = np.clip(.5 - (m - .040 * (1.1 - t / l * .6) * (1 + .6 * n2)) * N / 3.2, 0, 1); o = b * (b >= B * .6)
+        a = i * np.pi / 3 + rs.rand() * .5; d = np.array([-.28 + .25 * rs.rand(), np.cos(a), np.sin(a)]); d /= np.linalg.norm(d); l = rs.uniform(.12, .23); t, m = capsule(X, (.03, 0, 0), d, l); b = np.clip(.5 - (m - .028 * (1.1 - t / l * .6) * (1 + .6 * n2)) * N / 3.2, 0, 1); o = b * (b >= B * .6)
         V = [e * (1 - o) + o * c * v * N * (.3 + .9 * t / l) for e, c in zip(V, d)]; B = np.maximum(B, b * np.clip(.6 + .6 * n2, 0, 1.2))
     g.f, g.T, g.s = B.astype(F), (B * .8).astype(F), (B * .32).astype(F); g.u, g.v, g.w = [np.ascontiguousarray(e).astype(F) for e in V]; A, C = g.curl(.020 * N, .075 * N, seed + 16), g.curl(.05 * N, .18 * N, seed + 26); mix = n2 * .7 + n * .6; fr, t, dt, it, times = [], 0., 1 / 330., 0, [.004 + .26 * (i / 35) ** 1.35 for i in range(36)]
     while len(fr) < 36:
-        g.f = np.maximum(g.f, 0); b = np.minimum(g.f, F(dt * 24) * (.3 + .7 * g.f) * (g.f > .002)).astype(F); g.f -= b; g.T += b * 2.9; g.s += b * F(.42) * np.clip(1.3 - .6 * mix, .3, 3); D = (b * np.clip(1 + .8 * mix, 0, 3) * F(1.2 / dt)).astype(F)
+        g.f = np.maximum(g.f, 0); b = np.minimum(g.f, F(dt * 24) * (.3 + .7 * g.f) * (g.f > .002)).astype(F); g.f -= b; g.T += b * 2.9; g.s += b * F(.42) * np.clip(1.3 - .6 * mix, .3, 3); D = (b * np.clip(1 + .8 * mix, 0, 3) * F(.50 / dt)).astype(F)
         hot = np.minimum(g.T, 1.2) * F(dt * N); a1, a2 = F(30 * np.exp(-t * 9) + 3), F(18 * np.exp(-t * 7) + 2); sh = int(t * N * 1.5)
         for U, P, Q in zip((g.u, g.v, g.w), A, C): U += hot * a1 * np.roll(P, sh, 0) + hot * a2 * np.roll(Q, sh, 0)
         mix = g.move(mix.astype(F), dt); g.step(dt, .4, -.2, .4, D, 4.5)
