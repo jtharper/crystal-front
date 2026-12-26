@@ -29,6 +29,10 @@ for (const [i, key] of maps.entries()) {
   const url = await pg.evaluate(() => {
     __cf.draw();                                                    // builds what appears on the first frame
     for (const [, r] of ents) if (r.e.side >= 0) r.g.visible = false; // no players yet
+    for (const b of BATCH) {                                        // the scenery of the whole map, not only what the game camera sees
+      const I = b.im, up = (a, v) => { a.array.set(v); a.updateRange.offset = 0; a.updateRange.count = -1; a.needsUpdate = true; };
+      up(I.instanceMatrix, b.M); if (b.C) up(I.instanceColor, b.C); I.count = b.n; I.visible = true;
+    }
     const S = MW * T, n = 1536, c = new THREE.OrthographicCamera(-S / 2, S / 2, S / 2, -S / 2, 10, 4000);
     c.position.set(S / 2, 2000, S / 2); c.up.set(0, 0, -1); c.lookAt(S / 2, 0, S / 2); c.updateMatrixWorld(true);
     const q = sun.shadow.camera; Object.assign(q, { left: -S * .8, right: S * .8, top: S * .8, bottom: -S * .8, near: 50, far: 9000 }); q.updateProjectionMatrix();

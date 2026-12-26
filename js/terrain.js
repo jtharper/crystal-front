@@ -2,7 +2,9 @@
 /* ---------- terrain height ---------- */
 let hmap=null,HILLS=[],BRIDGES=[];
 /* walkable height: the ground, or a bridge deck where one spans water */
-function deckAt(x,z){let best=-1e9;for(const b of BRIDGES){const px=x-b.ax,pz=z-b.az,t=(px*b.dx+pz*b.dz)/b.len;if(t<-.02||t>1.02)continue;
+/* a landing stage: how far it reaches beyond the end of its bridge and back under it, half its width, height */
+const QUAY=[22,84,106,.35];
+function deckAt(x,z){let best=-1e9;for(const b of BRIDGES){const px=x-b.ax,pz=z-b.az,t=(px*b.dx+pz*b.dz)/b.len;if(b.quay){const u=(t-1)*b.len;if(u<QUAY[0]&&u>-QUAY[1]&&Math.abs(px*b.dz-pz*b.dx)<QUAY[2])best=Math.max(best,QUAY[3])}if(t<-.02||t>1.02)continue;
   if(Math.abs(px*b.dz-pz*b.dx)>b.hw+6)continue;best=Math.max(best,b.yAt(Math.max(0,Math.min(1,t))))}return best}
 const gH=(x,z)=>BRIDGES.length?Math.max(hAt(x,z),deckAt(x,z)):hAt(x,z);
 /* high ground: standing well above a target extends weapon range */

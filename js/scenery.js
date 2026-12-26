@@ -65,7 +65,7 @@ function stoneMat(A,lip){
   if(G2()){const f=m.onBeforeCompile;m.onBeforeCompile=sh=>{f(sh);sh.fragmentShader=sh.fragmentShader.replace('void main() {',STONE_GC+'void main() {')}}
   m.customProgramCacheKey=()=>'stone';return m}
 /* lists of placements by part name -> instanced meshes */
-function stonePut(key,by,o){const A=ART.m[key];if(!A)return [];const m=stoneMat(A,key==='m_cliffs'),out=[];for(const p of A.parts)if(by[p.name]&&by[p.name].length)out.push([instBatch(p.geo,m,by[p.name],o),by[p.name]]);return out}
+function stonePut(key,by,o){const A=ART.m[key];if(!A)return [];const m=stoneMat(A,key!=='m_rocks'),out=[];for(const p of A.parts)if(by[p.name]&&by[p.name].length)out.push([instBatch(p.geo,m,by[p.name],o),by[p.name]]);return out}
 const scAt=(x,y,z,ry,sx,sy,sz,rx,rz)=>new THREE.Matrix4().compose(_p.set(x,y,z),_q.setFromEuler(_e.set(rx||0,ry,rz||0)),_s.set(sx,sy==null?sx:sy,sz==null?sx:sz));
 const scTone=(a,b)=>{const v=a+sr()*(b-a),w=(sr()-.5)*.05;return new THREE.Color(v*(1+w),v,v*(1-w))};
 const lowG=(x,z,r)=>{let h=1e9;for(const [a,b] of [[0,0],[-r,-r],[r,-r],[-r,r],[r,r]]){const X=x+a,Z=z+b;h=Math.min(h,outDist(X,Z)>.01?outH(X,Z):hAt(X,Z))}return h};
@@ -75,25 +75,47 @@ function artScatter(key,list,o){const A=ART.m[key],out=[];if(!A||!list.length)re
 function artParts(key,by,o){const A=ART.m[key];if(!A)return false;const m=artMat(key,-1);for(const p of A.parts)if(by[p.name]&&by[p.name].length)instBatch(p.geo,m,by[p.name],Object.assign({cast:true},o));return true}
 /* bridges: steel trusses along the middle, plain rails near the banks, piers below, an abutment at each end */
 function artBridges(){
-  if(!ART.m.p_bridge)return false;const by={seg:[],low:[],post:[],pier:[],end:[]},E=new THREE.Euler(0,0,0,'YZX'),mt=(p,yaw,pit,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(...p),new THREE.Quaternion().setFromEuler(E.set(0,yaw,pit)),new THREE.Vector3(sx,sy,sz));
-  for(const b of BRIDGES){const yaw=-Math.atan2(b.dz,b.dx),n=Math.max(4,Math.round(b.len/32)),l=b.len/n,w=b.w/72,P=t=>[b.ax+b.dx*b.len*t,b.yAt(t),b.az+b.dz*b.len*t],k0=n>6?2:1;
+  if(!ART.m.p_bridge)return false;const by={seg:[],low:[],post:[],pier:[],end:[]},qy=[],E=new THREE.Euler(0,0,0,'YZX'),mt=(p,yaw,pit,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(...p),new THREE.Quaternion().setFromEuler(E.set(0,yaw,pit)),new THREE.Vector3(sx,sy,sz));
+  for(const b of BRIDGES){const yaw=-Math.atan2(b.dz,b.dx),n=Math.max(4,Math.round(b.vis/32)),l=b.vis/n,w=b.w/72,P=t=>[b.ax+b.dx*b.vis*t,b.yAt(t*b.vis/b.len),b.az+b.dz*b.vis*t],k0=n>6?2:1;
     for(let i=0;i<n;i++){const a=P(i/n),c=P((i+1)/n),pit=Math.atan2(c[1]-a[1],l),L=Math.hypot(l,c[1]-a[1])+.3,mid=i>=k0&&i<n-k0;by[mid?'seg':'low'].push({m:mt([(a[0]+c[0])/2,(a[1]+c[1])/2+.06,(a[2]+c[2])/2],yaw+(i&1)*Math.PI,i&1?-pit:pit,L/32,1,w)});
       if(i===k0-1)by.post.push({m:mt([a[0]+b.dx*l*.5,(a[1]+c[1])/2,a[2]+b.dz*l*.5],yaw,pit,l*.5/16,1,w)});if(i===n-k0)by.post.push({m:mt([a[0]+b.dx*l*.5,(a[1]+c[1])/2,a[2]+b.dz*l*.5],yaw+Math.PI,-pit,l*.5/16,1,w)});
       if(i>=k0&&i<=n-k0&&((i-k0)%2===0||i===n-k0))by.pier.push({m:mt(a,yaw,0,1,curMap.chasm?3.4:1,w)})}
-    by.end.push({m:mt(P(0),yaw,0,1,1,w)});by.end.push({m:mt(P(1),yaw+Math.PI,0,1,1,w)})}
-  return artParts('p_bridge',by)}
+    by.end.push({m:mt(P(0),yaw,0,1,1,w)});by.end.push({m:mt(P(1),yaw+Math.PI,0,1,1,w)});
+    if(b.quay)qy.push({m:mt([b.bx,QUAY[3],b.bz],yaw+Math.PI,0,1,1,1)})}
+  artScatter('p_quay',qy);return artParts('p_bridge',by)}
 /* ---- loading ---- */
-const scnKeys=M=>['m_rocks','m_cliffs',...SCN_RUIN.map(a=>a[0]),...SCN_SMALL,...SCN_WRECK.map(a=>a[0]),...(GFX==='low'?[]:SCN_CITY.map(a=>a[0])),M.dry||M.ice?'p_pole':'p_lamp','p_bridge'].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
+const scnKeys=M=>['m_rocks','m_cliffs','m_mesa',...SCN_RUIN.map(a=>a[0]),...SCN_SMALL,...SCN_WRECK.map(a=>a[0]),...(GFX==='low'?[]:SCN_CITY.map(a=>a[0])),M.dry||M.ice?'p_pole':'p_lamp','p_bridge',...(M.key==='lake'?['p_quay']:[])].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
 const scnReady=M=>{M=M||curMap;return (DCL.c||DCL.bad)&&scnKeys(M).every(k=>ART.m[k]||ART.failed[k])&&scnPlants(M).every(k=>PLANT.m[k])};
 let scnMiss=false;
 function scnNeed(M){return Promise.all([...scnKeys(M).map(k=>artLoad(k)),...scnPlants(M).map(plantLoad),decalLoad()]).then(()=>{if(scnMiss&&world&&curMap===M)build3D()})}
 /* ---- rocks and cliffs ---- */
+/* closed lines at distance lv inside the edge of the table mountains; the mountain lies on the right-hand side */
+function mesaEdge(lv){
+  const {d,W,H}=MESA,next=new Map(),E=[[],[[0,3]],[[1,0]],[[1,3]],[[2,1]],[[0,3],[2,1]],[[2,0]],[[2,3]],[[3,2]],[[0,2]],[[1,0],[3,2]],[[1,2]],[[3,1]],[[0,1]],[[3,0]],[]];
+  const key=(i,j,e)=>e===0?(j*W+i)*2:e===2?((j+1)*W+i)*2:e===3?(j*W+i)*2+1:(j*W+i+1)*2+1;
+  for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const o=j*W+i,m=(d[o]>lv?1:0)|(d[o+1]>lv?2:0)|(d[o+W+1]>lv?4:0)|(d[o+W]>lv?8:0);if(m&&m<15)for(const [a,b] of E[m])next.set(key(i,j,a),key(i,j,b))}
+  const at=k=>{const o=k>>1,i=o%W,j=o/W|0,v=k&1,p=o+(v?W:1),t=(lv-d[o])/(d[p]-d[o]);return [(i+.5+(v?0:t))*8,(j+.5+(v?t:0))*8]},out=[];
+  while(next.size){const L=[];let k=next.keys().next().value;while(next.has(k)){const n=next.get(k);next.delete(k);L.push(at(k));k=n}if(L.length>7)out.push(L)}return out}
+/* pieces of wall along a closed line, one every 50 units, shorter ones where it turns. put(x, z, outward direction, length) */
+function wallLine(P,put){
+  const n=P.length,A=P.map((p,i)=>{const a=P[(i+n-3)%n],b=P[(i+3)%n];return Math.atan2(b[1]-a[1],b[0]-a[0])}),C=[0];
+  for(let i=0;i<n;i++){const p=P[i],q=P[(i+1)%n];C.push(C[i]+Math.hypot(q[0]-p[0],q[1]-p[1])/50+Math.abs(angd(A[i],A[(i+1)%n]))/.8)}
+  const N=Math.max(4,Math.round(C[n]));let i=0;const at=c=>{while(i<n-1&&C[i+1]<c)i++;const t=(c-C[i])/(C[i+1]-C[i]||1),p=P[i],q=P[(i+1)%n];return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]};
+  let a=at(0);for(let k=0;k<N;k++){const m=at((k+.5)/N*C[n]),b=k===N-1?P[0]:at((k+1)/N*C[n]),dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;put((a[0]+b[0])*.2+m[0]*.6,(a[1]+b[1])*.2+m[1]*.6,dz/l,-dx/l,l);a=b}}
 function buildRocks(){
   const M=curMap,k=groundSet(M)[G_SLOT.indexOf('k')].t;SCU.uStone.value.set(k[0]*1.14,k[1]*1.14,k[2]*1.14);srSeed(7001+MW*31+M.key.length*977);
   if(!ART.m.m_rocks||!ART.m.m_cliffs)return;
-  const R={},C={},add=(B,n,m,a,b)=>{(B[n]||(B[n]=[])).push({m,col:scTone(a||.86,b||1.12)})},isR=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&ter[y*MW+x]===1,edge=(x,y)=>x<1||y<1||x>=MW-1||y>=MH-1;
+  const R={},C={},W={},add=(B,n,m,a,b)=>{(B[n]||(B[n]=[])).push({m,col:scTone(a||.86,b||1.12)})},isR=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&ter[y*MW+x]===1,edge=(x,y)=>x<1||y<1||x>=MW-1||y>=MH-1;
   /* rock tiles: the largest formation that fits, then smaller ones */
   const used=new Uint8Array(MW*MH),T0=[];for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(ter[y*MW+x]===1)T0.push([x,y]);for(let i=T0.length-1;i>0;i--){const j=(sr()*(i+1))|0,t=T0[i];T0[i]=T0[j];T0[j]=t}
+  /* large areas are table mountains (ground.js): walls along their edge, a few boulders on top and at the foot */
+  if(MESA){for(let i=0;i<used.length;i++)if(MESA.core[i])used[i]=1;
+    for(const lv of [0,MS_2])for(const P of mesaEdge(lv))wallLine(P,(x,z,nx,nz,l)=>{
+      const top=mesaTop(x-nx*7,z-nz*7,lv+7),bot=lv?mesaTop(x+nx*12,z+nz*12,lv-12)-1:Math.min(hAt(x+nx*17-nz*l*.35,z+nz*17+nx*l*.35),hAt(x+nx*17+nz*l*.35,z+nz*17-nx*l*.35),hAt(x+nx*17,z+nz*17))-1,hh=top-bot;if(hh<4)return;
+      /* of the upper step only the band above the ledge shows, the rest is below the ground */
+      if(ART.m.m_mesa)add(W,srPick(['t1','t2','t3']),scAt(x,lv?top-48:bot,z,-Math.atan2(nz,nx)+(sr()-.5)*.06,.96+sr()*.14,lv?1:hh/48,Math.max(.42,Math.min(1.2,(l+17)/66))),.92,1.08);
+      if(sr()<.34){const s=.42+sr()*.42,o=(lv?12:17)+sr()*7,a=(sr()-.5)*l;add(R,srPick(['r1','r2','r3']),scAt(x+nx*o-nz*a,bot-1,z+nz*o+nx*a,sr()*6.283,s))}});
+    for(let i=0;i<used.length;i++)if(MESA.core[i]&&sr()<.34){const x=(i%MW+sr())*T,z=((i/MW|0)+sr())*T,d=mesaD(x,z);if(d<16||Math.abs(d-MS_2)<24)continue;const s=.28+sr()*sr()*.55;add(R,srPick(['r1','r2','r3']),scAt(x,mesaTop(x,z,d)-2*s,z,sr()*6.283,s,s*(.7+sr()*.5)))}}
   const fits=(x,y,n)=>{for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(!isR(x+i,y+j)||edge(x+i,y+j)||used[(y+j)*MW+x+i])return false;return true},take=(x,y,n)=>{for(let j=0;j<n;j++)for(let i=0;i<n;i++)used[(y+j)*MW+x+i]=1};
   for(const [n,pl] of [[3,['m1','m2']],[2,['b1','b2']],[1,['r1','r2','r3']]])for(const [x,y] of T0){if(!fits(x,y,n))continue;take(x,y,n);const c=n/2*T,j=n>1?6:4,X=x*T+c+(sr()-.5)*j,Z=y*T+c+(sr()-.5)*j,s=n===1?.92+sr()*.34:.94+sr()*.16;add(R,srPick(pl),scAt(X,lowG(X,Z,n*T*.3)-1.5,Z,sr()*6.283,s,s*(.82+sr()*.42)))}
   /* the rim of the map: a broken ridge that carries on outside */
@@ -111,12 +133,13 @@ function buildRocks(){
   for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(ter[y*MW+x]===6&&!HILLS.some(h=>Math.abs(Math.hypot(x+.5-h[0],y+.5-h[1])-h[2]-.2)<1)){const X=(x+.5)*T,Z=(y+.5)*T;add(R,srPick(['r1','r2','r3']),scAt(X,lowG(X,Z,10)-1.5,Z,sr()*6.28,1.05))}
   /* boulders in the country beyond */
   for(let i=0;i<170;i++){const x=-760+sr()*(WW+1520),z=-760+sr()*(WH+1520),d=outDist(x,z);if(d<40||d>760||sr()>Math.exp(-d/420)+.15)continue;const n=sr()<.35?['m1','m2']:['b1','b2','r1','r2','r3'],s=1+sr()*(.4+d/600);add(R,srPick(n),scAt(x,outH(x,z)-3*s,z,sr()*6.28,s,s*(.8+sr()*.5)))}
-  stonePut('m_rocks',R,{cast:true});stonePut('m_cliffs',C,{cast:true})}
+  stonePut('m_rocks',R,{cast:true});stonePut('m_cliffs',C,{cast:true});stonePut('m_mesa',W,{cast:true})}
 /* ---- trees ---- */
 function treeAt(by,x,y,z,s){const S=scnMap(curMap).t,k='t_'+srWeigh(S),v='v'+(1+((sr()*3)|0)),c=scTone(.84,1.14);plantAdd(by,k,v,{m:scAt(x,y,z,sr()*6.283,s,s*(.92+sr()*.2)),col:c})}
 function buildTrees(){
   srSeed(8101+MW);const by={},sc=curMap.tree==='dead'?1.25:1.42;
   for(let i=0;i<MW*MH;i++){if(ter[i]!==3)continue;const tx=i%MW,ty=(i/MW)|0,n=sr()<.5?2:1;for(let k=0;k<n;k++){const x=(tx+.16+sr()*.68)*T,z=(ty+.16+sr()*.68)*T;treeAt(by,x,hAt(x,z)-.6,z,sc*(.78+sr()*.5))}}
+  if(MESA)for(let i=0;i<MW*MH;i++)if(MESA.core[i]&&sr()<(curMap.dry?.10:.24)){const x=(i%MW+sr())*T,z=((i/MW|0)+sr())*T,d=mesaD(x,z);if(d>18&&Math.abs(d-MS_2)>24)treeAt(by,x,cH(x,z)-.6,z,sc*(.55+sr()*.4))}
   const L={},dead=curMap.dry,nC=Math.round((dead?26:64)*(GFX==='low'||TOUCH?.45:1));
   for(let c=0;c<nC;c++){let cx=0,cz=0,d=0,ok=false;for(let q=0;q<40&&!ok;q++){cx=-620+sr()*(WW+1240);cz=-620+sr()*(WH+1240);d=outDist(cx,cz);ok=d>30&&d<620&&sr()<Math.exp(-d/330)+.08}if(!ok)continue;
     const n=dead?2+(sr()*4|0):6+(sr()*11|0),w=dead?90:70+n*7;for(let k=0;k<n;k++){const x=cx+(sr()-.5)*w,z=cz+(sr()-.5)*w;if(outDist(x,z)<16)continue;treeAt(L,x,outH(x,z)-1,z,sc*(.85+sr()*.6))}}
@@ -153,21 +176,21 @@ function buildCrystals(){
 /* ---- ground cover. noMirror: ground and small things left out of the water reflection (emptied in build3D); clearDetail (world.js) removes what a building covers ---- */
 let scat=[],noMirror=[];
 /* on a bridge or the slab where it begins */
-const onDeck=(x,z)=>BRIDGES.some(b=>{const px=x-b.ax,pz=z-b.az,t=px*b.dx+pz*b.dz;return t>-20&&t<b.len+20&&Math.abs(px*b.dz-pz*b.dx)<b.hw+6});
+const onDeck=(x,z)=>BRIDGES.some(b=>{const px=x-b.ax,pz=z-b.az,t=px*b.dx+pz*b.dz,q=Math.abs(px*b.dz-pz*b.dx);return t>-20&&t<b.len+20&&q<b.hw+6||b.quay&&t>b.len-QUAY[1]-3&&t<b.len+QUAY[0]+3&&q<QUAY[2]+3});
 const roadAt=(x,z)=>{if(onDeck(x,z))return 0;const W=MW*4,i=Math.max(0,Math.min(MH*4-1,(z/8)|0))*W+Math.max(0,Math.min(W-1,(x/8)|0));return ROAD_D?ROAD_D[i]:1e3};
 function buildDetail(){
   scat=[];srSeed(9203+MW);const M=curMap,S=scnMap(M),AR=MW*MH/4096,lite=GFX==='low'||TOUCH?.45:1,free=i=>!(ter[i]||cry[i]>0||occ[i]);
   /* grass, thicker in patches and near trees */
   {const by={},D=GMAPS[M.key]||GMAPS.valley,N=Math.round(5200*AR*S.grass[3]*lite);
-   for(let n=0,t=0;n<N&&t<N*6;t++){const x=sr()*WW,z=sr()*WH,i=ti(x,z);if(!free(i)&&ter[i]!==3)continue;if(inPlaza(x/T,z/T)||roadAt(x,z)<25)continue;const a=NZN(x/1500,z/1500)*.6+NZN(x/430,z/430)*.4,b=NZN(x/170,z/170);if(sr()>.18+b*1.1-(a>D.mix[0]?.25:0))continue;n++;
-     const s=.9+sr()*1.15;plantAdd(by,'t_grass','v'+(1+((sr()*3)|0)),{m:scAt(x,hAt(x,z)-.25,z,sr()*6.283,s,s*(.8+sr()*.5)),col:scTone(.78,1.12)})}
+   for(let n=0,t=0;n<N&&t<N*6;t++){const x=sr()*WW,z=sr()*WH,i=ti(x,z);if(!free(i)&&ter[i]!==3&&!(MESA&&mesaD(x,z)>9))continue;if(inPlaza(x/T,z/T)||roadAt(x,z)<25)continue;const a=NZN(x/1500,z/1500)*.6+NZN(x/430,z/430)*.4,b=NZN(x/170,z/170);if(sr()>.18+b*1.1-(a>D.mix[0]?.25:0))continue;n++;
+     const s=.9+sr()*1.15;plantAdd(by,'t_grass','v'+(1+((sr()*3)|0)),{m:scAt(x,cH(x,z)-.25,z,sr()*6.283,s,s*(.8+sr()*.5)),col:scTone(.78,1.12)})}
    for(const [c] of plantPut(by,{tint:S.grass,grass:1})){noMirror.push(...c.meshes);scat.push(c)}}
   /* bushes, mostly at the edge of woods */
   {const by={},far=(x,y)=>BASES.every(b=>Math.hypot(x-b[0],y-b[1])>12);for(let n=0,k=0;n<2600*AR&&k<300*AR*lite*(M.dry?.5:1);n++){const tx=1+(sr()*(MW-2)|0),ty=1+(sr()*(MH-2)|0),i=ty*MW+tx;if(!free(i)||!far(tx,ty)||inPlaza(tx,ty))continue;let near=false;for(let b=-2;b<=2&&!near;b++)for(let a=-2;a<=2;a++){const j=(ty+b)*MW+tx+a;if(j>=0&&j<ter.length&&ter[j]===3){near=true;break}}if(!near&&sr()<.8)continue;
      const x=(tx+sr())*T,z=(ty+sr())*T;if(roadAt(x,z)<28)continue;k++;const s=.7+sr()*.75;plantAdd(by,'t_'+S.t[0][0],sr()<.5?'v4':'v5',{m:scAt(x,cH(x,z)-.3,z,sr()*6.28,s),col:scTone(.8,1.1)})}
    for(const [c] of plantPut(by,{cast:true,tint:S.leaf}))scat.push(c)}
   /* loose stones: round rocks and cliffs, a few in the open */
-  {const by={},put=(x,z,s)=>{const i=ti(x,z);if(x<2||z<2||x>WW-2||z>WH-2||occ[i]&&ter[i]!==6&&ter[i]!==1||cry[i]>0||roadAt(x,z)<20)return;const n='s'+(1+((sr()*3)|0));(by[n]||(by[n]=[])).push({m:scAt(x,hAt(x,z)-.35*s,z,sr()*6.28,s,s*(.7+sr()*.6)),col:scTone(.8,1.12)})};
+  {const by={},put=(x,z,s)=>{const i=ti(x,z);if(x<2||z<2||x>WW-2||z>WH-2||occ[i]&&ter[i]!==6&&ter[i]!==1||cry[i]>0||roadAt(x,z)<20)return;const n='s'+(1+((sr()*3)|0));(by[n]||(by[n]=[])).push({m:scAt(x,cH(x,z)-.35*s,z,sr()*6.28,s,s*(.7+sr()*.6)),col:scTone(.8,1.12)})};
    for(let i=0;i<MW*MH;i++)if((ter[i]===1||ter[i]===6)&&sr()<lite)for(let k=0;k<2;k++)if(sr()<.62){const a=sr()*6.28,d=(.55+sr()*.95)*T;put((i%MW+.5)*T+Math.cos(a)*d,((i/MW|0)+.5)*T+Math.sin(a)*d,.45+sr()*sr()*1.5)}
    for(let k=0;k<340*AR*lite;k++)put(sr()*WW,sr()*WH,.35+sr()*.6);
    for(const [c] of stonePut('m_rocks',by,{}))noMirror.push(...c.meshes),scat.push(c)}

@@ -24,8 +24,17 @@ function terrainGeo(){
   /* points close to the rim of a plateau move onto it, so that the ground drops sharply behind the cliff pieces */
   const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i);for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(Math.abs(d-R)<23&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-1:R+3)/d;x=h[0]*T+dx*q;z=h[1]*T+dz*q;break}}
     if(CHW){let w=chasmW(x,z);if(w>.2&&w<.7){const q=w<.45?.44:.56;for(let k=0;k<3;k++){const [gx,gz,l]=chasmG(x,z),s=(q-w)*28/l;if(l<.1||Math.abs(s)>20)break;x+=gx*s;z+=gz*s;w=chasmW(x,z)}}}
-    p.setXYZ(i,x,cH(x,z),z)}
+    p.setXYZ(i,x,cG(x,z),z)}
   geo.computeVertexNormals();groundPlain(geo);return geo;
+}
+/* the flat tops of the table mountains: squares of 16 units, cut off along the edge */
+function mesaGeo(){
+  const {d,W,H}=MESA,P=[],I=[];
+  for(const lv of [0,MS_2]){const L=lv-2,id=new Map(),put=(k,x,z)=>{let v=id.get(k);if(v===undefined){id.set(k,v=P.length/3);P.push(x,mesaTop(x,z,lv+1),z)}return v},X=o=>(o%W+.5)*8,Z=o=>((o/W|0)+.5)*8;
+    for(let j=0;j+2<H;j+=2)for(let i=0;i+2<W;i+=2){const o=j*W+i,C=[o,o+2*W,o+2*W+2,o+2];if(!C.some(c=>d[c]>L))continue;
+      const F=[];for(let k=0;k<4;k++){const a=C[k],b=C[(k+1)%4],p=d[a]>L,q=d[b]>L;if(p)F.push(put(a,X(a),Z(a)));if(p!==q){const u=Math.min(a,b),v=Math.max(a,b),t=(L-d[u])/(d[v]-d[u]);F.push(put('e'+u+'_'+v,X(u)+(X(v)-X(u))*t,Z(u)+(Z(v)-Z(u))*t))}}
+      for(let k=2;k<F.length;k++)I.push(F[0],F[k-1],F[k])}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(P.length/3*2),2));g.setIndex(I);g.computeVertexNormals();groundPlain(g);return g;
 }
 const inPlaza=(x,y)=>PLAZAS.some(p=>x>=p[0]&&x<=p[2]&&y>=p[1]&&y<=p[3]);
 /* ---------- scenery: one batch per model ----------
@@ -67,9 +76,9 @@ function buildBridges(){
   const grp=new THREE.Group(),bx=new THREE.BoxGeometry(1,1,1),cy=new THREE.CylinderGeometry(1,1.15,1,10);
   const add=(geo,m,x,y,z,sx,sy,sz,ry,rz)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.order='YZX';o.rotation.y=ry||0;o.rotation.z=rz||0;grp.add(o);return o};
   for(const b of BRIDGES){
-    const yaw=-Math.atan2(b.dz,b.dx),px=-b.dz,pz=b.dx,N=14,P=t=>[b.ax+b.dx*b.len*t,b.yAt(t),b.az+b.dz*b.len*t];
+    const yaw=-Math.atan2(b.dz,b.dx),px=-b.dz,pz=b.dx,N=14,P=t=>[b.ax+b.dx*b.vis*t,b.yAt(t*b.vis/b.len),b.az+b.dz*b.vis*t];
     for(let i=0;i<N;i++){
-      const t0=i/N,t1=(i+1)/N,a=P(t0),c=P(t1),hl=b.len/N,pit=Math.atan2(c[1]-a[1],hl),L=Math.hypot(hl,c[1]-a[1])+.6;
+      const t0=i/N,t1=(i+1)/N,a=P(t0),c=P(t1),hl=b.vis/N,pit=Math.atan2(c[1]-a[1],hl),L=Math.hypot(hl,c[1]-a[1])+.6;
       const mx=(a[0]+c[0])/2,my=(a[1]+c[1])/2,mz=(a[2]+c[2])/2,mid=t0>.1&&t1<.9;
       add(bx,MT.concrete,mx,my-1.3,mz,L,2.6,b.w,yaw,pit);
       add(bx,MT.plate,mx,my+.05,mz,L,.3,b.w-5,yaw,pit);
@@ -246,7 +255,7 @@ function updDying(dt){
   for(let i=dying.length-1;i>=0;i--){
     const d=dying[i],g=d.g;d.t+=dt;
     const rm=()=>{entGroup.remove(g);if(d.r)artFree(g);if(d.tur)entGroup.remove(d.tur.m);dying.splice(i,1)};
-    if(d.air){const gy=hAt(g.position.x,g.position.z);
+    if(d.air){const gy=gV(g.position.x,g.position.z);
       if(!d.down){d.vy-=260*dt;g.position.x+=d.vx*dt;g.position.y+=d.vy*dt;g.position.z+=d.vz*dt;g.rotation.y+=d.spin*dt;g.rotation.x+=d.roll*dt*.6;g.rotation.z-=dt*.5;
         fxBurn(g.position.x,g.position.y,g.position.z,11,d.e.id,1);if(vr()<dt*30)fxs.push({t:'smoke',x:g.position.x,y:g.position.z,h:g.position.y-gy,age:0,life:1.2,r:7});
         if(g.position.y<=gy+2){d.down=d.t;g.position.y=gy+2;fxs.push({t:'boom',x:g.position.x,y:g.position.z,age:0,life:.7,r:30});fxs.push({t:'smoke',x:g.position.x,y:g.position.z,age:0,life:2,r:16});sfx('boomSmall',g.position.x,g.position.z);
@@ -297,7 +306,7 @@ function aoAdd(x,y,z,sx,sz,ang){if(aoN>=700)return;_q.setFromEuler(_e.set(0,ang|
 function syncAir(r,e,mv,now){
   const ud=UDEF[e.type],gy=gH(e.x,e.y),bomber=e.type==='bomber';let base=gy;
   const h=e.home;if(h&&!h.dead&&Math.hypot(e.x-h.x,e.y-h.y)<T*2.6)base=Math.max(gy,footY(h)+1.1);
-  const fl=Math.min(1,e.alt/24),y=base+e.alt+(bomber?0:Math.sin(now*2.2+e.id)*1.3*fl);
+  const fl=Math.min(1,e.alt/24),y=Math.max(base+e.alt,MESA?mesaUp(e.x,e.y)+24:-1e9)+(bomber?0:Math.sin(now*2.2+e.id)*1.3*fl);
   r.g.position.set(e.x,y,e.y);r.g.rotation.y=-e.ang;
   const da=r.pa===undefined?0:angd(r.pa,e.ang),rate=fdt>0?da/fdt:0;r.pa=e.ang;
   const spd=fdt>0?mv/fdt:0,k=Math.min(1,fdt*4);
@@ -308,7 +317,7 @@ function syncAir(r,e,mv,now){
   if(r.air){r.air.rotation.order='YZX';r.air.rotation.x=r.bank;r.air.rotation.z=r.pitch}
   const spin=bomber?0:(e.alt>2||state==='play'?28:6);if(r.rotL){r.rotL.rotation.y+=fdt*spin;r.rotR.rotation.y-=fdt*spin}
   if(r.bombs)r.bombs.visible=e.ammo>0;if(r.gear)r.gear.visible=e.alt<22;
-  {const d=ud.r*2.6*(1-.45*fl);aoAdd(e.x,gy+.6,e.y,d*1.4,d,-e.ang)}
+  {const d=ud.r*2.6*(1-.45*fl);aoAdd(e.x,gV(e.x,e.y)+.6,e.y,d*1.4,d,-e.ang)}
   if(state==='play'&&fdt>0&&e.alt>1&&e.alt<26&&vr()<fdt*10)fxs.push({t:'dust',x:e.x+(vr()-.5)*24,y:e.y+(vr()-.5)*24,h:1,age:0,life:.9,r:7});
   if(state==='play'&&bomber&&fl>.5&&vr()<fdt*14){const c=Math.cos(e.ang),s=Math.sin(e.ang);fxs.push({t:'puff',x:e.x-c*36,y:e.y-s*36,h:y-gy+8,age:0,life:.5,r:3})}
 }

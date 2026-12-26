@@ -1,6 +1,7 @@
 """Rocks and cliffs, carved from noise at high detail and baked onto light game meshes. Neutral stone colour: the game tints it per map.
 m_rocks:  r1..r3 one tile, b1 b2 two tiles across, m1 m2 three tiles across, s1..s3 loose stones
-m_cliffs: h1..h3 wall pieces 30 high, l1 l2 wall pieces 17 high; +x faces downhill, the wall runs along y, 66 long, the plateau begins at x = 0"""
+m_cliffs: h1..h3 wall pieces 30 high, l1 l2 wall pieces 17 high; +x faces downhill, the wall runs along y, 66 long, the plateau begins at x = 0
+m_mesa:   t1..t3 walls of table mountains, 48 high, laid out the same way"""
 import numpy as np
 import bpy, bmesh
 from cfart import *
@@ -101,6 +102,34 @@ def wallpiece(a, i):
     for j in range(4): t = g.uniform(6, 12) * (.6 + .4 * k); rock(a, g, t, t * g.uniform(.7, 1), t * g.uniform(.5, .85), (13 * k + g.uniform(0, 7), (j - 1.5) * L * .23 + g.uniform(-5, 5), -1), g.uniform(0, 360), tris=44, lvl=4)
 
 
+def mesawall(a, i):
+    """one stretch of the wall of a table mountain, 48 high: heaped rubble at the foot, two bands of layered rock with a ledge between them, a rounded rim that carries on under the ground of the flat top. Laid out like wallpiece: the flat top begins at x = 0"""
+    H = 48.; g = np.random.default_rng(2210 + i); L = 66.; sd = 90 + 11 * i; nu, nv = 330, 300
+    zl = 25. + (-4, 3, 0)[i]   # height of the ledge
+    pr = np.array([(27, -9), (23.5, -1), (18, 4.6), (13.4, 10), (11.6, 12.4), (10.2, zl - 1.5), (9.2, zl), (6.2, zl + 1.6), (5.2, zl + 3), (4.2, H - 5), (2.6, H - .8), (-1, H + .7), (-6, H + .8), (-12, H - .2), (-19, H - 1.7), (-27, H - 4.2), (-33, H - 9)], float)
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(pr, axis=0).T))]; q = np.linspace(0, s[-1], nv); X, Z = np.interp(q, s, pr[:, 0]), np.interp(q, s, pr[:, 1])
+    ker = np.exp(-np.linspace(-2, 2, 15) ** 2); ker /= ker.sum(); sm = lambda v: np.convolve(np.pad(v, 7, 'edge'), ker, 'valid'); X, Z = sm(X), sm(Z); tx, tz = np.gradient(X), np.gradient(Z); m = np.hypot(tx, tz); nx, nz = sm(tz / m), sm(-tx / m); y = np.linspace(-L / 2, L / 2, nu)
+    x, yy, z = np.repeat(X, nu), np.tile(y, nv), np.repeat(Z, nu); N = np.stack([np.repeat(nx, nu), np.zeros(nu * nv), np.repeat(nz, nu)], 1); up = np.clip(N[:, 2], 0, 1); fa = 1 - step(.45, .92, up); foot = 1 - step(9, 15, z); P0 = np.stack([x, yy, z], 1)
+    sway = pn(np.stack([yy * .034, z * .006, yy * 0], 1), sd) * 5.4 + pn(np.stack([yy * .09, z * .014, yy * 0], 1), sd + 1) * 2.6 * fa; end = np.clip((np.abs(yy) - L * .34) / (L * .16), 0, 1) ** 2 * 7; z = z - end * .7 * step(H - 9, H - 1, z); x = x + (sway - end) * step(-32, -9, x)   # the ends dip under the ground on top
+    W = np.stack([x * .5, yy + fbm(P0, .045, sd + 2, 2) * 3., z + fbm(P0, .04, sd + 3, 2) * 1.6], 1); o = np.zeros(len(x))
+    # upright pillars, then slabs, then small breaks: each block stands out or sits back a little and is tilted its own way
+    for kk, amp, tl in (((.02, .052, .021), 3.7, .17), ((.05, .105, .150), 1.35, .13), ((.2, .33, .48), .40, .12)):
+        e, r, off = cells(W, np.array(kk), sd + int(amp * 100)); j = np.clip(e / .055, 0, 1); o += ((amp * r[:, 0] + tl / kk[1] * (off * r[:, 1:4]).sum(1) * .5) * j - (1 - j) * amp * .34) * (1 - foot * .6)
+    # beds: hard layers stand out like shelves, soft ones are hollowed out
+    b = W[:, 2] * .155 + sd + W[:, 1] * .003; k = np.floor(b); l = b - k; h = (np.sin(k * 12.9898 + sd) * 43758.5453) % 1.; o += (np.where(l < .16, l / .16, 1 - np.clip((l - .74) / .26, 0, 1) * .8) - .5) * (.3 + 3.1 * h * h) * (1 - foot)
+    o += fbm(P0, .11, sd + 9, 3) * (.9 + foot * 1.6) - np.clip(.10 - np.abs(pn(W * (.05, .060, .012), sd + 5)), 0, 1) / .10 * 1.5 * (1 - foot) + np.abs(pn(P0 * .45, sd + 12)) * .3; o = o * (.12 + .88 * np.maximum(fa, foot))
+    o = o.reshape(nv, nu); o[1:-1, 1:-1] = o[1:-1, 1:-1] * .55 + .1125 * (o[:-2, 1:-1] + o[2:, 1:-1] + o[1:-1, :-2] + o[1:-1, 2:]); o = o.ravel(); V = np.stack([x, yy, z], 1) + N * o[:, None]; F = [(r * nu + c, r * nu + c + 1, (r + 1) * nu + c + 1, (r + 1) * nu + c) for r in range(nv - 1) for c in range(nu - 1)]
+    v, f = decimate(V, F, 700); a.add([Vector(t) for t in V], F, 'stone', hi=True, smooth=60); a.add([Vector(t) for t in v], f, 'stone', lo=True, smooth=50)
+    for j in range(7): t = g.uniform(5, 13); rock(a, g, t, t * g.uniform(.7, 1), t * g.uniform(.5, .85), (17 + g.uniform(-2, 9), (j - 3) * L * .135 + g.uniform(-4, 4), g.uniform(-1, 1.5)), g.uniform(0, 360), tris=40, lvl=4)
+
+
+def m_mesa():
+    a = Art('m_mesa', 2048, ex=1.8, zdust=4); a.fac = 'n'
+    for i, n in enumerate(('t1', 't2', 't3')):
+        with a.part(n, 150 * i, 0, 0): mesawall(a, i)
+    return a
+
+
 def m_rocks():
     a = Art('m_rocks', 2048, ex=1.7, zdust=5); a.fac = 'n'
     for k, n in enumerate(('r1', 'r2', 'r3', 'b1', 'b2', 'm1', 'm2')):
@@ -117,4 +146,4 @@ def m_cliffs():
     return a
 
 
-ALL = [m_rocks, m_cliffs]
+ALL = [m_rocks, m_cliffs, m_mesa]

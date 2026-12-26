@@ -136,7 +136,7 @@ const fxGlow=(x,y,z,s,t,h)=>({k:4,x,y,z,s0:s,s1:s,f0:0,f1:0,fp:1,age:.5,life:1,r
 function fxStep(dt){fxClock+=dt;
   for(let i=FXP.length-1;i>=0;i--){const p=FXP[i],was=p.age;p.age+=dt;if(p.age>=p.life){FXP[i]=FXP[FXP.length-1];FXP.pop();continue}if(p.age<=0)continue;const q=was<0?p.age:dt;
     if(p.d){const e=Math.exp(-p.d*q);p.vx*=e;p.vy*=e;p.vz*=e}p.vy-=p.g*q;p.x+=p.vx*q;p.y+=p.vy*q;p.z+=p.vz*q;p.r+=p.vr*q;
-    if(p.g&&p.vy<0){const h=gH(p.x,p.z)+.5;if(p.y<h){p.y=h;if(p.land&&p.vy<-60){p.vy*=-.28;p.vx*=.5;p.vz*=.5}else{p.vx=p.vz=p.vy=0;p.vr=0;p.g=0;p.trail=0}}}
+    if(p.g&&p.vy<0){const h=gV(p.x,p.z)+.5;if(p.y<h){p.y=h;if(p.land&&p.vy<-60){p.vy*=-.28;p.vx*=.5;p.vz*=.5}else{p.vx=p.vz=p.vy=0;p.vr=0;p.g=0;p.trail=0}}}
     if(p.trail&&(p.tr=(p.tr||0)+q)>p.trail){p.tr=0;fxSmoke(p.x,p.y,p.z,2.2,.75,.24,.6,{vx:0,vz:0,vy:5,s1:6.5})}}
   for(let i=fxLights.length-1;i>=0;i--){const l=fxLights[i];if(!l.now&&(l.age+=dt)>=l.life)fxLights.splice(i,1)}}
 function fxDraw(){

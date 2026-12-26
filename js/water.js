@@ -52,7 +52,7 @@ function waterMat(M){
     .replace('#include <tonemapping_fragment>',`#include <tonemapping_fragment>
  if(uCfQ>.5){float mk=smoothstep(.12,.3,dot(uWTint,vec3(.333))),fr=pow(1.-clamp(dot(geometry.normal,geometry.viewDir),0.,1.),3.);
   vec3 rc=uSkyC;float ra=uIce>.5?(.07+fr*.5)*(1.-wSn):.06+fr*.7;
-  if(uRflOn>.5){vec4 q=uRflM*vec4(vCfW,1.);vec2 uv=q.xy/q.w+wn.xy*(uIce>.5?.012:.03);vec4 r=texture2D(uRfl,clamp(uv,.002,.998));
+  if(uRflOn>.5){vec4 q=uRflM*vec4(vCfW,1.);vec2 uv=q.xy/q.w+wn.xy*(uIce>.5?.012:.03);vec4 r=texture2D(uRfl,clamp(uv,.002,.998));vec2 ed=min(uv,1.-uv);r.a*=smoothstep(-.06,0.,min(ed.x,ed.y));
    rc=mix(uSkyC,r.rgb,r.a);ra=mix(ra,uIce>.5?(.22+fr*.5)*(1.-wSn):.42+fr*.5,r.a);}
   ra*=mk*(1.-wF*.8)*smoothstep(0.,.1,wD+.03);gl_FragColor.rgb=mix(gl_FragColor.rgb,rc,ra);gl_FragColor.a=mix(gl_FragColor.a,1.,ra);}`)};
   m.customProgramCacheKey=()=>'cfwater';
@@ -73,8 +73,9 @@ function buildWater(){
     if(has)waterBoxes.push(new THREE.Box3(new THREE.Vector3((bx-1)*T,WATER_Y-1,(by-1)*T),new THREE.Vector3((bx+B+1)*T,WATER_Y+1,(by+B+1)*T)))}
 }
 /* ---------- planar reflection (High): the scene is drawn once more, mirrored in the water plane, at half size.
-   It is redrawn on the frames that do not redraw the sun's shadows, so the two costs never land on the same frame. ---------- */
-let rflRT=null,rflAge=1e9;
+   It is redrawn on the frames that do not redraw the sun's shadows, so the two costs never land on the same frame,
+   except when the view has jumped to another place. ---------- */
+let rflRT=null,rflAge=1e9;const rflAt=new THREE.Vector3();
 const rflCam=new THREE.PerspectiveCamera(),rflPM=new THREE.Matrix4(),rflFr=new THREE.Frustum(),rflPl=new THREE.Plane(),rflQ=new THREE.Vector4(),
   rflBias=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
 function reflectTick(){
@@ -82,12 +83,13 @@ function reflectTick(){
   if(!reflectOn()||!waterMesh){RFL.uRflOn.value=0;return}
   rflPM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);rflFr.setFromProjectionMatrix(rflPM);
   if(!waterBoxes.some(b=>rflFr.intersectsBox(b))){RFL.uRflOn.value=0;return}
-  if(RFL.uRflOn.value&&rflAge<4&&renderer.shadowMap.needsUpdate)return;
+  const e=camera.matrixWorld.elements;if(RFL.uRflOn.value&&rflAge<4&&renderer.shadowMap.needsUpdate&&Math.abs(e[12]-rflAt.x)+Math.abs(e[13]-rflAt.y)+Math.abs(e[14]-rflAt.z)<60)return;
+  rflAt.set(e[12],e[13],e[14]);
   const w=Math.max(2,W*renderer.getPixelRatio()>>1),h=Math.max(2,H*renderer.getPixelRatio()>>1);
   if(!rflRT)rflRT=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
   if(rflRT.width!==w||rflRT.height!==h)rflRT.setSize(w,h);
   /* mirror the camera in the plane y = WATER_Y */
-  const c=rflCam,e=camera.matrixWorld.elements;c.position.set(e[12],2*WATER_Y-e[13],e[14]);
+  const c=rflCam;c.position.set(e[12],2*WATER_Y-e[13],e[14]);
   c.up.set(e[4],-e[5],e[6]);c.lookAt(e[12]-e[8],2*WATER_Y-(e[13]-e[9]),e[14]-e[10]);c.updateMatrixWorld();c.matrixWorldInverse.copy(c.matrixWorld).invert();
   c.near=camera.near;c.far=camera.far;c.projectionMatrix.copy(camera.projectionMatrix);
   RFL.uRflM.value.copy(rflBias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);

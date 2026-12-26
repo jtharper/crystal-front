@@ -79,7 +79,7 @@ function roadLines(){
   return L}
 function renderTerrain(){
   const M=curMap,K=4,W=MW*K,H=MH*K,N=W*H,S1=new Uint8Array(N*4),S2=new Uint8Array(N*4),RD=new Uint8Array(N*4),sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
-  chasmInit();PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
+  chasmInit();mesaInit();PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
   const mask=f=>{const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=+f((y/K|0)*MW+(x/K|0));return a};
   const blur=(a,r,n)=>{const b=new Float32Array(N);for(let k=0;k<n;k++){
     for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=a[o+Math.max(0,Math.min(W-1,x))];for(let x=0;x<W;x++){b[o+x]=s/(2*r+1);s+=a[o+Math.min(W-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
@@ -92,12 +92,14 @@ function renderTerrain(){
       for(let y=Math.max(0,((Math.min(az,bz)-rr)/q)|0);y<Math.min(H,(Math.max(az,bz)+rr)/q);y++)for(let x=Math.max(0,((Math.min(ax,bx)-rr)/q)|0);x<Math.min(W,(Math.max(ax,bx)+rr)/q);x++){
         const X=(x+.5)*q-ax,Z=(y+.5)*q-az,t=Math.max(0,Math.min(l,X*ex+Z*ez)),dd=Math.hypot(X-ex*t,Z-ez*t),o=y*W+x;if(dd<d[o]){d[o]=dd;u[o]=(X*ez-Z*ex)<0?-dd:dd;v[o]=s0+t}}}
     for(let o=0;o<N;o++)if(d[o]<D1[o]){D2[o]=D1[o];D1[o]=d[o];Us[o]=u[o];Vs[o]=v[o]}else if(d[o]<D2[o])D2[o]=d[o]});
+  /* a road that meets a table mountain gets lost in the sand before its foot */
+  if(MESA)for(let o=0;o<N;o++){const f=sm(-84,-26,MESA.d[o])*150;D1[o]+=f;D2[o]+=f}
   const by=v=>Math.max(0,Math.min(255,Math.round(v*255)));
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const o=y*W+x,i=o*4,X=(x+.5)*q,Z=(y+.5)*q,n=NZN(X/430,Z/430),n2=NZN(Z/170+.3,X/170);
     let bd=1e9;for(const [bx,bz] of BASES)bd=Math.min(bd,Math.hypot(X/T-bx,Z/T-bz));let pl=0;for(const p of PLAZAS)pl=Math.max(pl,sm(6,-20,gRound(X,Z,p,34)));
-    const ds=D1[o],di=Math.max(sm(13,5,bd+(n-.5)*9)*.86,sm(64,26,ds+(n2-.5)*38)*.7,Math.min(1,cr[o]*1.9)*.85,Math.min(1,ru[o]*2.2)*.8);
-    S1[i]=by(di);S1[i+1]=by(Math.min(1,rk[o]*1.75)*(.62+n2*.6));S1[i+2]=by(sm(.06,.52,wt[o]));S1[i+3]=by(sm(.05,.6,fo[o]));
-    S2[i]=by(Math.min(1,cr[o]*1.4));S2[i+1]=by(pl);S2[i+2]=by(Math.min(1,oc[o]*1.25));S2[i+3]=by(sm(58,36,D2[o]));
+    const up=MESA?sm(-12,0,MESA.d[o]):0,ds=D1[o],di=Math.max(sm(13,5,bd+(n-.5)*9)*.86,sm(64,26,ds+(n2-.5)*38)*.7,Math.min(1,cr[o]*1.9)*.85,Math.min(1,ru[o]*2.2)*.8);
+    S1[i]=by(di);S1[i+1]=by(Math.min(1,rk[o]*1.75)*(.62+n2*.6)*(1-up*.62));S1[i+2]=by(sm(.06,.52,wt[o]));S1[i+3]=by(sm(.05,.6,fo[o]));
+    S2[i]=by(Math.min(1,cr[o]*1.4));S2[i+1]=by(pl);S2[i+2]=by(Math.min(1,oc[o]*1.25)*(1-up));S2[i+3]=by(sm(58,36,D2[o]));
     const a=Vs[o]/G_TILE*Math.PI*2;RD[i]=Math.max(0,Math.min(255,Math.round(128+Us[o]*2)));RD[i+1]=by(Math.cos(a)*.5+.5);RD[i+2]=by(Math.sin(a)*.5+.5);RD[i+3]=Math.max(0,Math.min(255,Math.round(ds*2)))}
   const tex=(d,w,h,f)=>{const t=new THREE.DataTexture(d,w,h,f||THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t};
   if(renderer){for(const k of ['uGS1','uGS2','uGRd','uGTb'])if(GU[k].value)GU[k].value.dispose();GU.uGS1.value=tex(S1,W,H);GU.uGS2.value=tex(S2,W,H);GU.uGRd.value=tex(RD,W,H);
@@ -106,15 +108,50 @@ function renderTerrain(){
 /* true where the edge of plateau h is a cliff in direction a, false at its ramps */
 function hillWall(h,a){const c=Math.cos(a),s=Math.sin(a);for(const q of [.15,.5,-.2]){const t=ter[Math.max(0,Math.min(MH-1,Math.floor(h[1]+s*(h[2]+q))))*MW+Math.max(0,Math.min(MW-1,Math.floor(h[0]+c*(h[2]+q))))];if(t===6||t===1)return true}return false}
 /* the ground as drawn: a plateau ends in a sheer drop at its cliffs, where the simulation has a slope that nobody can enter */
-function cH(x,z){for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(d>R-20&&d<R+14&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-20:R+14)/d;return hAt(h[0]*T+dx*q,h[1]*T+dz*q)}}
+function cG(x,z){for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(d>R-20&&d<R+14&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-20:R+14)/d;return hAt(h[0]*T+dx*q,h[1]*T+dz*q)}}
   if(CHW){const w=chasmW(x,z);if(w>.45){const [gx,gz]=chasmG(x,z),d=(w-.45)*64+2,y=hAt(x-gx*d,z-gz*d);return y-(y+CH_D)*Math.pow(Math.min(1,(w-.45)/.25),.7)}}return hAt(x,z)}
+/* the same with the table mountains on it */
+function cH(x,z){if(MESA){const d=mesaD(x,z);if(d>0)return mesaTop(x,z,d)}return cG(x,z)}
+/* Table mountains: rock areas at least 4 x 4 tiles large rise as one block with steep walls and a flat top, the largest in two steps;
+   smaller ones are heaps of boulders (scenery.js). Only their looks: for the game they are blocked tiles like all rock.
+   d: how far a point lies inside the upper edge, negative outside, on a grid of 8 units; b: height of the ground around, per tile */
+let MESA=null;const MS_IN=17,MS_R=26,MS_H=44,MS_2=66,MS_H2=24;
+/* squared distance of every cell to the nearest cell that holds 0 (the others hold a large number) */
+function gDist(f,W,H){const n=Math.max(W,H),v=new Int32Array(n),z=new Float64Array(n+1),g=new Float64Array(n);
+  const run=(o,st,m)=>{for(let i=0;i<m;i++)g[i]=f[o+i*st];let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;
+    for(let q=1;q<m;q++){let s;while((s=(g[q]+q*q-g[v[k]]-v[k]*v[k])/(2*(q-v[k])))<=z[k])k--;v[++k]=q;z[k]=s;z[k+1]=1e30}
+    k=0;for(let q=0;q<m;q++){while(z[k+1]<q)k++;const e=q-v[k];f[o+q*st]=e*e+g[v[k]]}};
+  for(let x=0;x<W;x++)run(x,W,H);for(let y=0;y<H;y++)run(y*W,1,W);return f}
+function mesaInit(){
+  MESA=null;const core=new Uint8Array(MW*MH),b=new Float32Array(MW*MH);let any=false;
+  for(let y=1;y<MH-4;y++)for(let x=1;x<MW-4;x++){let ok=true;for(let k=0;k<16&&ok;k++)ok=ter[(y+(k>>2))*MW+x+(k&3)]===1;if(ok){any=true;for(let k=0;k<16;k++)core[(y+(k>>2))*MW+x+(k&3)]=1}}
+  if(!any)return;const W=MW*4,H=MH*4,N=W*H,A=new Float64Array(N),B=new Float64Array(N),d=new Float32Array(N),far=1e12;
+  for(let o=0;o<N;o++)A[o]=core[((o/W|0)>>2)*MW+((o%W)>>2)]?far:0;gDist(A,W,H);
+  /* shrunk and grown again: that rounds the corners */
+  for(let o=0;o<N;o++){A[o]=Math.sqrt(A[o])*8-4-MS_IN;B[o]=A[o]>=MS_R?0:far}gDist(B,W,H);
+  for(let o=0;o<N;o++){const x=(o%W+.5)*8,z=((o/W|0)+.5)*8,q=B[o]>0?MS_R-Math.sqrt(B[o])*8:A[o];d[o]=q<-60?q:q+((NZN(x/210,z/210)-.5)*17+(NZN(x/66+.4,z/66)-.5)*7)*Math.min(1,(q+60)/50)}
+  /* one height for each block of connected tiles: that of the open ground around it */
+  const id=new Int32Array(MW*MH);for(let s=0,n=0;s<core.length;s++){if(!core[s]||id[s])continue;const L=[s];id[s]=++n;let h=0,c=0;
+    for(let i=0;i<L.length;i++){const t=L[i];for(const e of [1,-1,MW,-MW]){const u=t+e;if(core[u]){if(!id[u]){id[u]=n;L.push(u)}}else if(u>=0&&u<core.length){const w=ter[u]===1?.02:1;h+=w*hAt((u%MW+.5)*T,((u/MW|0)+.5)*T);c+=w}}}for(const t of L)b[t]=h/c}
+  for(let t=MW+1;t<core.length-MW-1;t++)if(!core[t])for(const e of [1,-1,MW,-MW,MW+1,MW-1,-MW+1,-MW-1])if(core[t+e]){b[t]=b[t+e];break}
+  /* a second step only where there is room for it */
+  const S=new Uint8Array(N);const lo=MS_2-4;for(let s=0;s<N;s++){if(d[s]<=lo||S[s])continue;const L=[s];S[s]=1;let n=0;for(let i=0;i<L.length;i++){if(d[L[i]]>MS_2)n++;for(const e of [1,-1,W,-W]){const u=L[i]+e;if(d[u]>lo&&!S[u]){S[u]=1;L.push(u)}}}if(n<460)for(const u of L)d[u]=lo}
+  /* how high aircraft must stay (corner points of the tiles) */
+  const M=MW+1;let up=new Float32Array(M*(MH+1)).fill(-60);MESA={d,b,core,W,H,up};
+  for(let j=1;j<MH;j++)for(let i=1;i<MW;i++){const q=mesaD(i*T,j*T);if(q>0)up[j*M+i]=mesaTop(i*T,j*T,q)}
+  for(let k=0;k<2;k++){const o=up.slice();for(let j=1;j<MH;j++)for(let i=1;i<MW;i++){let s=0;for(let a=-1;a<2;a++)for(let e=-1;e<2;e++)s+=up[(j+a)*M+i+e];o[j*M+i]=s/9}up=o}MESA.up=up}
+function mesaD(x,z){const W=MESA.W,H=MESA.H,fx=Math.max(0,Math.min(W-1.001,x/8-.5)),fz=Math.max(0,Math.min(H-1.001,z/8-.5)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,o=j*W+i,D=MESA.d;return (D[o]*(1-a)+D[o+1]*a)*(1-b)+(D[o+W]*(1-a)+D[o+W+1]*a)*b}
+function mesaTop(x,z,d){return MESA.b[ti(x,z)]+MS_H+(NZN(x/250+.2,z/250)-.5)*9+(d>MS_2?MS_H2:0)}
+function mesaUp(x,z){const fx=Math.max(0,Math.min(MW-.001,x/T)),fz=Math.max(0,Math.min(MH-.001,z/T)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,M=MW+1,o=j*M+i,U=MESA.up;return (U[o]*(1-a)+U[o+1]*a)*(1-b)+(U[o+M]*(1-a)+U[o+M+1]*a)*b}
+/* the ground as the player sees it: table mountains, or what units stand on */
+const gV=(x,z)=>{if(MESA){const d=mesaD(x,z);if(d>0)return mesaTop(x,z,d)}return gH(x,z)};
 /* a chasm (maps with chasm:true): share of chasm tiles around every tile corner, the direction it lies in, and its depth as drawn */
 let CHW=null;const CH_D=86;
 function chasmInit(){CHW=null;if(!curMap.chasm)return;CHW=new Float32Array((MW+1)*(MH+1));for(let j=0;j<=MH;j++)for(let i=0;i<=MW;i++){let w=0;for(const [a,b] of [[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const t=ter[Math.max(0,Math.min(MH-1,b))*MW+Math.max(0,Math.min(MW-1,a))];if(t===2||t===5)w+=.25}CHW[j*(MW+1)+i]=w}}
 function chasmW(x,z){const fx=Math.max(0,Math.min(MW-.001,x/T)),fz=Math.max(0,Math.min(MH-.001,z/T)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,W=MW+1,q=(p,r)=>CHW[(j+r)*W+i+p];return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b}
 function chasmG(x,z){const gx=chasmW(x+14,z)-chasmW(x-14,z),gz=chasmW(x,z+14)-chasmW(x,z-14),l=Math.hypot(gx,gz)||1;return [gx/l,gz/l,l]}
 /* height of the ground as drawn (the mesh is made of flat triangles between points 16 units apart) */
-function mH(x,z){x=Math.max(0,Math.min(WW-.01,x))/16;z=Math.max(0,Math.min(WH-.01,z))/16;const i=x|0,j=z|0,f=x-i,g=z-j,h=(a,b)=>cH((i+a)*16,(j+b)*16),b=h(0,1),d=h(1,0);if(f+g<=1){const a=h(0,0);return a+(d-a)*f+(b-a)*g}const c=h(1,1);return c+(b-c)*(1-f)+(d-c)*(1-g)}
+function mH(x,z){x=Math.max(0,Math.min(WW-.01,x))/16;z=Math.max(0,Math.min(WH-.01,z))/16;const i=x|0,j=z|0,f=x-i,g=z-j,h=(a,b)=>cG((i+a)*16,(j+b)*16),b=h(0,1),d=h(1,0);if(f+g<=1){const a=h(0,0);return a+(d-a)*f+(b-a)*g}const c=h(1,1);return c+(b-c)*(1-f)+(d-c)*(1-g)}
 /* the noise texture, read on the main thread */
 function NZN(x,y){const D=NZ_TEX.image.data;x=(x-Math.floor(x))*256;y=(y-Math.floor(y))*256;const a=x|0,b=y|0,f=x-a,g=y-b,p=(i,j)=>D[((j&255)*256+(i&255))*4];return ((p(a,b)*(1-f)+p(a+1,b)*f)*(1-g)+(p(a,b+1)*(1-f)+p(a+1,b+1)*f)*g)/255}
 /* small shaded relief map for the corner of the screen */

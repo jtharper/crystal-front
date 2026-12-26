@@ -296,6 +296,31 @@ def p_bridge():
     return a
 
 
+def p_quay():
+    """landing stage for a bridge that ends in the water with land only at its sides: x = 0 is the end of the bridge, which comes from +x and lands at x = 84; top at 0, 212 wide so that both ends lie in the banks"""
+    a = Art('p_quay', 1536, ex=.8, zdust=.01); a.fac = 'n'; X0, X1, W = -22., 84., 212.; cx, L = (X0 + X1) / 2, X1 - X0
+    a.box(L, W, 16, (cx, 0, -16.5), 'conc2', ch=.5); a.box(L + 3, W, 3.2, (cx, 0, -5.4), 'conc', ch=.5)
+    a.plates(L - 6, W, 5, 10, (cx, 0, -.5), h=.5, gap=.5, mat='conc', c=.25)
+    # the road across it
+    a.box(X1 + 14, 50.4, .3, ((X1 - 14) / 2, 0, -.1), 'asph', dens=1.2); [a.stripe(8, .85, (x, 0, .22), mat='yellow') for x in (4, 20, 36, 52)]
+    with a.sym(): a.stripe(X1 + 8, .8, ((X1 - 8) / 2, 22.6, .22), mat='white'); a.box(1.2, 1.2, .4, (30, 25.4, 0), 'steel')
+    a.stripe(1.6, 45, (-9, 0, .22), mat='white'); a.box(2.2, 50.4, .3, (-14.4, 0, -.05), 'haz')
+    # kerbs, bollards and rubber fenders along the water
+    a.box(3, W, 2.4, (X0 + 1.4, 0, -.2), 'conc', ch=.35); a.box(1.1, W, .2, (X0 + 1.4, 0, 2.2), 'haz')
+    with a.sym(): a.box(3, 66, 2.4, (X1 - 1.4, 72, -.2), 'conc', ch=.35); a.box(1.1, 66, .2, (X1 - 1.4, 72, 2.2), 'haz')
+    B = [(X0 + 5.4, y) for y in (-92, -66, -40, 40, 66, 92)] + [(X1 - 5.4, y) for y in (-92, -66, 66, 92)]
+    for x, y in B: a.cyl(1.7, 2.6, (x, y, 0), 'dark', seg=10); a.cyl(2.5, 1.1, (x, y, 2.6), 'dark', seg=10, ch=.25); a.box(6, 6, .25, (x, y, 0), 'steel', ch=.1)
+    for y in range(-99, 100, 18): a.cyl(1.7, 9, (X0 - .6, y, -11), 'rubber', seg=8)
+    for y in (-99, -81, -63, -45, 45, 63, 81, 99): a.cyl(1.7, 9, (X1 + .6, y, -11), 'rubber', seg=8)
+    for x, y, r in ((X0 - 1.7, -54, -90), (X1 + 1.7, 54, 90)): a.ladder(15, 3.2, (x, y, -13.5), (0, 0, r))
+    # lamps at the edge and some cargo in the corner that lies over the water
+    for y in (-53, 53):
+        a.box(3.2, 3.2, 1.6, (X0 + 5.4, y, 0), 'conc', ch=.3); a.cyl(.62, 25, (X0 + 5.4, y, 1.4), 'steel', seg=8, r2=.42); a.box(8.6, .8, .8, (X0 + 9.2, y, 25.8), 'steel', ch=.15); a.box(4.4, 1.9, .8, (X0 + 13, y, 25.4), 'dark', ch=.2); a.strip(3.4, 1.2, (X0 + 13, y, 25.38), mat='glowO', rot=(180, 0, 0)); a.light((X0 + 13, y, 23), 'glowO', 2.4, 3)
+    container(a, 24, (35, 90, 0), 4, 'red'); [a.drum(1.5, 4.1, (x, y, 0), m) for x, y, m in ((24, 78, 'paint2'), (27.4, 77.2, 'yellow'), (25.4, 74.4, 'paint2'))]; a.crate(4.8, 4.4, 4, (39, 76, 0), 'wood', (0, 0, 12)); a.crate(3.4, 3.4, 3, (44, 77.5, 0), 'wood', (0, 0, -20)); a.crate(3.2, 3, 2.6, (39.2, 76, 4), 'wood', (0, 0, 40))
+    for x, y, r, k in ((10, -60, 11, .3), (40, -44, 8, .4), (60, 30, 12, .3), (-4, 12, 9, .35), (52, -84, 13, .25), (0, 84, 10, .3)): a.soot((x, y, 0), r, k)
+    return a
+
+
 def p_barrier():
     """three concrete road barriers, one knocked over"""
     a = Art('p_barrier', 512, ex=.4, zdust=3); a.fac = 'n'; prof = [(-1.5, -.6), (1.5, -.6), (1.5, .5), (.62, 1.6), (.42, 4), (-.42, 4), (-.62, 1.6), (-1.5, .5)]
@@ -389,4 +414,4 @@ def c_works():
     chimney(a, 4.4, 76, (-34, 32, -6), 'brick', 'white', 'char', bands=(.8, .9)); catwalk(a, [(28, -16, 37), (28, 20, 37)], 3); a.soot((-20, 0, 34), 18, .5); return a
 
 
-ALL = [spike_n, radar_n, p_bridge, p_ruin_house, p_ruin_block, p_ruin_shop, p_pillbox, p_traps, p_fuel_depot, p_water_tower, p_wreck_tank, p_wreck_truck, p_wreck_cars, p_pole, p_lamp, p_barrier, p_container, p_drums, p_crates, p_fence, c_tower, c_flats, c_ruin, c_works]
+ALL = [spike_n, radar_n, p_bridge, p_quay, p_ruin_house, p_ruin_block, p_ruin_shop, p_pillbox, p_traps, p_fuel_depot, p_water_tower, p_wreck_tank, p_wreck_truck, p_wreck_cars, p_pole, p_lamp, p_barrier, p_container, p_drums, p_crates, p_fence, c_tower, c_flats, c_ruin, c_works]

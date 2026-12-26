@@ -160,7 +160,11 @@ function genMap(noPaint){
   if(!ent.slice(1).every(([a,b])=>seen[b*MW+a])){for(const [bx,by] of ent)for(let t=0;t<=1;t+=.005){const cx=Math.round(bx+(MW/2-bx)*t),cy=Math.round(by+(MH/2-by)*t);
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=cx+dx,y=cy+dy;if(x<1||y<1||x>=MW-1||y>=MH-1)continue;ter[y*MW+x]=0;occ[y*MW+x]=0}}}
   genHeights([...clear,...BRIDGES.flatMap(b=>[[b.ax/T,b.az/T,1.2],[b.bx/T,b.bz/T,1.2]])]);
-  for(const b of BRIDGES){b.hA=Math.max(hAt(b.ax,b.az),0);b.hB=Math.max(hAt(b.bx,b.bz),0);b.yAt=t=>b.hA+(b.hB-b.hA)*t+5*Math.min(1,Math.min(t,1-t)/.17)}
+  /* how high the road lies on a bridge (looks only). Where the far end lies in the water and land only beside it, a landing stage fills the gap
+     (b.quay, scenery.js) and the bridge proper stops before it, or at the bank before that: b.vis is the length of the bridge as drawn */
+  for(const b of BRIDGES){const at=u=>hAt(b.ax+b.dx*u,b.az+b.dz*u);b.hA=Math.max(at(0),0);b.hB=Math.max(at(b.len),0);b.vis=b.len;b.quay=!curMap.chasm&&at(b.len+T)<-3;
+    if(b.quay){b.vis=b.len-QUAY[1];b.hB=.5;let u=b.vis;while(u>b.len-6*T&&at(u)<1.5)u-=4;if(at(u)>=1.5){while(u>b.len-8*T&&at(u-4)>=1.5)u-=4;b.vis=u;b.hB=at(u)}}
+    b.yAt=t=>{const q=t*b.len/b.vis;return q>1?QUAY[3]:b.hA+(b.hB-b.hA)*q+5*Math.min(1,Math.min(q,1-q)/.17)}}
   if(!noPaint)renderTerrain();
 }
 /* the picture of a map for the lobby and the loading screen: the battlefield photographed from above (tools/map-photos.mjs) */
