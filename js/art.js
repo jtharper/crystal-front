@@ -28,8 +28,8 @@ async function artFill(t,f,half){
   const dot=ART_DOT[/^[a-su-z].*_[cn]2?\.\w+$/.test(f)?1:0],set=(o,L)=>{t.isCompressedTexture=!!L;t.format=L?THREE.RGBA_BPTC_Format:THREE.RGBAFormat;t.mipmaps=L||[];t.generateMipmaps=!L;t.image=o};
   t.dispose();set(m?{width:m[0].width,height:m[0].height}:im,m);t.size=t.image.width;
   t.onUpdate=()=>{if(G2()){const g=renderer.getContext();g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAX_LEVEL,t.mipmaps.length?t.mipmaps.length-1:1000)}if(t.image.close)t.image.close();set(dot)};
-  t.needsUpdate=true;return t}
-function artTex(f,half){const t=new THREE.Texture();t.flipY=false;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=ANISO;return artFill(t,f,half)}
+  t.anisotropy=TOUCH||GFX==='low'?1:ANISO;t.needsUpdate=true;return t}
+function artTex(f,half){const t=new THREE.Texture();t.flipY=false;t.minFilter=THREE.LinearMipmapLinearFilter;return artFill(t,f,half)}
 const artPics=(key,half)=>[[key+(half?'_c2':'_c')+'.webp'],[key+(half?'_n2':'_n')+'.jpg'],[key+'_e.webp',half]];
 /* the size that fits has changed (graphics quality, window), or the graphics card has lost all of them (all): fetch the textures
    again, model by model in the background */

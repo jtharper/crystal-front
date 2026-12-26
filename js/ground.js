@@ -28,11 +28,12 @@ const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p
 const groundSet=M=>{const D=GMAPS[M.key]||GMAPS.valley,tn=G_TONE[M.key]||{};return G_SLOT.map(k=>{const d=D[k]||G_ALL[k],t=tn[k]||[1,1,1];return {n:d[0],t:[d[1]*t[0]*G_DIM,d[2]*t[1]*G_DIM,d[3]*t[2]*G_DIM,d[4]]}})};
 const G2=()=>!!renderer&&renderer.capabilities.isWebGL2;
 /* ---- the two texture arrays: colour + height, and slope ---- */
-const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0},uGCh:{value:0},uGNi:{value:0}};
+const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0},uGCh:{value:0},uGNi:{value:0},uGSh:{value:1}};
 /* finished sets of textures by map: the one in use and at most one being prepared for the next match */
 const GR={sets:new Map(),flat:null};
 const gArr=(d,w,h,n,rg)=>{const t=new THREE.DataTexture2DArray(d,w,h,n);t.format=rg?THREE.RGFormat:THREE.RGBAFormat;if(rg)t.internalFormat='RG8';t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;
-  t.anisotropy=ANISO;t.needsUpdate=true;return t};
+  /* no anisotropic filter: seen from this steep it changes nothing one can see, but it doubles the cost. The shader looks up a slightly finer level instead (uGSh) */
+  t.needsUpdate=true;return t};
 const gFlat=names=>{const c=new Uint8Array(names.length*4),n=new Uint8Array(names.length*2).fill(128);names.forEach((k,i)=>{const m=G_TEX[k][0];c.set([m[0]*255,m[1]*255,m[2]*255,128],i*4)});return [gArr(c,1,1,names.length),gArr(n,1,1,names.length,true)]};
 const GVER={};
 async function gPixels(f,R){const u='tex/ground/'+f+'.webp'+(GVER[f]?'?v='+GVER[f]:''),r=await artGet(u);const b=await r.blob();let im;
@@ -66,7 +67,7 @@ function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),
   let S=GR.sets.get(key);const fit=!!(S&&S.c);if(!fit)S=[...GR.sets].filter(([k,s])=>s.c&&gSame(k,M)).map(a=>a[1])[0];
   if(S){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}
   for(const [k,s] of GR.sets)if(k!==key&&(s.c||s.bad)&&(gSame(k,M)?fit:only))gDrop(k);
-  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?2:GFX==='low'?0:1;GU.uGCh.value=M.chasm?1:0}
+  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?2:GFX==='low'?0:1;GU.uGSh.value=gRes()>512?.86:.78;GU.uGCh.value=M.chasm?1:0}
 /* ---- where things lie: painted once per map from the tiles ---- */
 const gRound=(x,z,p,r)=>{const cx=(p[0]+p[2])/2*T,cz=(p[1]+p[3])/2*T,qx=Math.abs(x-cx)-(p[2]-p[0])/2*T+r,qz=Math.abs(z-cz)-(p[3]-p[1])/2*T+r;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r};
 /* ---- roads: from every base to the middle. They keep close to the layout of the map but go round whatever blocks the way, over the
@@ -215,7 +216,7 @@ const groundBurn=(x,z,r,a)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),
 const groundGlow=(x,z,r,v)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,3,(i,j,o)=>{const k=Math.max(0,1-Math.hypot(i+.5-X,j+.5-Y)/q);return v?Math.max(o,v*255*k*k*(3-2*k)):k>0?0:o})};
 /* ---- the shader ---- */
 const G_PARS=`precision highp sampler2DArray;
-uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh,uGNi;varying vec3 vGN;
+uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh,uGNi,uGSh;varying vec3 vGN;
 vec3 gC,gB,gE;float gH,gR;
 float gMix(float w,float hn){return smoothstep(-.28,.28,w*2.-1.+(hn-gH)*.72);}
 /* lay one more ground over what is there: its high parts come through first (so a weight under .12 never shows). uGHi: 2 High, 1 Medium, 0 Low */
@@ -223,7 +224,7 @@ void gLay(float w,float l,vec4 t,vec2 uv,vec2 dx,vec2 dy){if(w<.12)return;vec4 c
   gC=mix(gC,c.rgb*t.rgb,k);gH=mix(gH,c.a,k);gR=mix(gR,t.a,k);if(uGHi>.5){vec2 n=textureGrad(uGN,vec3(uv,l),dx,dy).rg*2.-1.;gB=mix(gB,vec3(n.x,0.,n.y),k);}else gB*=1.-k;}
 `;
 const G_MAIN=`
- vec2 gp=vCfW.xz,gu=gp/192.,gx=dFdx(gu),gy=dFdy(gu);vec4 nA=texture2D(uNz,gp/1500.),nB=texture2D(uNz,gp.yx/430.+.21),nC=texture2D(uNz,gp/97.+.5);vec3 gn=normalize(vGN);
+ vec2 gp=vCfW.xz,gu=gp/192.,gx=dFdx(gu)*uGSh,gy=dFdy(gu)*uGSh;vec4 nA=texture2D(uNz,gp/1500.),nB=texture2D(uNz,gp.yx/430.+.21),nC=texture2D(uNz,gp/97.+.5);vec3 gn=normalize(vGN);
  float cfWt=0.,cfPud=0.,cfRgh=roughness,cfSub=0.,od=length(max(vec2(0.),max(-gp,gp-uCfSize)));
  vec2 su=(gp+(nC.rg-.5)*30.+(nB.rg-.5)*14.)/uCfSize;vec4 s1=texture2D(uGS1,su)*uGIn,s2=texture2D(uGS2,su)*uGIn;if(uGIn<.5)s1.g=smoothstep(150.,0.,od+(nB.g-.5)*160.)*.9;
  gC=vec3(.2);gB=vec3(0.);gE=vec3(0.);gH=.5;gR=.9;
@@ -237,14 +238,14 @@ const G_MAIN=`
     w*=smoothstep(.03,.30,c.a)*(1.-smoothstep(.35,.75,s2.g+(nC.g-.5)*.3))*(1.-.92*smoothstep(.22,.62,tb.r*(.62+nC.g*.8)));rW=w;rC=c;rN=n;}}}
  float sW=clamp(max(s2.g*1.5-(1.-nC.g)*.55*(1.-s2.g),smoothstep(.22,.72,tp)),0.,1.);
  if(max(sW,rW)<.999){
- /* open country: two grounds and bare earth, in patches set by slow noise */
+ /* open country: two grounds and bare earth, in patches set by slow noise. What another covers completely is not looked up */
  float wb=smoothstep(uGMx.x-.09,uGMx.x+.09,nA.r*.6+nB.g*.32+nC.r*.08),wc=smoothstep(uGMx.y-.08,uGMx.y+.08,nB.r*.5+nA.g*.36+nC.g*.14);wc=max(wc,s1.r*(.55+nC.g*.9));
- {vec4 c=vec4(0.);vec2 n=vec2(0.);
+ if(wb<1.&&wc<1.){vec4 c=vec4(0.);vec2 n=vec2(0.);
   /* the same ground twice, the second time turned, in patches: hides that the picture repeats */
   float t=uGHi>1.5?(nB.b*.5+nC.g+nA.g-1.25)*3.6:-1.;if(t<.8){c=textureGrad(uGC,vec3(gu,uGL[0]),gx,gy);n=textureGrad(uGN,vec3(gu,uGL[0]),gx,gy).rg*2.-1.;}
   if(t>-.8){mat2 r=mat2(.766,-.643,.643,.766);vec2 v=r*gu*.83+.37,rx=r*gx*.83,ry=r*gy*.83;vec4 c2=textureGrad(uGC,vec3(v,uGL[0]),rx,ry);vec2 n2=(textureGrad(uGN,vec3(v,uGL[0]),rx,ry).rg*2.-1.)*r;float k=t<.8?smoothstep(-.2,.2,t+(c2.a-c.a)*.6):1.;c=mix(c,c2,k);n=mix(n,n2,k);}
   gC=c.rgb*uGT[0].rgb;gH=c.a;gB=vec3(n.x,0.,n.y);gR=uGT[0].a;}
- gLay(wb,uGL[1],uGT[1],gu*.91+.13,gx*.91,gy*.91);gLay(min(wc,1.),uGL[2],uGT[2],gu.yx*1.07+.41,gx.yx*1.07,gy.yx*1.07);
+ if(wc<1.)gLay(wb,uGL[1],uGT[1],gu*.91+.13,gx*.91,gy*.91);gLay(min(wc,1.),uGL[2],uGT[2],gu.yx*1.07+.41,gx.yx*1.07,gy.yx*1.07);
  gLay(s1.a*(.75+nC.r*.5),uGL[5],uGT[5],gu,gx,gy);gLay(min(1.,s1.g*(.7+nC.g*.7)),uGL[3],uGT[3],gu*1.1,gx*1.1,gy*1.1);gLay(s1.b,uGL[4],uGT[4],gu,gx,gy);
  /* ground eaten by crystal, glowing while the crystal stands */
  {float w=smoothstep(.16,.8,tb.r*(.62+nC.g*.8));if(w>.12){vec4 c=textureGrad(uGC,vec3(gu,uGL[6]),gx,gy);float k=gMix(w,c.a);gLay(w,uGL[6],uGT[6],gu,gx,gy);gE=vec3(.05,.72,.12)*max(0.,c.g-max(c.r,c.b)*1.35)*k*.75;}}
