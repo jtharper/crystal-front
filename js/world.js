@@ -17,7 +17,7 @@ function buildOutland(){
   const p=geo.attributes.position,uv=geo.attributes.uv;
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),inside=x>1&&x<WW-1&&z>1&&z<WH-1;p.setY(i,inside?(CHW?-CH_D-60:hAt(x,z)-10):outH(x,z));uv.setXY(i,uv.getX(i)*N/2,uv.getY(i)*N/2)}
   geo.computeVertexNormals();groundPlain(geo);
-  const ground=new THREE.Mesh(geo,groundMat(0));ground.receiveShadow=true;world.add(ground);
+  const ground=new THREE.Mesh(geo,groundMat(0));ground.receiveShadow=true;world.add(ground);noMirror.push(ground);
 }
 function terrainGeo(){
   const geo=new THREE.PlaneGeometry(WW,WH,MW*2,MH*2);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
@@ -28,25 +28,38 @@ function terrainGeo(){
   geo.computeVertexNormals();groundPlain(geo);return geo;
 }
 const inPlaza=(x,y)=>PLAZAS.some(p=>x>=p[0]&&x<=p[2]&&y>=p[1]&&y<=p[3]);
-/* ---------- instanced scenery, split into chunks so off-screen chunks are skipped (also in the shadow pass) ---------- */
-function chunkInst(geo,mat,list,o){
-  /* cell: size of a block; 'auto' = as many blocks as the triangles are worth */
-  o=o||{};const C=o.cell==='auto'?WW/Math.max(1,Math.min(4,Math.round(Math.sqrt(list.length*(geo.index?geo.index.count:geo.attributes.position.count)/3/22000)))):o.cell||WW,cells=new Map();if(!geo.boundingSphere)geo.computeBoundingSphere();
-  const gs=geo.boundingSphere,gr=gs.center.length()+gs.radius,loc=new Array(list.length),own=new Array(list.length),meshes=[];
-  list.forEach((it,i)=>{_v3.setFromMatrixPosition(it.m);const k=Math.floor(_v3.x/C)*4096+Math.floor(_v3.z/C);let c=cells.get(k);if(!c)cells.set(k,c=[]);loc[i]=c.length;c.push(i)});
-  for(const c of cells.values()){
-    const box=new THREE.Box3();let rm=0;
-    for(const i of c){const e=list[i].m.elements;_v3.set(e[12],e[13],e[14]);box.expandByPoint(_v3);rm=Math.max(rm,Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]))}
-    const g2=new THREE.BufferGeometry();for(const k in geo.attributes)g2.setAttribute(k,geo.attributes[k]);if(geo.index)g2.setIndex(geo.index);
-    g2.boundingSphere=box.getBoundingSphere(new THREE.Sphere());g2.boundingSphere.radius+=rm*gr+4;
-    const im=new THREE.InstancedMesh(g2,mat,c.length);im.castShadow=!!o.cast;im.receiveShadow=o.recv!==false;
-    c.forEach((i,j)=>{const it=list[i];im.setMatrixAt(j,it.hide?zeroM:it.m);if(it.col)im.setColorAt(j,it.col);own[i]=im});
-    if(im.instanceColor)im.instanceColor.needsUpdate=true;world.add(im);meshes.push(im);
-  }
-  return {meshes,material:mat,
-    set(i,m){const im=own[i];if(!im)return;im.setMatrixAt(loc[i],m);im.instanceMatrix.needsUpdate=true},
-    color(i,c){const im=own[i];if(!im)return;im.setColorAt(loc[i],c);im.instanceColor.needsUpdate=true}};
-}
+/* ---------- scenery: one batch per model ----------
+   A batch knows every place its model stands on the map, but only hands those near the picture to the graphics card (cullTick),
+   so a large map costs no more than a small one. Places beside water come first: only they appear in the mirror image. */
+const BATCH=[],CU={x:1e9,y:0,d:0,yaw:0,h:0,a:0,dirty:false};
+/* is there open water within three tiles? */
+let wnGrid=null,wnFor=null;
+function waterNear(x,z){
+  if(wnFor!==ter){wnFor=ter;wnGrid=new Uint8Array(MW*MH);if(!curMap.chasm)for(let y=0;y<MH;y++)for(let X=0;X<MW;X++)if(ter[y*MW+X]===2)for(let j=Math.max(0,y-3);j<=Math.min(MH-1,y+3);j++)for(let i=Math.max(0,X-3);i<=Math.min(MW-1,X+3);i++)wnGrid[j*MW+i]=1}
+  const i=Math.floor(x/T),j=Math.floor(z/T);return i>=0&&j>=0&&i<MW&&j<MH&&wnGrid[j*MW+i]===1}
+function instBatch(geo,mat,list,o){
+  o=o||{};const n=list.length;if(!geo.boundingSphere)geo.computeBoundingSphere();
+  const im=new THREE.InstancedMesh(geo,mat,n),gs=geo.boundingSphere,at=new Array(n),M=new Float32Array(n*16),S=new Float32Array(n*4),C=list.some(i=>i.col)?new Float32Array(n*3).fill(1):null;
+  im.castShadow=!!o.cast;im.receiveShadow=o.recv!==false;im.frustumCulled=false;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  if(C){im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage)}
+  const b={im,n,M,S,C,wet:0,nWet:0,dirty:true};let k=0;
+  for(const w of [true,false]){for(let i=0;i<n;i++){const e=list[i].m.elements;if(waterNear(e[12],e[14])===w)at[i]=k++}if(w)b.wet=k}
+  const put=(k,m)=>{const e=m.elements;M.set(e,k*16);const c=_v3.copy(gs.center).applyMatrix4(m);S[k*4]=c.x;S[k*4+1]=c.y;S[k*4+2]=c.z;S[k*4+3]=gs.radius*Math.sqrt(Math.max(e[0]*e[0]+e[1]*e[1]+e[2]*e[2],e[4]*e[4]+e[5]*e[5]+e[6]*e[6],e[8]*e[8]+e[9]*e[9]+e[10]*e[10]))};
+  list.forEach((it,i)=>{put(at[i],it.hide?zeroM:it.m);if(it.col)it.col.toArray(C,at[i]*3)});
+  world.add(im);BATCH.push(b);CU.dirty=true;
+  return {meshes:[im],material:mat,set(i,m){put(at[i],m);b.dirty=CU.dirty=true},color(i,c){c.toArray(C,at[i]*3);b.dirty=CU.dirty=true}}}
+const cuF=new THREE.Frustum(),cuM=new THREE.Matrix4();
+/* pick the places near the picture; repeated only when the camera has moved a good step or something changed */
+function cullTick(){
+  const mv=Math.abs(cam.x-CU.x)+Math.abs(cam.y-CU.y)>22||Math.abs(camDist-CU.d)>CU.d*.04||Math.abs(yaw-CU.yaw)>.01||Math.abs(camH-CU.h)>12||camera.aspect!==CU.a;if(!mv&&!CU.dirty)return;
+  if(mv){CU.x=cam.x;CU.y=cam.y;CU.d=camDist;CU.yaw=yaw;CU.h=camH;CU.a=camera.aspect;cuF.setFromProjectionMatrix(cuM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}CU.dirty=false;
+  /* the margin covers the step above, shadows falling into the picture and what the water mirrors */
+  const m=95+camDist*.05,P=cuF.planes;
+  for(const b of BATCH){if(!mv&&!b.dirty)continue;b.dirty=false;const {M,S,C,n}=b,D=b.im.instanceMatrix.array,E=C&&b.im.instanceColor.array;let c=0;b.nWet=0;
+    for(let i=0;i<n;i++){const r=S[i*4+3];if(r===0)continue;const x=S[i*4],y=S[i*4+1],z=S[i*4+2],q=-(r+m);let ok=true;
+      for(let k=0;k<4;k++){const p=P[k],N=p.normal;if(N.x*x+N.y*y+N.z*z+p.constant<q){ok=false;break}}if(!ok)continue;
+      const f=i*16,t=c*16;for(let k=0;k<16;k++)D[t+k]=M[f+k];if(C){E[c*3]=C[i*3];E[c*3+1]=C[i*3+1];E[c*3+2]=C[i*3+2]}c++;if(i<b.wet)b.nWet=c}
+    b.im.count=c;b.im.visible=c>0;if(!c)continue;const A=b.im.instanceMatrix;A.updateRange.offset=0;A.updateRange.count=c*16;A.needsUpdate=true;if(C){const B=b.im.instanceColor;B.updateRange.offset=0;B.updateRange.count=c*3;B.needsUpdate=true}}}
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_v3=new THREE.Vector3(),_s2=new THREE.Vector3();
 /* ---------- bridges ---------- */
 function buildBridges(){
@@ -651,10 +664,10 @@ function draw(){
   if(!renderer)return;
   if(!world){renderScene();return}
   updWeather(state==='menu'?Math.min(.05,fdt||.016):fdt);CFX.uCfT.value+=fdt;if(waterAnim)WTU.uWTime.value+=fdt;
-  if(state==='menu'){yaw+=fdt*.05;updateCamera();syncEntities();shadowTick();reflectTick();renderScene();ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);return}
+  if(state==='menu'){yaw+=fdt*.05;updateCamera();syncEntities();cullTick();shadowTick();reflectTick();renderScene();ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);return}
   updateCamera();syncEntities();syncProj();syncFx();syncSel();syncRange();syncGhost();
   cvs.style.cursor=place?'copy':mode==='amove'?'crosshair':mode==='repair'||mode==='sell'?'pointer':'default';
-  shadowTick();reflectTick();renderScene();
+  cullTick();shadowTick();reflectTick();renderScene();
   drawOverlay();if(fcount%3===0)drawMini();
 }
 function drawMini(){

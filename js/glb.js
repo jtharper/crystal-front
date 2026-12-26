@@ -131,8 +131,8 @@ function glbInto(g,key,f,oy,pivots){
 }
 /* scenery: the whole model becomes one instanced batch (chunked for culling) covering all placements */
 function glbScatter(key,list,cast){if(!GLB.scene[key])return false;if(!list.length)return true;const U=ubParts(key,0,[]),ao=GLB.aoT[key+'_body'],o={cast:cast!==false,cell:WW/3};
-  for(const p of U.merged)chunkInst(p.geo,uberMat(0,ao),list,o);
-  for(const s of U.sep){const g=s.g.clone().applyMatrix4(s.m);chunkInst(g,glbMat(s.name,0,ao),list,o)}return true}
+  for(const p of U.merged)instBatch(p.geo,uberMat(0,ao),list,o);
+  for(const s of U.sep){const g=s.g.clone().applyMatrix4(s.m);instBatch(g,glbMat(s.name,0,ao),list,o)}return true}
 function glbReady(key){
   /* drop templates + thumbnails built from the old code models so the new one is used from now on */
   for(const pre of GLB.uses[key]||[])for(const k of Object.keys(tmpl))if(k.startsWith(pre))delete tmpl[k];

@@ -97,7 +97,10 @@ function reflectTick(){
     q=new THREE.Vector4((Math.sign(cp.x)+p[8])/p[0],(Math.sign(cp.y)+p[9])/p[5],-1,(1+p[10])/p[14]);
   cp.multiplyScalar(2/cp.dot(q));p[2]=cp.x;p[6]=cp.y;p[10]=cp.z+1;p[14]=cp.w;c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
   const hide=[waterMesh,fxGroup,wxPts,aoM,ghost,exitMk,...noMirror].filter(o=>o&&o.visible),sm=renderer.shadowMap,nu=sm.needsUpdate,bg=scene.background,hd=CFX.uCfHdr.value,cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha();
+  /* only what stands beside water can show up in it */
+  for(const g of entGroup.children)if(g.visible&&!waterNear(g.position.x,g.position.z))hide.push(g);
+  const part=[];for(const b of BATCH)if(b.im.visible){if(!b.nWet)hide.push(b.im);else if(b.nWet<b.im.count){part.push([b.im,b.im.count]);b.im.count=b.nWet}}
   for(const o of hide)o.visible=false;sm.needsUpdate=false;scene.background=null;CFX.uCfHdr.value=0;RFL.uRflOn.value=0;
   try{renderer.setRenderTarget(rflRT);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(scene,c);RFL.uRfl.value=rflRT.texture;RFL.uRflOn.value=1;rflAge=0}
-  finally{renderer.setRenderTarget(null);renderer.setClearColor(cc,ca);scene.background=bg;sm.needsUpdate=nu;CFX.uCfHdr.value=hd;for(const o of hide)o.visible=true}
+  finally{renderer.setRenderTarget(null);renderer.setClearColor(cc,ca);scene.background=bg;sm.needsUpdate=nu;CFX.uCfHdr.value=hd;for(const o of hide)o.visible=true;for(const [im,n] of part)im.count=n}
 }

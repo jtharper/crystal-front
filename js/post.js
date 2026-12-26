@@ -36,39 +36,48 @@ const AOShader={
       gl_FragColor=vec4(1.-occ/12.,pk,1.);}`
 };
 /* volumetric fog at half size: eight steps along each view ray through a layer of drifting ground mist. Each step looks up the
-   sun's shadow map, so buildings, cliffs and trees cut shafts through it. rgb = light added, a = how much of the scene still shows */
+   sun's shadow map, so buildings, cliffs and trees cut shafts through it. r = sky light added, g = sunlight added, b = how much of the scene
+   still shows (the two colours are multiplied in by the last pass) */
 const FogShader={
-  uniforms:Object.assign({uInv:{value:new THREE.Matrix4()},uCam:{value:new THREE.Vector3()},tSh:{value:null},uShM:{value:new THREE.Matrix4()},uShOn:{value:0},uNz:CFX.uNz,uT:CFX.uCfT,
-    uAmb:{value:new THREE.Color()},uSunC:{value:new THREE.Color()},uDen:{value:.05},uTop:{value:120},uCfVis:CFU,uCfSize:CFZ,uCfEdge:CFE},ATM),vertexShader:POST_VS,
-  fragmentShader:POST_Z+`uniform mat4 uInv,uShM;uniform vec3 uCam,uAmb,uSunC;uniform sampler2D tSh,uNz,uCfVis;uniform float uShOn,uT,uDen,uTop,uCfEdge;uniform vec2 uCfSize;
+  uniforms:Object.assign({uInv:{value:new THREE.Matrix4()},uCam:{value:new THREE.Vector3()},tSh:{value:null},uShM:{value:new THREE.Matrix4()},uShOn:{value:0},uNz:CFX.uNz,uT:CFX.uCfT,uDen:{value:.05},uTop:{value:120},uCfVis:CFU,uCfSize:CFZ,uCfEdge:CFE},ATM),vertexShader:POST_VS,
+  fragmentShader:POST_Z+`uniform mat4 uInv,uShM;uniform vec3 uCam;uniform sampler2D tSh,uNz,uCfVis;uniform float uShOn,uT,uDen,uTop,uCfEdge;uniform vec2 uCfSize;
     void main(){
       vec4 w=uInv*vec4(vUv*2.-1.,texture2D(tDepth,vUv).x*2.-1.,1.);vec3 p1=w.xyz/w.w,dir=p1-uCam;
-      if(dir.y>-1e-3||p1.y>uTop){gl_FragColor=vec4(0.,0.,0.,1.);return;}
-      vec3 p0=uCam+dir*clamp((uTop-uCam.y)/dir.y,0.,1.),st=(p1-p0)/8.;float len=length(st),j=ign(gl_FragCoord.xy+3.7),T=1.;vec3 L=vec3(0.);
+      if(dir.y>-1e-3||p1.y>uTop){gl_FragColor=vec4(0.,0.,1.,1.);return;}
+      vec3 p0=uCam+dir*clamp((uTop-uCam.y)/dir.y,0.,1.),st=(p1-p0)/8.;float len=length(st),j=ign(gl_FragCoord.xy+3.7),T=1.;vec2 L=vec2(0.);
       for(int i=0;i<8;i++){vec3 p=p0+st*(float(i)+j);
         float n=texture2D(uNz,p.xz/1150.+vec2(uT*.006,uT*.0025)).r*.65+texture2D(uNz,p.zx/370.+vec2(-uT*.011,uT*.008)+p.y*.0012).g*.35;
         float dn=uDen/34.*exp(-max(p.y,-6.)/34.)*smoothstep(.22,.8,n)*2.*smoothstep(-26.,-8.,p.y),sh=1.;
         if(uShOn>.5){vec4 q=uShM*vec4(p,1.);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.)sh=step(q.z-.0015,unpackRGBAToDepth(texture2D(tSh,q.xy)));}
-        float a=1.-exp(-dn*len);L+=T*a*(uAmb+uSunC*sh);T*=1.-a;}
+        float a=1.-exp(-dn*len);L+=T*a*vec2(1.,sh);T*=1.-a;}
       /* fog of war stays readable: little mist over ground that is not in view */
       vec2 uv=p1.xz/uCfSize,e=min(uv,1.-uv)*uCfSize/32.;float v=texture2D(uCfVis,uv).r;v=mix(min(v,uCfEdge),v,clamp(min(e.x,e.y)+1.,0.,1.));v=mix(.2,1.,v);
-      gl_FragColor=vec4(L*v,mix(1.,T,v));}`
+      gl_FragColor=vec4(L*v,mix(1.,T,v),1.);}`
 };
-/* joins both to the picture with a blur that does not cross depth edges */
-const AtmosShader={
-  uniforms:Object.assign({tDiffuse:{value:null},tAO:{value:null},tFog:{value:null},uFogOn:{value:0},uStrength:{value:.8}},ATM),vertexShader:POST_VS,
-  fragmentShader:POST_Z+`uniform sampler2D tDiffuse,tAO,tFog;uniform float uFogOn,uStrength;
+/* evens out the grain of both, still at half size, without crossing depth edges. r, g, b = fog as above, a = ambient occlusion */
+const BlurShader={
+  uniforms:Object.assign({tAO:{value:null},tFog:{value:null},uFogOn:{value:0}},ATM),vertexShader:POST_VS,
+  fragmentShader:POST_Z+`uniform sampler2D tAO,tFog;uniform float uFogOn;
     void main(){
-      vec4 col=texture2D(tDiffuse,vUv);float d=vz(vUv),ao=0.,ws=0.;vec4 fg=vec4(0.);vec2 px=2./uRes;
-      for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 u=vUv+(vec2(float(x),float(y))-.5)*px;vec3 s=texture2D(tAO,u).rgb;
-        float sd=(s.g+s.b/255.)*uFar,w=1./(.02+abs(sd-d)/d*28.);ao+=s.r*w;ws+=w;if(uFogOn>.5)fg+=texture2D(tFog,u)*w;}
-      ao=1.-(1.-ao/ws)*uStrength;
+      vec2 px=2./uRes;vec3 c=texture2D(tAO,vUv).rgb;float d=(c.g+c.b/255.)*uFar,ao=0.,ws=0.;vec3 fg=vec3(0.);
+      for(int y=-2;y<=1;y++)for(int x=-2;x<=1;x++){vec2 u=vUv+vec2(float(x),float(y))*px;vec3 s=texture2D(tAO,u).rgb;
+        float sd=(s.g+s.b/255.)*uFar,w=1./(.02+abs(sd-d)/d*28.);ao+=s.r*w;ws+=w;if(uFogOn>.5)fg+=texture2D(tFog,u).rgb*w;}
+      gl_FragColor=uFogOn>.5?vec4(fg/ws,ao/ws):vec4(0.,0.,1.,ao/ws);}`
+};
+/* joins both to the full-size picture: the four nearest half-size pixels, weighted by how well their depth fits */
+const AtmosShader={
+  uniforms:Object.assign({tDiffuse:{value:null},tAO:{value:null},tFog:{value:null},uStrength:{value:.8},uAmb:{value:new THREE.Color()},uSunC:{value:new THREE.Color()}},ATM),vertexShader:POST_VS,
+  fragmentShader:POST_Z+`uniform sampler2D tDiffuse,tAO,tFog;uniform float uStrength;uniform vec3 uAmb,uSunC;
+    void main(){
+      vec4 col=texture2D(tDiffuse,vUv);float d=vz(vUv),ws=0.;vec4 fg=vec4(0.);vec2 h=uRes*.5,px=1./h,b=floor(vUv*h-.5)+.5,f=vUv*h-b;
+      for(int y=0;y<=1;y++)for(int x=0;x<=1;x++){vec2 o=vec2(float(x),float(y)),u=(b+o)*px,q=mix(1.-f,f,o);vec3 s=texture2D(tAO,u).rgb;
+        float w=(q.x*q.y+.04)/(.02+abs((s.g+s.b/255.)*uFar-d)/d*28.);ws+=w;fg+=texture2D(tFog,u)*w;}
+      fg/=ws;float ao=1.-(1.-fg.a)*uStrength;
       /* glowing and very bright pixels are light sources: they are not darkened */
       float m=max(col.r,max(col.g,col.b));ao=mix(ao,1.,smoothstep(1.,1.5,m));
       /* smoke lowers the alpha channel by how much it covers (fx.js): no contact shadows on top of it */
       ao=mix(1.,ao,clamp(col.a,0.,1.));
-      col.rgb*=mix(1.,ao,smoothstep(uFar*.6,uFar*.3,d));
-      if(uFogOn>.5){fg/=ws;col.rgb=col.rgb*fg.a+fg.rgb;}
+      col.rgb*=mix(1.,ao,smoothstep(uFar*.6,uFar*.3,d));col.rgb=col.rgb*fg.b+uAmb*fg.r+uSunC*fg.g;
       gl_FragColor=col;}`
 };
 /* film-style grade: a soft shoulder for highlights brighter than white, contrast, saturation, warm highlights / cool shadows, vignette */
@@ -88,9 +97,9 @@ const pickMax=`uniform sampler2D tDiffuse;uniform float luminosityThreshold,smoo
 class AtmosPass extends (THREE.Pass||class{}){
   constructor(){super();
     const rt=t=>new THREE.WebGLRenderTarget(1,1,{minFilter:t,magFilter:t,format:THREE.RGBAFormat,depthBuffer:false}),mt=s=>new THREE.ShaderMaterial({uniforms:s.uniforms,vertexShader:s.vertexShader,fragmentShader:s.fragmentShader,depthTest:false,depthWrite:false});
-    this.aoRT=rt(THREE.NearestFilter);this.fogRT=rt(THREE.LinearFilter);this.ao=mt(AOShader);this.fog=mt(FogShader);this.mix=mt(AtmosShader);this.fsQuad=new THREE.FullScreenQuad(null)}
-  setSize(w,h){ATM.uRes.value.set(w,h);const a=Math.max(1,w>>1),b=Math.max(1,h>>1);this.aoRT.setSize(a,b);this.fogRT.setSize(a,b)}
-  dispose(){this.aoRT.dispose();this.fogRT.dispose();this.ao.dispose();this.fog.dispose();this.mix.dispose()}
+    this.aoRT=rt(THREE.NearestFilter);this.fogRT=rt(THREE.NearestFilter);this.blRT=rt(THREE.NearestFilter);this.ao=mt(AOShader);this.fog=mt(FogShader);this.blur=mt(BlurShader);this.mix=mt(AtmosShader);this.fsQuad=new THREE.FullScreenQuad(null)}
+  setSize(w,h){ATM.uRes.value.set(w,h);const a=Math.max(1,w>>1),b=Math.max(1,h>>1);for(const t of [this.aoRT,this.fogRT,this.blRT])t.setSize(a,b)}
+  dispose(){for(const o of [this.aoRT,this.fogRT,this.blRT,this.ao,this.fog,this.blur,this.mix])o.dispose()}
   pass(r,m,t){this.fsQuad.material=m;r.setRenderTarget(t);this.fsQuad.render(r)}
   render(r,w,rb){
     ATM.tDepth.value=rb.depthTexture;ATM.uNear.value=camera.near;ATM.uFar.value=camera.far;AOShader.uniforms.uProj.value=camera.projectionMatrix.elements[5];
@@ -98,7 +107,8 @@ class AtmosPass extends (THREE.Pass||class{}){
     const f=FogShader.uniforms,on=!gfxLite;
     if(on){const sm=sun.shadow.map;f.uInv.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);f.uCam.value.setFromMatrixPosition(camera.matrixWorld);
       f.uTop.value=Math.max(120,camH+90);f.uShOn.value=sm?1:0;f.tSh.value=sm?sm.texture:null;f.uShM.value.copy(sun.shadow.matrix);this.pass(r,this.fog,this.fogRT)}
-    const u=AtmosShader.uniforms;u.tDiffuse.value=rb.texture;u.tAO.value=this.aoRT.texture;u.tFog.value=this.fogRT.texture;u.uFogOn.value=on?1:0;
+    const b=BlurShader.uniforms;b.tAO.value=this.aoRT.texture;b.tFog.value=this.fogRT.texture;b.uFogOn.value=on?1:0;this.pass(r,this.blur,this.blRT);
+    const u=AtmosShader.uniforms;u.tDiffuse.value=rb.texture;u.tAO.value=this.aoRT.texture;u.tFog.value=this.blRT.texture;
     this.pass(r,this.mix,this.renderToScreen?null:w)}
 }
 /* 16-bit colour lets glowing parts stay brighter than white until the bloom pass has seen them (not on phones: too much memory traffic) */
@@ -138,7 +148,7 @@ function postGrade(){
     if(postHDR){bloomPass.strength=pickWx==='night'?.5:.34;bloomPass.threshold=1.02;CFX.uCfHdr.value=pickWx==='night'?1:pickWx==='storm'?.75:.55}}
   const f=FogShader.uniforms,k=pickWx==='storm'?wxKind():pickWx;
   f.uDen.value={clear:.05,night:.1,rain:.17,snow:.18,sand:.18}[k];
-  f.uAmb.value.copy(scene.fog.color).multiplyScalar(k==='night'?1.1:1.05);f.uSunC.value.copy(sun.color).multiplyScalar(k==='night'?.1:k==='clear'?.42:.22);
+  const a=AtmosShader.uniforms;a.uAmb.value.copy(scene.fog.color).multiplyScalar(k==='night'?1.1:1.05);a.uSunC.value.copy(sun.color).multiplyScalar(k==='night'?.1:k==='clear'?.42:.22);
 }
 function renderScene(){
   if(postOK&&composer){

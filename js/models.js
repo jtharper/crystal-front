@@ -1016,16 +1016,16 @@ function disposeWorld(w){
   for(const k in tmpl)tmpl[k].traverse(o=>{if(o.isMesh){keepG.add(o.geometry);keepM.add(o.material)}});
   const geos=new Set(),mats=new Set();
   w.traverse(o=>{if(o===entGroup)return;if(!(o.isMesh||o.isLine||o.isPoints))return;let p=o;while(p){if(p===entGroup)return;p=p.parent}
-    if(!keepG.has(o.geometry))geos.add(o.geometry);for(const m of [].concat(o.material))if(m&&!keepM.has(m))mats.add(m)});
+    if(o.isInstancedMesh)o.dispose();if(!keepG.has(o.geometry))geos.add(o.geometry);for(const m of [].concat(o.material))if(m&&!keepM.has(m))mats.add(m)});
   for(const g of geos)g.dispose();
   for(const m of mats){for(const k of ['map','normalMap','emissiveMap'])if(m[k]&&!keepT.has(m[k])&&m[k]!==visTex)m[k].dispose();m.dispose()}
 }
 function build3D(){
   if(world){scene.remove(world);try{disposeWorld(world)}catch(e){console.warn(e)}}
-  ents.clear();projM.clear();memG.clear();ghostCache={};
+  ents.clear();projM.clear();memG.clear();ghostCache={};BATCH.length=0;noMirror.length=0;CU.x=1e9;wnFor=null;
   world=new THREE.Group();scene.add(world);
   groundNeed(curMap);groundUse(curMap,true);scnMiss=!scnReady(curMap);if(scnMiss)scnNeed(curMap);
-  const ground=new THREE.Mesh(terrainGeo(),groundMat(1));ground.receiveShadow=true;world.add(ground);
+  const ground=new THREE.Mesh(terrainGeo(),groundMat(1));ground.receiveShadow=true;world.add(ground);noMirror.push(ground);
   outPlane=new THREE.Mesh(new THREE.PlaneGeometry(WW*9,WH*9),new THREE.MeshBasicMaterial({color:curMap.sky}));
   outPlane.rotation.x=-Math.PI/2;outPlane.position.set(WW/2,CHW?-260:-60,WH/2);world.add(outPlane);buildOutland();
   buildDecals();buildRocks();buildCrystals();buildDetail();buildTrees();buildRuins();buildWater();buildBridges();buildWrecks();applyBiome();buildWeather();

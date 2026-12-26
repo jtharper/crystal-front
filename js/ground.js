@@ -62,7 +62,7 @@ function groundNeed(M){
 function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),key=gKey(M),S=GR.sets.get(key),fk=names.join();
   if(S&&S.c){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}
   if(only)for(const [k,s] of GR.sets)if(k!==key&&(s.c||s.bad)){if(s.c){s.c.dispose();s.n.dispose()}GR.sets.delete(k)}
-  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?1:0;GU.uGCh.value=M.chasm?1:0}
+  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?2:GFX==='low'?0:1;GU.uGCh.value=M.chasm?1:0}
 /* ---- where things lie: painted once per map from the tiles ---- */
 const gRound=(x,z,p,r)=>{const cx=(p[0]+p[2])/2*T,cz=(p[1]+p[3])/2*T,qx=Math.abs(x-cx)-(p[2]-p[0])/2*T+r,qz=Math.abs(z-cz)-(p[3]-p[1])/2*T+r;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r};
 let ROADS=[],ROAD_D=null;
@@ -133,37 +133,46 @@ const G_PARS=`precision highp sampler2DArray;
 uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh,uGNi;varying vec3 vGN;
 vec3 gC,gB,gE;float gH,gR;
 float gMix(float w,float hn){return smoothstep(-.28,.28,w*2.-1.+(hn-gH)*.72);}
-/* lay one more ground over what is there: its high parts come through first */
-void gLay(float w,float l,vec4 t,vec2 uv,vec2 dx,vec2 dy){if(w<.015)return;vec4 c=textureGrad(uGC,vec3(uv,l),dx,dy);float k=gMix(w,c.a);if(k<.004)return;vec2 n=textureGrad(uGN,vec3(uv,l),dx,dy).rg*2.-1.;
-  gC=mix(gC,c.rgb*t.rgb,k);gB=mix(gB,vec3(n.x,0.,n.y),k);gH=mix(gH,c.a,k);gR=mix(gR,t.a,k);}
+/* lay one more ground over what is there: its high parts come through first (so a weight under .12 never shows). uGHi: 2 High, 1 Medium, 0 Low */
+void gLay(float w,float l,vec4 t,vec2 uv,vec2 dx,vec2 dy){if(w<.12)return;vec4 c=textureGrad(uGC,vec3(uv,l),dx,dy);float k=gMix(w,c.a);if(k<.02)return;
+  gC=mix(gC,c.rgb*t.rgb,k);gH=mix(gH,c.a,k);gR=mix(gR,t.a,k);if(uGHi>.5){vec2 n=textureGrad(uGN,vec3(uv,l),dx,dy).rg*2.-1.;gB=mix(gB,vec3(n.x,0.,n.y),k);}else gB*=1.-k;}
 `;
 const G_MAIN=`
  vec2 gp=vCfW.xz,gu=gp/192.,gx=dFdx(gu),gy=dFdy(gu);vec4 nA=texture2D(uNz,gp/1500.),nB=texture2D(uNz,gp.yx/430.+.21),nC=texture2D(uNz,gp/97.+.5);vec3 gn=normalize(vGN);
  float cfWt=0.,cfPud=0.,cfRgh=roughness,cfSub=0.,od=length(max(vec2(0.),max(-gp,gp-uCfSize)));
  vec2 su=(gp+(nC.rg-.5)*30.+(nB.rg-.5)*14.)/uCfSize;vec4 s1=texture2D(uGS1,su)*uGIn,s2=texture2D(uGS2,su)*uGIn;if(uGIn<.5)s1.g=smoothstep(150.,0.,od+(nB.g-.5)*160.)*.9;
+ gC=vec3(.2);gB=vec3(0.);gE=vec3(0.);gH=.5;gR=.9;
+ vec4 tb=texture2D(uGTb,(gp+(nC.rg-.5)*34.)/uCfSize)*uGIn;float tp=texture2D(uGTb,(gp+(nC.rg-.5)*15.+(nB.rg-.5)*9.)/uCfSize).g*uGIn;
+ /* roads: strips of the road sheet, plain asphalt where two meet. Looked up first, because nothing under a road needs to be painted */
+ float rW=0.;vec4 rC=vec4(0.);vec2 rN=vec2(0.);
+ {vec4 rd=texture2D(uGRd,gp/uCfSize)*uGIn+vec4(0.,0.,0.,1.-uGIn);float ad=rd.a*127.5;if(ad<40.){float ru=(rd.r*255.-128.)*.5,wob=(nC.r-.5)*9.+(nB.g-.5)*6.,w=smoothstep(31.,mix(15.,24.,uGPv),ad+wob)*smoothstep(-2.6,-.9,vCfW.y);
+   if(w>.01){float an=atan(rd.b*2.-1.,rd.g*2.-1.)/6.2831853;vec2 v=vec2((clamp(ru,-31.2,31.2)+mix(96.,32.,uGPv))/192.,an);float dx=dFdx(ru)/192.,dy=dFdy(ru)/192.;vec2 gX=vec2(dx,sqrt(max(0.,dot(gx,gx)-dx*dx))),gY=vec2(dy,sqrt(max(0.,dot(gy,gy)-dy*dy)));gX=clamp(gX,-.06,.06);gY=clamp(gY,-.06,.06);
+    float jx=smoothstep(.25,.7,s2.a);vec4 c=textureGrad(uGC,vec3(v,uGL[9]),gX,gY);vec2 n=textureGrad(uGN,vec3(v,uGL[9]),gX,gY).rg*2.-1.;
+    if(jx>.01&&uGPv>.5){float j=jx*smoothstep(23.6,22.,ad+wob*.35);vec4 e=textureGrad(uGC,vec3(gu,uGL[10]),gx,gy);vec2 m=textureGrad(uGN,vec3(gu,uGL[10]),gx,gy).rg*2.-1.;c=mix(c,e,j);n=mix(n,m,j);}else if(uGPv<.5)w*=1.-jx*.5;
+    w*=smoothstep(.03,.30,c.a)*(1.-smoothstep(.35,.75,s2.g+(nC.g-.5)*.3));rW=w;rC=c;rN=n;}}}
+ float sW=clamp(max(s2.g*1.5-(1.-nC.g)*.55*(1.-s2.g),smoothstep(.22,.72,tp)),0.,1.);
+ if(max(sW,rW)<.999){
  /* open country: two grounds and bare earth, in patches set by slow noise */
  float wb=smoothstep(uGMx.x-.09,uGMx.x+.09,nA.r*.6+nB.g*.32+nC.r*.08),wc=smoothstep(uGMx.y-.08,uGMx.y+.08,nB.r*.5+nA.g*.36+nC.g*.14);wc=max(wc,s1.r*(.55+nC.g*.9));
- {vec4 c=textureGrad(uGC,vec3(gu,uGL[0]),gx,gy);vec2 n=textureGrad(uGN,vec3(gu,uGL[0]),gx,gy).rg*2.-1.;
-  if(uGHi>.5){mat2 r=mat2(.766,-.643,.643,.766);vec2 v=r*gu*.83+.37;vec4 c2=textureGrad(uGC,vec3(v,uGL[0]),r*gx*.83,r*gy*.83);vec2 n2=(textureGrad(uGN,vec3(v,uGL[0]),r*gx*.83,r*gy*.83).rg*2.-1.)*r;float k=smoothstep(-.2,.2,(nB.b*.5+nC.g+nA.g-1.25)*2.2+(c2.a-c.a)*.6);c=mix(c,c2,k);n=mix(n,n2,k);}
+ {vec4 c=vec4(0.);vec2 n=vec2(0.);
+  /* the same ground twice, the second time turned, in patches: hides that the picture repeats */
+  float t=uGHi>1.5?(nB.b*.5+nC.g+nA.g-1.25)*3.6:-1.;if(t<.8){c=textureGrad(uGC,vec3(gu,uGL[0]),gx,gy);n=textureGrad(uGN,vec3(gu,uGL[0]),gx,gy).rg*2.-1.;}
+  if(t>-.8){mat2 r=mat2(.766,-.643,.643,.766);vec2 v=r*gu*.83+.37,rx=r*gx*.83,ry=r*gy*.83;vec4 c2=textureGrad(uGC,vec3(v,uGL[0]),rx,ry);vec2 n2=(textureGrad(uGN,vec3(v,uGL[0]),rx,ry).rg*2.-1.)*r;float k=t<.8?smoothstep(-.2,.2,t+(c2.a-c.a)*.6):1.;c=mix(c,c2,k);n=mix(n,n2,k);}
   gC=c.rgb*uGT[0].rgb;gH=c.a;gB=vec3(n.x,0.,n.y);gR=uGT[0].a;}
  gLay(wb,uGL[1],uGT[1],gu*.91+.13,gx*.91,gy*.91);gLay(min(wc,1.),uGL[2],uGT[2],gu.yx*1.07+.41,gx.yx*1.07,gy.yx*1.07);
  gLay(s1.a*(.75+nC.r*.5),uGL[5],uGT[5],gu,gx,gy);gLay(min(1.,s1.g*(.7+nC.g*.7)),uGL[3],uGT[3],gu*1.1,gx*1.1,gy*1.1);gLay(s1.b,uGL[4],uGT[4],gu,gx,gy);
  /* ground eaten by crystal, glowing while the crystal stands */
- gE=vec3(0.);vec4 tb=texture2D(uGTb,(gp+(nC.rg-.5)*34.)/uCfSize)*uGIn;float tp=texture2D(uGTb,(gp+(nC.rg-.5)*15.+(nB.rg-.5)*9.)/uCfSize).g*uGIn;{float w=smoothstep(.16,.8,tb.r*(.62+nC.g*.8));if(w>.015){vec4 c=textureGrad(uGC,vec3(gu,uGL[6]),gx,gy);float k=gMix(w,c.a);gLay(w,uGL[6],uGT[6],gu,gx,gy);gE=vec3(.05,.72,.12)*max(0.,c.g-max(c.r,c.b)*1.35)*k*.75;}}
+ {float w=smoothstep(.16,.8,tb.r*(.62+nC.g*.8));if(w>.12){vec4 c=textureGrad(uGC,vec3(gu,uGL[6]),gx,gy);float k=gMix(w,c.a);gLay(w,uGL[6],uGT[6],gu,gx,gy);gE=vec3(.05,.72,.12)*max(0.,c.g-max(c.r,c.b)*1.35)*k*.75;}}
  /* worn slabs under a base */
- gLay(clamp(max(s2.g*1.5-(1.-nC.g)*.55*(1.-s2.g),smoothstep(.22,.72,tp)),0.,1.),uGL[7],uGT[7],gu,gx,gy);
+ }
+ if(rW<.999)gLay(sW,uGL[7],uGT[7],gu,gx,gy);
  /* bare rock on steep ground, laid on from the side */
- {float st=smoothstep(.10,.24,1.-gn.y+(nB.g-.5)*.10)*(1.-.0*nA.r);if(st>.015){vec3 px=dFdx(vCfW)/192.,py=dFdy(vCfW)/192.,q=vCfW/192.;vec2 a=abs(gn.xz);a=pow(a,vec2(4.));a/=a.x+a.y+1e-4;
+ {float st=smoothstep(.10,.24,1.-gn.y+(nB.g-.5)*.10);if(st>.12&&rW<.999){vec3 px=dFdx(vCfW)/192.,py=dFdy(vCfW)/192.,q=vCfW/192.;vec2 a=abs(gn.xz);a=pow(a,vec2(4.));a/=a.x+a.y+1e-4;
    vec4 c=vec4(0.);vec3 b=vec3(0.);
    if(a.x>.04){c+=textureGrad(uGC,vec3(q.z,-q.y,uGL[8]),vec2(px.z,-px.y),vec2(py.z,-py.y))*a.x;vec2 n=textureGrad(uGN,vec3(q.z,-q.y,uGL[8]),vec2(px.z,-px.y),vec2(py.z,-py.y)).rg*2.-1.;b+=vec3(0.,-n.y,n.x)*a.x;}
    if(a.y>.04){c+=textureGrad(uGC,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y))*a.y;vec2 n=textureGrad(uGN,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y)).rg*2.-1.;b+=vec3(n.x,-n.y,0.)*a.y;}
    float k=gMix(st,c.a);gC=mix(gC,c.rgb*uGT[8].rgb,k);gB=mix(gB,b*.8,k);gH=mix(gH,c.a,k);gR=mix(gR,uGT[8].a,k);}}
- /* roads: strips of the road sheet, plain asphalt where two meet */
- {vec4 rd=texture2D(uGRd,gp/uCfSize)*uGIn+vec4(0.,0.,0.,1.-uGIn);float ad=rd.a*127.5;if(ad<40.){float ru=(rd.r*255.-128.)*.5,wob=(nC.r-.5)*9.+(nB.g-.5)*6.,w=smoothstep(31.,mix(15.,24.,uGPv),ad+wob)*smoothstep(-2.6,-.9,vCfW.y)*(1.-s2.g*.0);
-   if(w>.01){float an=atan(rd.b*2.-1.,rd.g*2.-1.)/6.2831853;vec2 v=vec2((clamp(ru,-31.2,31.2)+mix(96.,32.,uGPv))/192.,an);float dx=dFdx(ru)/192.,dy=dFdy(ru)/192.;vec2 gX=vec2(dx,sqrt(max(0.,dot(gx,gx)-dx*dx))),gY=vec2(dy,sqrt(max(0.,dot(gy,gy)-dy*dy)));gX=clamp(gX,-.06,.06);gY=clamp(gY,-.06,.06);
-    float jx=smoothstep(.25,.7,s2.a);vec4 c=textureGrad(uGC,vec3(v,uGL[9]),gX,gY);vec2 n=textureGrad(uGN,vec3(v,uGL[9]),gX,gY).rg*2.-1.;
-    if(jx>.01&&uGPv>.5){float j=jx*smoothstep(23.6,22.,ad+wob*.35);vec4 e=textureGrad(uGC,vec3(gu,uGL[10]),gx,gy);vec2 m=textureGrad(uGN,vec3(gu,uGL[10]),gx,gy).rg*2.-1.;c=mix(c,e,j);n=mix(n,m,j);}else if(uGPv<.5)w*=1.-jx*.5;
-    w*=smoothstep(.03,.30,c.a)*(1.-smoothstep(.35,.75,s2.g+(nC.g-.5)*.3));float k=gMix(w,c.a);gC=mix(gC,c.rgb*uGT[9].rgb,k);gB=mix(gB,vec3(n.x,0.,n.y)*.8,k);gH=mix(gH,c.a,k);gR=mix(gR,uGT[9].a,k);gE*=1.-k;}}}
+ if(rW>.01){float k=gMix(rW,rC.a);gC=mix(gC,rC.rgb*uGT[9].rgb,k);gB=mix(gB,vec3(rN.x,0.,rN.y)*.8,k);gH=mix(gH,rC.a,k);gR=mix(gR,uGT[9].a,k);gE*=1.-k;}
  /* slow changes of tone and colour over the land; darker, damper ground close to rocks and trees */
  {float b=smoothstep(.12,.85,tb.b*(.55+nC.r*.5+nB.b*.35));gC*=mix(vec3(1.),vec3(.20,.185,.17)*(.7+nC.g*.7),b*.93);gR=mix(gR,.98,b);gE*=1.-b;}
  gC*=1.+(nA.r-.5)*.30+(nB.g-.5)*.24;gC*=mix(vec3(1.05,1.,.92),vec3(.95,1.,1.05),nB.r);gC*=1.-s2.b*.26;gC*=.80+.32*smoothstep(.05,.62,gH);
