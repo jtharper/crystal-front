@@ -48,13 +48,13 @@ class Pic:
 
 
 def spray_broad(seed, c0, c1, n=13, dens=1.):
-    """full, rounded bough, stem coming in at the bottom"""
-    p = Pic(seed); g = p.g; tw = (.24, .18, .12); main = [(.03 * math.sin(i * 1.3 + seed), -1 + 1.62 * i / 8) for i in range(9)]; p.stem(main, .02, .007, tw)
-    def along(P, t): k = min(max(t, 0), 1) * (len(P) - 1); return np.array([np.interp(k, range(len(P)), [r[j] for r in P]) for j in (0, 1)])
+    """bough of small leaves, stem coming in at the bottom: twigs fan out, the leaves sit in clumps at their ends with gaps between"""
+    p = Pic(seed); g = p.g; tw = (.23, .18, .125); root = np.array([g.normal() * .05, -.98]); hub = np.array([g.normal() * .05, -.40]); p.stem([root, (root + hub) / 2 + g.normal(size=2) * .02, hub], .022, .013, tw)
     for i in range(n):
-        t = .16 + .84 * i / (n - 1); b = along(main, t); sd = 1 if i % 2 else -1; a = rad(90 - sd * (88 - 66 * t + g.uniform(-9, 9))); L = (.94 - .50 * abs(t - .46) ** 1.1) * g.uniform(.85, 1.05); P = [b + np.array([math.cos(a + sd * .10 * k), math.sin(a + sd * .10 * k)]) * L * k / 5 for k in range(6)]; p.stem(P, .010, .004, tw, .02)
-        for k in range(int(27 * dens)): q = along(P, g.uniform(.10, 1.0)) + g.normal(size=2) * .035; aa = a + g.choice((-1, 1)) * g.uniform(.1, 1.45); z = g.uniform(.0, .32); p.leaf(q, aa, g.uniform(.12, .215), g.uniform(.26, .38), mix(c0, c1, np.clip(z * 2.9 + g.normal() * .16, 0, 1)), z)
-    for k in range(int(46 * dens)): q = along(main, g.uniform(.2, 1)); z = g.uniform(.05, .34); p.leaf(q, rad(90) + g.choice((-1, 1)) * g.uniform(.1, 1.4), g.uniform(.12, .20), .32, mix(c0, c1, np.clip(z * 2.9 + g.normal() * .16, 0, 1)), z)
+        q = i * 2.39996 + g.uniform(-.25, .25); d = .86 * math.sqrt((i + .4) / n) * g.uniform(.84, 1.08); e = np.array([math.cos(q) * d * .98, math.sin(q) * d * .93 + .03]); m = hub * .45 + e * .55 + g.normal(size=2) * .05; p.stem([hub + g.normal(size=2) * .02, m, e], .009, .003, tw, .02); a = math.atan2(*(e - hub)[::-1]); h0 = g.uniform(0, .20); r = g.uniform(.12, .21)
+        for k in range(int(190 * r * dens)):
+            o = g.normal(size=2) * r * .62; z = h0 + g.uniform(0, .24); aa = math.atan2(o[1], o[0]) * .5 + a * .5 + g.normal() * .8; w = e + o
+            if max(abs(w[0]), abs(w[1])) < .93: p.leaf(w, aa, g.uniform(.052, .092), g.uniform(.36, .52), mix(c0, c1, np.clip(z * 2.4 + g.normal() * .17 - .02, 0, 1)), z, .5)
     return p
 
 
@@ -160,22 +160,39 @@ def rnd_dir(g, up=.2):
     d = g.normal(size=3); d /= np.linalg.norm(d); d[2] = abs(d[2]) * .8 + up if g.random() < .8 else d[2]; return d / np.linalg.norm(d)
 
 
-def broad(seed):
-    t = Plant(seed); g = t.g; top = np.array([g.normal() * 1.2, g.normal() * 1.2, 9.]); mid = top * .5 + np.array([g.normal() * .7, g.normal() * .7, 0]); t.tube([(0, 0, -1.5), (0, 0, .6), mid, top, top + [g.normal() * .6, g.normal() * .6, 4.]], (1.35, .5), 6, ao=(.75, .45)); ctr = np.array([top[0], top[1], 14.4]); n = 6; puffs = [(ctr + [0, 0, 4.4], 4.7)]
-    for i in range(n): a = TAU * (i + g.uniform(-.28, .28)) / n; r = g.uniform(4.6, 6.6); puffs.append((ctr + np.array([math.cos(a) * r, math.sin(a) * r, g.uniform(-2.4, 2.)]), g.uniform(3.6, 4.7)))
-    for q, _ in puffs[1::2]: s = top + [0, 0, g.uniform(-2.4, .6)]; t.tube([s, s * .4 + q * .6 + [0, 0, .5]], (.4, .2), 4, ao=(.5, .35))
-    for k, (q, r) in enumerate(puffs):
-        out = q - ctr; out = out / (np.linalg.norm(out) + 1e-6); out[2] = max(out[2], .0) + .35
-        for i in range(9): a = TAU * (i + g.uniform(-.3, .3)) / 8; e = (1.25 if i == 8 else (.75, .10)[i % 2]) + g.uniform(-.2, .2); d = np.array([math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)]) + out * .45; d /= np.linalg.norm(d); c = q + d * r * .82; z = c[2]; pad(t, c, d + g.normal(size=3) * .2, rnd_dir(g, -.3), r * g.uniform(1.75, 2.1), PICS[g.integers(0, 3)], ctr - [0, 0, 4], .50 + .55 * np.clip((z - 9) / 12, 0, 1))
+def tuftpad(t, c, o, size, pic, cc, ctr, shade, up=.35):
+    """one spray at a twig end: c middle, o the way it faces, cc middle of its clump, ctr middle of the crown. Light falls on it as on clump and crown together"""
+    g = t.g; o = np.asarray(o, float) / np.linalg.norm(o); u = rnd_dir(g, .1); u = u - o * (u @ o); u /= np.linalg.norm(u) + 1e-9; s = np.cross(o, u); u0, v0, uw, vh = pic; rows, nrm, uv, col = [], [], [], []; bend = g.uniform(.10, .24); n0 = lambda q, m: (q - m) / (np.linalg.norm(q - m) + 1e-6)
+    for i in range(3):
+        k = i - 1; r = [c + u * size * .5 * k + s * size * .5 * j - o * bend * size * (k * k * .8 + j * j) for j in (-1, 0, 1)]; rows.append(r); nrm.append([n0(q, ctr) * .55 + n0(q, cc) * .55 + o * .25 + np.array([0, 0, up]) for q in r]); uv.append([(u0 + uw * (j + 1) / 2, v0 + vh * (1 - i / 2)) for j in (-1, 0, 1)]); col.append([shade * (.88 + .12 * i)] * 3)
+    t.quad_strip(rows, nrm, uv, col)
+
+
+def broad(seed, limbs=6, spread=1., tall=1.):
+    """a free-standing tree: the limbs fork, every end carries a clump of sprays, and between the clumps one sees branches and shade"""
+    t = Plant(seed); g = t.g; lean = g.normal(size=2) * .9; top = np.array([lean[0], lean[1], 10. * tall]); t.tube([(0, 0, -1.5), (lean[0] * .15, lean[1] * .15, 3.), (lean[0] * .55, lean[1] * .55, 7. * tall), top, top + [g.normal() * .8, g.normal() * .8, 5. * tall]], (1.25, .35), 6, ao=(.70, .40)); ends = [(top + np.array([g.normal() * 1., g.normal() * 1., 9.2 * tall]), 1.05)]
+    for i in range(limbs):
+        a = TAU * (i + g.uniform(-.30, .30)) / limbs; e = rad(g.uniform(18, 56)); z = g.uniform(5.2, 9.6) * tall; L = g.uniform(6.2, 9.4) * spread; b = np.array([lean[0] * z / 10, lean[1] * z / 10, z]); d = np.array([math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)]); m = b + d * L * .55 + [0, 0, .5]; q = b + d * L + [0, 0, 1.2]; t.tube([b, m, q], (.50, .20), 4, ao=(.45, .40))
+        ends.append((q, g.uniform(.86, 1.08)))
+        for sg in (-1, 1, 0)[:3 if g.random() < .72 else 2]: aa = a + sg * g.uniform(.55, 1.0); ee = rad(g.uniform(10, 70)) if sg else rad(g.uniform(62, 86)); l = L * g.uniform(.36, .58); s = b + d * L * g.uniform(.45, .75) + [0, 0, .5]; w = s + np.array([math.cos(aa) * math.cos(ee), math.sin(aa) * math.cos(ee), math.sin(ee)]) * l; t.tube([s, w], (.24, .12), 3, ao=(.42, .40)); ends.append((w, g.uniform(.72, .98)))
+    for k in range(3): a = TAU * (k + g.random()) / 3; s = top + [0, 0, 1.5]; w = top + np.array([math.cos(a) * 3.8 * spread, math.sin(a) * 3.8 * spread, g.uniform(4.2, 7.2) * tall]); t.tube([s, w], (.28, .12), 3, ao=(.42, .40)); ends.append((w, g.uniform(.84, 1.02)))
+    zs = [q[2] for q, _ in ends]; z0, z1 = min(zs) - 1.5, max(zs) + 1.; ctr = np.array([top[0], top[1], z0 + (z1 - z0) * .30])
+    for q, k in ends:
+        o = q - ctr; o = o / (np.linalg.norm(o) + 1e-6); o[2] = max(o[2], -.1) + .45; o /= np.linalg.norm(o); R = 2.5 * k; f = np.clip((q[2] - z0) / (z1 - z0), 0, 1); far = np.clip(np.linalg.norm((q - ctr)[:2]) / 9., 0, 1); sh = (.36 + .46 * f + .16 * far) * g.uniform(.90, 1.10)
+        for i in range(4):
+            if i: a = TAU * (i + g.uniform(-.3, .3)) / 3; v = np.cross(o, [math.cos(a), math.sin(a), .2]); v /= np.linalg.norm(v) + 1e-6; d = o * g.uniform(.25, .75) + v; d /= np.linalg.norm(d)
+            else: d = o
+            tuftpad(t, q + d * R * (.55 if i else .62) + g.normal(size=3) * .25, d + g.normal(size=3) * .16, R * g.uniform(1.75, 2.25), PICS[g.integers(0, 3)], q - o * R * .4, ctr, sh * (1.10 if not i else .74 + .30 * max(d[2], 0)))
     return t
 
 
 def pine(seed):
-    t = Plant(seed); g = t.g; H = g.uniform(25, 29); t.tube([(0, 0, -1.5), (0, 0, 7), (0, 0, H * .92)], (.95, .12), 6, ao=(.7, .5)); n = 11
+    """fir: many narrow boughs of uneven length, drooping below and rising towards the top, dark inside"""
+    t = Plant(seed); g = t.g; H = g.uniform(26, 32); t.tube([(0, 0, -1.5), (0, 0, 7), (g.normal() * .3, g.normal() * .3, H * .94)], (.95, .10), 6, ao=(.7, .45)); n = 15
     for i in range(n):
-        f = i / (n - 1); z = 3.8 + (H - 6) * f ** .92; L = 9.0 * (1 - f) ** .82 + 1.5; k = 8 if i < 4 else 7 if i < 7 else 5
-        for j in range(k): a = TAU * (j + .5 * (i % 2) + g.uniform(-.16, .16)) / k; d = np.array([math.cos(a), math.sin(a), .10 + .34 * f]); l = L * g.uniform(.88, 1.1); sd = np.array([-math.sin(a), math.cos(a), g.uniform(-.22, .22)]); t.card([0, 0, z + g.uniform(-.4, .4)], d, sd, l, l * .82, PICS[g.integers(0, 3)], np.array([0, 0, z - 5.]), .58 + .48 * f, .30 * (1 - f * .6), 2, .8)
-    for j in range(3): a = TAU * j / 3 + 1; t.card([0, 0, H - 4.6], [math.cos(a) * .12, math.sin(a) * .12, 1], [-math.sin(a), math.cos(a), 0], 5, 3, PICS[j], np.array([0, 0, H - 8.]), 1.05)
+        f = i / (n - 1); z = 3.4 + (H - 5.2) * f ** .94; L = 8.0 * (1 - f) ** .80 + 1.2; k = 9 if i < 5 else 8 if i < 9 else 6 if i < 12 else 4
+        for j in range(k): a = TAU * (j + g.uniform(-.32, .32)) / k + i * .7; d = np.array([math.cos(a), math.sin(a), -.16 + .48 * f + g.normal() * .08]); l = L * g.uniform(.70, 1.14); sd = np.array([-math.sin(a), math.cos(a), g.uniform(-.35, .35)]); t.card([0, 0, z + g.uniform(-.8, .8)], d, sd, l, l * .64 + .5, PICS[g.integers(0, 3)], np.array([0, 0, z - 4.5]), (.42 + .56 * f) * g.uniform(.84, 1.12), .20 * (1 - f * .5), 2, .75)
+    for j in range(3): a = TAU * j / 3 + 1; t.card([0, 0, H - 4.6], [math.cos(a) * .12, math.sin(a) * .12, 1], [-math.sin(a), math.cos(a), 0], 5, 2.4, PICS[j], np.array([0, 0, H - 8.]), 1.0)
     return t
 
 
@@ -206,9 +223,16 @@ def strip(t, base, d, side, L, w, pic, ctr, shade, droop, seg=5):
     t.quad_strip(rows, nrm, uv, col)
 
 
-def bush(seed, r=3.4, n=7):
-    t = Plant(seed); g = t.g; ctr = np.array([0, 0, -1.5])
-    for i in range(n + 1): a = TAU * (i + g.uniform(-.25, .25)) / n; e = 1.4 if i == n else g.uniform(.25, .8); d = np.array([math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)]); pad(t, d * r * np.array([.8, .8, .75]) + [0, 0, .1], d + g.normal(size=3) * .15, [0, 0, 1] if i < n else rnd_dir(g), r * g.uniform(1.5, 1.9), PICS[g.integers(0, 3)], ctr, .62 + .38 * d[2])
+def bush(seed, r=3.4, n=5):
+    """shrub: a few clumps of different height close together"""
+    t = Plant(seed); g = t.g; ctr = np.array([0, 0, -.6]); L = [(np.array([0, 0, r * .62]), 1.)]
+    for i in range(n): a = TAU * (i + g.uniform(-.35, .35)) / n; k = g.uniform(.55, .95); L.append((np.array([math.cos(a) * r * k, math.sin(a) * r * k, r * g.uniform(.22, .50)]), g.uniform(.58, .92)))
+    for q, k in L:
+        o = q - ctr; o /= np.linalg.norm(o); R = r * .50 * k; t.tube([(q[0] * .25, q[1] * .25, -.6), q], (.13, .06), 3, ao=(.5, .45))
+        for i in range(3):
+            if i: a = TAU * (i / 2 + g.uniform(-.2, .2)); v = np.cross(o, [math.cos(a), math.sin(a), .1]); d = o * g.uniform(.2, .7) + v / (np.linalg.norm(v) + 1e-6); d /= np.linalg.norm(d)
+            else: d = o
+            tuftpad(t, q + d * R * .5, d + g.normal(size=3) * .18, R * g.uniform(1.9, 2.4), PICS[g.integers(0, 3)], q - o * R * .4, ctr, (.70 + .36 * max(d[2], 0)) * g.uniform(.88, 1.1), .7)
     return t
 
 
@@ -250,12 +274,12 @@ def save(name, plants, img, q=86):
 
 def do(k):
     B = bark
-    if k == 'broad': im = sheet([spray_broad(i, (.13, .19, .06), (.36, .42, .15)).render() for i in (1, 2, 3)] + [B(5, (.13, .10, .075), (.40, .33, .25))]); save('t_broad', [broad(11), broad(12), broad(13), bush(14), bush(15, 2.6, 6)], im)
-    if k == 'pine': im = sheet([spray_fir(i, (.07, .13, .07), (.21, .29, .15)).render() for i in (1, 2, 3)] + [B(6, (.12, .09, .07), (.36, .28, .21))]); save('t_pine', [pine(21), pine(22), pine(23), bush(24), bush(25, 2.6, 6)], im)
-    if k == 'snow': im = sheet([spray_fir(i, (.08, .14, .10), (.20, .29, .20), 1.).render() for i in (1, 2, 3)] + [B(6, (.13, .11, .10), (.40, .36, .33))]); save('t_snow', [pine(21), pine(22), pine(23), bush(24), bush(25, 2.6, 6)], im)
-    if k == 'dead': im = sheet([spray_twigs(i, (.36, .29, .215)).render() for i in (1, 2, 3)] + [B(7, (.20, .155, .115), (.52, .44, .35))]); save('t_dead', [dead(31), dead(32), dead(33), bush(34, 3.6, 7), bush(35, 2.8, 6)], im)
+    if k == 'broad': im = sheet([spray_broad(i, (.12, .16, .055), (.42, .445, .185)).render() for i in (1, 2, 3)] + [B(5, (.13, .10, .075), (.40, .33, .25))]); save('t_broad', [broad(11), broad(12, 7, 1.10, .92), broad(13, 5, .88, 1.12), bush(14), bush(15, 2.6, 4)], im)
+    if k == 'pine': im = sheet([spray_fir(i, (.080, .125, .062), (.25, .30, .15)).render() for i in (1, 2, 3)] + [B(6, (.12, .09, .07), (.36, .28, .21))]); save('t_pine', [pine(21), pine(22), pine(23), bush(24), bush(25, 2.6, 4)], im)
+    if k == 'snow': im = sheet([spray_fir(i, (.08, .14, .10), (.20, .29, .20), 1.).render() for i in (1, 2, 3)] + [B(6, (.13, .11, .10), (.40, .36, .33))]); save('t_snow', [pine(21), pine(22), pine(23), bush(24), bush(25, 2.6, 4)], im)
+    if k == 'dead': im = sheet([spray_twigs(i, (.36, .29, .215)).render() for i in (1, 2, 3)] + [B(7, (.20, .155, .115), (.52, .44, .35))]); save('t_dead', [dead(31), dead(32), dead(33), bush(34, 3.6, 5), bush(35, 2.8, 4)], im)
     if k == 'palm':
-        f = [frond(i, (.20, .27, .08), (.48, .52, .20)).render(2 * Q, Q // 2, (1., .25)) for i in (1, 2)]; h = Q; a = np.concatenate([f[0], f[1]], 0); lo = np.concatenate([spray_broad(8, (.20, .26, .08), (.46, .48, .18), 7, .8).render(), B(9, (.25, .19, .13), (.56, .46, .34), True)], 1); im = sheet([a[:, :h], a[:, h:], lo[:, :h], lo[:, h:]]); PICS[:] = [PICS[2]] * 3; save('t_palm', [palm(41), palm(42), palm(43), bush(44), bush(45, 2.6, 6)], im)
+        f = [frond(i, (.20, .27, .08), (.48, .52, .20)).render(2 * Q, Q // 2, (1., .25)) for i in (1, 2)]; h = Q; a = np.concatenate([f[0], f[1]], 0); lo = np.concatenate([spray_broad(8, (.20, .26, .08), (.46, .48, .18), 12, .9).render(), B(9, (.25, .19, .13), (.56, .46, .34), True)], 1); im = sheet([a[:, :h], a[:, h:], lo[:, :h], lo[:, h:]]); PICS[:] = [PICS[2]] * 3; save('t_palm', [palm(41), palm(42), palm(43), bush(44), bush(45, 2.6, 4)], im)
     if k == 'grass': im = sheet([blades(1, (.22, .27, .10), (.52, .54, .24)).render(), blades(2, (.22, .27, .10), (.52, .54, .24), 46).render(), blades(3, (.24, .27, .11), (.55, .54, .26), 54, 1).render(), blades(4, (.24, .27, .11), (.55, .54, .26), 30, 1).render()]); save('t_grass', [tuft(51), tuft(52), tuft(53, 3)], im)
 
 

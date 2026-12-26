@@ -80,16 +80,23 @@ const AtmosShader={
       col.rgb*=mix(1.,ao,smoothstep(uFar*.6,uFar*.3,d));col.rgb=col.rgb*fg.b+uAmb*fg.r+uSunC*fg.g;
       gl_FragColor=col;}`
 };
-/* film-style grade: a soft shoulder for highlights brighter than white, contrast, saturation, warm highlights / cool shadows, vignette */
+/* film-style grade: crisper detail, a soft shoulder for highlights brighter than white, contrast, saturation, one tint for the lights and
+   one for the shadows (LOOKS: every map has its own), vignette */
 const GradeShader={
-  uniforms:{tDiffuse:{value:null},uContrast:{value:1.1},uSat:{value:1.06},uWarm:{value:.06},uVig:{value:.32},uLift:{value:.012}},
+  uniforms:{tDiffuse:{value:null},uWarp:{value:[0,1,2,3,4,5].map(()=>new THREE.Vector4())},uWarpN:{value:0},uAsp:{value:1.78},uNz:CFX.uNz,uT:CFX.uCfT,uPx:{value:new THREE.Vector2(1/1280,1/720)},uSharp:{value:.6},uCurve:{value:.4},uSat:{value:1.06},uHi:{value:new THREE.Vector3(1,1,1)},uSh:{value:new THREE.Vector3(1,1,1)},uVig:{value:.32},uLift:{value:.02}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform sampler2D tDiffuse;uniform float uContrast,uSat,uWarm,uVig,uLift;varying vec2 vUv;
-    void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;
+  fragmentShader:`uniform sampler2D tDiffuse,uNz;uniform vec4 uWarp[6];uniform vec3 uHi,uSh;uniform vec2 uPx;uniform float uWarpN,uAsp,uT,uSharp,uCurve,uSat,uVig,uLift;varying vec2 vUv;
+    void main(){vec2 at=vUv;
+      /* blast waves (w > 0: a ring that runs outwards) and hot air over fires (w < 0) bend what is behind them */
+      for(int i=0;i<6;i++){if(float(i)>=uWarpN)break;vec4 q=uWarp[i];vec2 d=(vUv-q.xy)*vec2(uAsp,1.);float r=length(d);
+        if(q.w>0.){float e=(r-q.z)/(.10*q.z+.012);if(abs(e)<2.)at-=d/max(r,1e-4)/vec2(uAsp,1.)*exp(-e*e*1.6)*e*q.w;}
+        else if(r<q.z){float e=1.-r/q.z;vec2 n=texture2D(uNz,vec2(vUv.x*uAsp,vUv.y)*2.6+vec2(uT*.05,-uT*.42)).rg-.5;at+=n*e*e*q.w;}}
+      vec3 c=texture2D(tDiffuse,at).rgb;
+      {vec3 b=(texture2D(tDiffuse,at+vec2(uPx.x,0.)).rgb+texture2D(tDiffuse,at-vec2(uPx.x,0.)).rgb+texture2D(tDiffuse,at+vec2(0.,uPx.y)).rgb+texture2D(tDiffuse,at-vec2(0.,uPx.y)).rgb)*.25;c=max(c+clamp(c-b,-.09,.09)*uSharp,0.);}
+
       float m=max(c.r,max(c.g,c.b));if(m>.88){float k=.88+.12*(1.-exp(-(m-.88)/.12));c=mix(c*(k/m),vec3(k),smoothstep(1.1,3.5,m)*.55);}
-      c=(c-.5)*uContrast+.5;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,uSat);
-      c+=uWarm*vec3(.9,.45,-.25)*smoothstep(.45,1.,l);c+=uWarm*vec3(-.2,.05,.45)*(1.-smoothstep(0.,.4,l))*.6;
-      vec2 q=vUv-.5;c*=1.-uVig*dot(q,q)*1.6;c+=uLift;
+      c=min(c,1.);c=mix(c,c*c*(3.-2.*c),uCurve);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,uSat),0.);
+      c*=mix(uSh,uHi,smoothstep(.02,.60,l));/* deep shade keeps a little blue light */ {float k=1.-min(l,1.);k*=k;c+=uSh*uSh*uLift*k*k;}vec2 q=vUv-.5;c*=1.-uVig*dot(q,q)*1.6;
       gl_FragColor=vec4(clamp(c,0.,1.),1.);}`
 };
 const pickMax=`uniform sampler2D tDiffuse;uniform float luminosityThreshold,smoothWidth;varying vec2 vUv;
@@ -113,12 +120,16 @@ class AtmosPass extends (THREE.Pass||class{}){
 }
 /* 16-bit colour lets glowing parts stay brighter than white until the bloom pass has seen them (not on phones: too much memory traffic) */
 function hdrOK(){try{return !TOUCH&&renderer.capabilities.isWebGL2&&(renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float'))}catch(e){return false}}
+/* fine shadows on High: four times as many points. Cards that struggle get the smaller map first (gfxLite) */
+function shadowSize(){
+  if(!renderer)return;const n=lowFx?512:TOUCH?1024:softSun()&&renderer.capabilities.maxTextureSize>=8192?4096:2048,m=sun.shadow.mapSize;
+  if(m.x===n)return;m.set(n,n);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
 function freePost(){
   if(composer){composer.renderTarget1.dispose();composer.renderTarget2.dispose()}
   if(aoPass)aoPass.dispose();if(bloomPass)bloomPass.dispose();
 }
 function setupPost(){
-  freePost();composer=null;aoPass=bloomPass=gradePass=fxaaPass=null;postOK=postHDR=false;CFX.uCfHdr.value=0;CFX.uCfQ.value=GFX==='low'?0:1;
+  shadowSize();freePost();composer=null;aoPass=bloomPass=gradePass=fxaaPass=null;postOK=postHDR=false;CFX.uCfHdr.value=0;CFX.uCfQ.value=GFX==='low'?0:1;
   if(!renderer||GFX==='low'||!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE.FXAAShader)return;
   try{
     postHDR=hdrOK();
@@ -137,12 +148,17 @@ function setupPost(){
 }
 function postResize(){
   if(!composer)return;const pr=renderer.getPixelRatio();composer.setPixelRatio(pr);composer.setSize(W,H);
-  if(fxaaPass)fxaaPass.material.uniforms.resolution.value.set(1/(W*pr),1/(H*pr));
+  if(fxaaPass)fxaaPass.material.uniforms.resolution.value.set(1/(W*pr),1/(H*pr));if(gradePass)gradePass.uniforms.uPx.value.set(1/(W*pr),1/(H*pr));
 }
-/* weather / night tweak the grade a little */
+/* the mood of every map: tint of the lights, tint of the shadows, saturation, contrast */
+const LOOKS={valley:[[1.05,1.01,.92],[.90,.97,1.12],1.06,.42],dunes:[[1.07,1,.88],[.97,.95,1.06],1.04,.44],frost:[[.99,1.01,1.04],[.85,.95,1.16],.96,.40],canyon:[[1.08,.98,.87],[.98,.92,1.05],1.05,.46],
+  delta:[[1.03,1.02,.93],[.87,.99,1.10],1.08,.42],bowl:[[1.07,.99,.87],[.98,.94,1.05],1.02,.46],cross:[[1.03,1.01,.95],[.88,.96,1.12],.98,.44],oasis:[[1.08,1.01,.86],[.92,.97,1.09],1.08,.42],
+  crater:[[1.05,.97,.91],[.98,.91,1.06],.96,.50],lake:[[1.03,1.01,.95],[.86,.96,1.16],1.08,.42],sea:[[1.08,1.01,.87],[.95,.96,1.08],1.04,.42]};
+/* weather and night change it */
 function postGrade(){
-  if(!gradePass)return;const u=gradePass.uniforms;
-  u.uWarm.value=pickWx==='night'?-.02:pickWx==='storm'?.02:.06;u.uSat.value=pickWx==='storm'?.96:1.06;u.uVig.value=pickWx==='night'?.45:.32;
+  if(!gradePass)return;const u=gradePass.uniforms,L=LOOKS[curMap.key]||LOOKS.valley,nt=pickWx==='night',st=pickWx==='storm',m=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+  u.uHi.value.set(...(nt?m(L[0],[.96,1,1.08],.8):st?m(L[0],[1,1,1],.6):L[0]));u.uSh.value.set(...(nt?m(L[1],[.86,.95,1.18],.8):st?m(L[1],[.93,.98,1.06],.6):L[1]));
+  u.uSat.value=L[2]*(st?.92:1);u.uCurve.value=L[3]*(nt?.6:st?.75:1);u.uVig.value=nt?.45:.34;u.uLift.value=nt?.006:.022;u.uSharp.value=GFX==='high'?.65:.45;
   if(bloomPass){bloomPass.strength=pickWx==="night"?.7:.38;bloomPass.threshold=pickWx==="night"?.8:.94;
     /* with 16-bit colour only light sources pass the threshold: snow, sand and white paint no longer glow */
     if(postHDR){bloomPass.strength=pickWx==='night'?.5:.34;bloomPass.threshold=1.02;CFX.uCfHdr.value=pickWx==='night'?1:pickWx==='storm'?.75:.55}}
@@ -150,11 +166,21 @@ function postGrade(){
   f.uDen.value={clear:.05,night:.1,rain:.17,snow:.18,sand:.18}[k];
   const a=AtmosShader.uniforms;a.uAmb.value.copy(scene.fog.color).multiplyScalar(k==='night'?1.1:1.05);a.uSunC.value.copy(sun.color).multiplyScalar(k==='night'?.1:k==='clear'?.42:.22);
 }
+/* where blast waves and hot air are in the picture (fx.js keeps the lists) */
+const _wv=new THREE.Vector3();
+function postWarp(){
+  const u=gradePass.uniforms,L=u.uWarp.value;let n=0;u.uNz.value=NZ_TEX;u.uT.value=CFX.uCfT.value;u.uAsp.value=W/H;
+  const put=(x,y,z,r,w)=>{if(n>=L.length)return;_wv.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);const d=-_wv.z;if(d<20)return;_wv.applyMatrix4(camera.projectionMatrix);if(Math.abs(_wv.x)>1.3||Math.abs(_wv.y)>1.3)return;
+    const R=r*camera.projectionMatrix.elements[5]*.5/d;L[n++].set(_wv.x*.5+.5,_wv.y*.5+.5,R,w*R)};
+  for(const q of fxWarps){const k=q.age/q.life;put(q.x,q.y,q.z,q.r*(.10+.90*Math.sqrt(k)),.16*q.k*(1-k)*(1-k))}
+  for(const q of fxHaze)put(q.x,q.y,q.z,q.r,-.15);
+  fxHaze.length=0;u.uWarpN.value=n;
+}
 function renderScene(){
   if(postOK&&composer){
-    try{composer.render();return}catch(e){console.warn('post-processing failed, falling back',e);postOK=false}
+    try{if(gradePass)postWarp();composer.render();return}catch(e){console.warn('post-processing failed, falling back',e);postOK=false}
   }
   renderer.render(scene,camera);
 }
-function setGfx(q){GFX=q;gfxLite=false;try{localStorage.setItem('cf-gfx',q)}catch(e){}setupPost();postGrade();if(world){groundNeed(curMap);groundUse(curMap,true);fxLoad();decalLoad()}artRetex();
+function setGfx(q){GFX=q;gfxLite=false;try{localStorage.setItem('cf-gfx',q)}catch(e){}setupPost();postGrade();if(world){groundNeed(curMap);groundUse(curMap,true);fxLoad();decalLoad();yardLoad()}artRetex();
   const b=document.getElementById('escGfx');if(b)b.textContent='Graphics: '+GFX_LEVELS.find(g=>g[0]===GFX)[1]}

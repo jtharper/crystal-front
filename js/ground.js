@@ -2,14 +2,16 @@
 /* ---------- ground: textures modelled in Blender (blender/ground.py), laid in layers and blended by their height ----------
    Purely cosmetic: nothing here is read by the simulation and nothing here draws from rng(). */
 /* G_TW: the width a picture was modelled for, which sets how steep its relief is; G_TILE: the width it is laid at, G_SLAB the same for concrete slabs.
-   Smaller than modelled, so that blades, pebbles and slabs have the right size beside a soldier. Roads keep their width */
-const G_TW=192,G_TILE=128,G_SLAB=96,G_SL=1.5;
+   Smaller than modelled, so that blades, pebbles and slabs have the right size beside a soldier. Roads and the yards of the bases (G_YARD) keep their width */
+const G_TW=192,G_TILE=128,G_SLAB=128,G_SL=1.5;
 /* average colour (used until the pictures have loaded), height range in game units, how many times finer than G_TILE it is laid */
 const G_TEX={grass:[[.32,.38,.16],4.55],dry:[[.46,.42,.24],3.84],dirt:[[.48,.36,.24],3.35],gravel:[[.45,.43,.41],4.33],sand:[[.71,.58,.40],3.76,1.5],crack:[[.60,.47,.33],2.93,1.7],snow:[[.76,.79,.84],4.26,1.2],
-  mud:[[.32,.27,.20],2.23],forest:[[.32,.26,.14],3.47],conc:[[.50,.49,.46],1.7],rock:[[.45,.42,.38],17.5],infest:[[.17,.27,.17],4.69],asphalt:[[.36,.36,.35],1.6],roads:[[.38,.37,.34],2.91]};
+  mud:[[.32,.27,.20],2.23],forest:[[.32,.26,.14],3.47,1.6],conc:[[.50,.49,.46],1.7],rock:[[.45,.42,.38],17.5],infest:[[.17,.27,.17],4.69],asphalt:[[.36,.36,.35],1.6],roads:[[.38,.37,.34],2.91]};
 /* which ground lies where. a, b, c: the open country (b and c appear where the two numbers of mix are exceeded by slow noise: lower = more);
    g around rocks, m river banks, f under trees, k steep slopes. Each: texture, tint r g b, roughness */
 const G_WET={g:['gravel',.9,.9,.88,.9],m:['mud',1.05,1.05,1,.7],f:['forest',1,1,.95,.95],k:['rock',.92,.90,.86,.93]};
+/* the yard picture: width it covers, height range (both as printed by blender/ground.py) */
+const G_YARD=384,G_YARD_H=3.91;
 const GMAPS={
   valley:Object.assign({a:['grass',1,.97,.86,.95],b:['dry',.98,.96,.88,.95],c:['dirt',.94,.95,.95,.95],mix:[.50,.60]},G_WET),
   delta:Object.assign({a:['grass',.84,.95,.80,.95],b:['dry',.80,.90,.76,.95],c:['dirt',.76,.80,.82,.92],mix:[.56,.62]},G_WET),
@@ -30,7 +32,7 @@ const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p
 const groundSet=M=>{const D=GMAPS[M.key]||GMAPS.valley,tn=G_TONE[M.key]||{};return G_SLOT.map(k=>{const d=D[k]||G_ALL[k],t=tn[k]||[1,1,1];return {n:d[0],t:[d[1]*t[0]*G_DIM,d[2]*t[1]*G_DIM,d[3]*t[2]*G_DIM,d[4]]}})};
 const G2=()=>!!renderer&&renderer.capabilities.isWebGL2;
 /* ---- the two texture arrays: colour + height, and slope ---- */
-const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGZ:{value:new Array(11).fill(1)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0},uGCh:{value:0},uGNi:{value:0},uGSh:{value:1}};
+const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGZ:{value:new Array(11).fill(1)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0},uGCh:{value:0},uGNi:{value:0},uGSh:{value:1},uGPc:{value:null},uGPn:{value:null},uGPl:{value:Array.from({length:4},()=>new THREE.Vector3(1e6,1e6,1))},uGPk:{value:0},uGDr:{value:new THREE.Vector2(2,.5)}};
 /* finished sets of textures by map: the one in use and at most one being prepared for the next match */
 const GR={sets:new Map(),flat:null};
 const gArr=(d,w,h,n,rg)=>{const t=new THREE.DataTexture2DArray(d,w,h,n);t.format=rg?THREE.RGFormat:THREE.RGBAFormat;if(rg)t.internalFormat='RG8';t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;
@@ -42,7 +44,7 @@ async function gPixels(f,R){const u='tex/ground/'+f+'.webp'+(GVER[f]?'?v='+GVER[
   if(typeof createImageBitmap==='function')im=await createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'});else im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(b)});
   const c=document.createElement('canvas');c.width=c.height=R;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,R,R);if(im.close)im.close();return x.getImageData(0,0,R,R).data}
 /* slopes from a height picture: how fast the surface climbs to the right and downwards */
-function gSlope(h,R,rng_,out,o,A,ao){const k=rng_/255*R/G_TW/8/G_SL*127;
+function gSlope(h,R,rng_,out,o,A,ao,w){const k=rng_/255*R/(w||G_TW)/8/G_SL*127;
   for(let y=0;y<R;y++){const u=((y+R-1)%R)*R,d=((y+1)%R)*R,m=y*R;for(let x=0;x<R;x++){const l=(x+R-1)%R,r=(x+1)%R,i=o+(m+x)*2;
     const a=h[(u+l)*4],b=h[(u+x)*4],c=h[(u+r)*4],e=h[(m+l)*4],g=h[(m+r)*4],p=h[(d+l)*4],q=h[(d+x)*4],s=h[(d+r)*4];
     const dx=(c+2*g+s-a-2*e-p)*k,dy=(p+2*q+s-a-2*b-c)*k;out[i]=128-Math.max(-127,Math.min(127,dx));out[i+1]=128-Math.max(-127,Math.min(127,dy));if(A){const q=ao+(m+x)*4,v=A[q+3];if(v<255){if(v<90){const f=v/90,d=x*3>R&&x*3<R*2?GSOIL[1]:GSOIL[0];for(let j=0;j<3;j++)A[q+j]=d[j]+(A[q+j]-d[j])*f}A[q+3]=h[(m+x)*4]*v/255}else A[q+3]=h[(m+x)*4]}}}}
@@ -63,13 +65,21 @@ function groundNeed(M){
     for(let i=0;i<n;i++){C.set(await px[i][0],R*R*4*i);gSlope(await px[i][1],R,G_TEX[names[i]][1],N,R*R*2*i,C,R*R*4*i);px[i]=null;S.at=i+1;await new Promise(r=>setTimeout(r,0))}
     S.c=gArr(C,R,R,n);S.n=gArr(N,R,R,n,true);S.c.onUpdate=()=>{S.c.image.data=null};S.n.onUpdate=()=>{S.n.image.data=null};
     if(curMap)groundUse(curMap);return true})().catch(e=>{console.warn('ground textures',e);S.bad=true;return false})}
+/* ---- the yard of a base: one large picture (blender/ground.py plaza), so nothing in it repeats: slabs, cracks, worn paint, oil, tyre marks ---- */
+const YARD={c:null,n:null,p:null,r:0};
+function yardLoad(){const R=TOUCH||GFX!=='high'?1024:2048;if(!G2())return Promise.resolve();if(YARD.p&&YARD.r>=R)return YARD.p;YARD.r=R;
+  const tex=(d,f)=>{const t=new THREE.DataTexture(d,R,R,f||THREE.RGBAFormat);if(f)t.internalFormat='RG8';t.unpackAlignment=1;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;t.onUpdate=()=>{t.image.data=null};return t};
+  return YARD.p=Promise.all([gPixels('plaza_c',R),gPixels('plaza_h',R)]).then(([c,h])=>{const A=new Uint8Array(c.buffer.slice(0)),n=new Uint8Array(R*R*2);gSlope(h,R,G_YARD_H,n,0,A,0,G_YARD);
+    if(YARD.c){YARD.c.dispose();YARD.n.dispose()}GU.uGPc.value=YARD.c=tex(A);GU.uGPn.value=YARD.n=tex(n,THREE.RGFormat);GU.uGPk.value=1}).catch(e=>{console.warn('yard',e);if(!YARD.c)YARD.p=null})}
 /* point the shader at the layers of this map (flat colours until its textures are there) */
 function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),key=gKey(M),fk=names.join();
   /* after a change of graphics quality the old size stays in use until the new one is there */
   let S=GR.sets.get(key);const fit=!!(S&&S.c);if(!fit)S=[...GR.sets].filter(([k,s])=>s.c&&gSame(k,M)).map(a=>a[1])[0];
   if(S){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}
   for(const [k,s] of GR.sets)if(k!==key&&(s.c||s.bad)&&(gSame(k,M)?fit:only))gDrop(k);
-  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGZ.value[i]=G_TEX[s.n][2]||1;GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?2:GFX==='low'?0:1;GU.uGSh.value=gRes()>512?.86:.78;GU.uGCh.value=M.chasm?1:0}
+  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGZ.value[i]=G_TEX[s.n][2]||1;GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?2:GFX==='low'?0:1;GU.uGSh.value=gRes()>512?.86:.78;GU.uGCh.value=M.chasm?1:0;
+  /* what drifts over the slabs of a base: snow, sand or earth */
+  GU.uGDr.value.set(M.dry||M.ice?0:2,M.ice?.66:M.dry?.60:.52)}
 /* ---- where things lie: painted once per map from the tiles ---- */
 const gRound=(x,z,p,r)=>{const cx=(p[0]+p[2])/2*T,cz=(p[1]+p[3])/2*T,qx=Math.abs(x-cx)-(p[2]-p[0])/2*T+r,qz=Math.abs(z-cz)-(p[3]-p[1])/2*T+r;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r};
 /* ---- roads: from every base to the middle. They keep close to the layout of the map but go round whatever blocks the way, over the
@@ -125,7 +135,8 @@ function roadLines(){
   for(const r of R){const P=pts(r.L);r.line=roadSmooth(r.to?meet(P,r.to.line):r.ring&&circle?meet(P,circle):P,F);r.line.open=!!r.open;out.push(r.line)}return out}
 function renderTerrain(){
   const M=curMap,K=4,W=MW*K,H=MH*K,N=W*H,S1=new Uint8Array(N*4),S2=new Uint8Array(N*4),RD=new Uint8Array(N*4),sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
-  chasmInit();mesaInit();PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
+  chasmInit();mesaInit();PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;const i=PLAZAS.length;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5]);if(i<4)GU.uGPl.value[i].set(cx,cy,dx/G_YARD)}
+  for(let i=PLAZAS.length;i<4;i++)GU.uGPl.value[i].set(1e6,1e6,1);
   /* cracked yards around the large buildings of the towns */
   const yards=BLOCKS.map(([x,y,w,h])=>[x-1,y-1,x+w+1,y+h+1]);PLAZAS.push(...yards);
   const mask=f=>{const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=+f((y/K|0)*MW+(x/K|0));return a};
@@ -153,7 +164,7 @@ function renderTerrain(){
     const a=Vs[o]/G_TW*Math.PI*2;RD[i]=Math.max(0,Math.min(255,Math.round(128+Us[o]*2)));RD[i+1]=by(Math.cos(a)*.5+.5);RD[i+2]=by(Math.sin(a)*.5+.5);RD[i+3]=Math.max(0,Math.min(255,Math.round(ds*2)))}
   const tex=(d,w,h,f)=>{const t=new THREE.DataTexture(d,w,h,f||THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t};
   if(renderer){for(const k of ['uGS1','uGS2','uGRd','uGTb'])if(GU[k].value)GU[k].value.dispose();GU.uGS1.value=tex(S1,W,H);GU.uGS2.value=tex(S2,W,H);GU.uGRd.value=tex(RD,W,H);
-    GU.uGTb.value=tex(new Uint8Array(MW*MH*16),MW*2,MH*2);for(let i=0;i<MW*MH;i++)if(cry[i]>0)groundTib(i,1)}
+    GU.uGTb.value=tex(new Uint8Array(MW*MH*16),MW*2,MH*2);for(let i=0;i<MW*MH;i++)if(cry[i]>0)groundTib(i,1);CFX.uCfTb.value=GU.uGTb.value}
   ROAD_D=D1;miniTerrain(D1)}
 /* true where the edge of plateau h is a cliff in direction a, false at its ramps */
 function hillWall(h,a){const c=Math.cos(a),s=Math.sin(a);for(const q of [.15,.5,-.2]){const t=ter[Math.max(0,Math.min(MH-1,Math.floor(h[1]+s*(h[2]+q))))*MW+Math.max(0,Math.min(MW-1,Math.floor(h[0]+c*(h[2]+q))))];if(t===6||t===1)return true}return false}
@@ -227,7 +238,7 @@ const groundBurn=(x,z,r,a)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),
 const groundGlow=(x,z,r,v)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,3,(i,j,o)=>{const k=Math.max(0,1-Math.hypot(i+.5-X,j+.5-Y)/q);return v?Math.max(o,v*255*k*k*(3-2*k)):k>0?0:o})};
 /* ---- the shader ---- */
 const G_PARS=`precision highp sampler2DArray;
-uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11],uGZ[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh,uGNi,uGSh;varying vec3 vGN;
+uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11],uGZ[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh,uGNi,uGSh,uGPk;uniform sampler2D uGPc,uGPn;uniform vec3 uGPl[4];uniform vec2 uGDr;varying vec3 vGN;
 vec3 gC,gB,gE;float gH,gR;
 float gMix(float w,float hn){return smoothstep(-.28,.28,w*2.-1.+(hn-gH)*.72);}
 /* lay one more ground over what is there: its high parts come through first (so a weight under .12 never shows). uGHi: 2 High, 1 Medium, 0 Low */
@@ -239,7 +250,7 @@ const G_MAIN=`
  float cfWt=0.,cfPud=0.,cfRgh=roughness,cfSub=0.,od=length(max(vec2(0.),max(-gp,gp-uCfSize)));
  vec2 su=(gp+(nC.rg-.5)*30.+(nB.rg-.5)*14.)/uCfSize;vec4 s1=texture2D(uGS1,su)*uGIn,s2=texture2D(uGS2,su)*uGIn;if(uGIn<.5)s1.g=smoothstep(150.,0.,od+(nB.g-.5)*160.)*.9;
  gC=vec3(.2);gB=vec3(0.);gE=vec3(0.);gH=.5;gR=.9;
- vec4 tb=texture2D(uGTb,(gp+(nC.rg-.5)*34.)/uCfSize)*uGIn;float tp=texture2D(uGTb,(gp+(nC.rg-.5)*15.+(nB.rg-.5)*9.)/uCfSize).g*uGIn;
+ vec4 tb=texture2D(uGTb,(gp+(nC.rg-.5)*34.)/uCfSize)*uGIn;float tp=texture2D(uGTb,(gp+(nC.rg-.5)*7.+(nB.rg-.5)*4.)/uCfSize).g*uGIn;
  /* roads: strips of the road sheet, plain asphalt or bare earth where two meet, overgrown by crystal. Looked up first, because nothing under a road needs to be painted */
  float rW=0.;vec4 rC=vec4(0.);vec2 rN=vec2(0.);
  {vec4 rd=texture2D(uGRd,gp/uCfSize)*uGIn+vec4(0.,0.,0.,1.-uGIn);float ad=rd.a*127.5;if(ad<40.){float ru=(rd.r*255.-128.)*.5,wob=(nC.r-.5)*9.+(nB.g-.5)*6.,w=smoothstep(31.,mix(15.,24.,uGPv),ad+wob)*smoothstep(-2.6,-.9,vCfW.y);
@@ -247,8 +258,11 @@ const G_MAIN=`
     float jx=smoothstep(.25,.7,s2.a);vec4 c=textureGrad(uGC,vec3(v,uGL[9]),gX,gY);vec2 n=textureGrad(uGN,vec3(v,uGL[9]),gX,gY).rg*2.-1.;
     if(jx>.01&&uGPv>.5){float j=jx*smoothstep(23.6,22.,ad+wob*.35);vec4 e=textureGrad(uGC,vec3(gp/192.,uGL[10]),ax,ay);vec2 m=textureGrad(uGN,vec3(gp/192.,uGL[10]),ax,ay).rg*2.-1.;c=mix(c,e,j);n=mix(n,m,j);}else if(uGPv<.5)w*=1.-jx*.5;
     w*=smoothstep(.03,.30,c.a)*(1.-smoothstep(.35,.75,s2.g+(nC.g-.5)*.3))*(1.-.92*smoothstep(.22,.62,tb.r*(.62+nC.g*.8)));rW=w;rC=c;rN=n;}}}
- float sW=clamp(max(s2.g*1.5-(1.-nC.g)*.55*(1.-s2.g),smoothstep(.22,.72,tp)),0.,1.);
- if(max(sW,rW)<.999){
+ /* the yard of a base: its picture, and how much of the concrete is left at this point */
+ float pW=0.,pI=0.;vec4 pC=vec4(0.);vec2 pN=vec2(0.);
+ if(s2.g>.01&&uGPk>.5)for(int i=0;i<4;i++){vec2 q=(gp-uGPl[i].xy)*uGPl[i].z;if(abs(q.x)<.5&&abs(q.y)<.5){vec2 a=gx*${G_TILE}.*uGPl[i].z,b=gy*${G_TILE}.*uGPl[i].z;q+=.5;pC=textureGrad(uGPc,q,a,b);pN=(textureGrad(uGPn,q,a,b).rg*2.-1.)*sign(uGPl[i].z);pI=1.;pW=smoothstep(.02,.40,s2.g)*smoothstep(.05,.24,pC.a);break;}}
+ float sW=clamp(max((s2.g*1.5-(1.-nC.g)*.55*(1.-s2.g))*(1.-pI),smoothstep(.30,.62,tp)),0.,1.);
+ if(max(max(sW,rW),pW)<.999){
  /* open country: two grounds and bare earth, in patches set by slow noise. What another covers completely is not looked up */
  float wb=smoothstep(uGMx.x-.09,uGMx.x+.09,nA.r*.6+nB.g*.32+nC.r*.08),wc=smoothstep(uGMx.y-.08,uGMx.y+.08,nB.r*.5+nA.g*.36+nC.g*.14);wc=max(wc,s1.r*(.55+nC.g*.9));
  if(wb<1.&&wc<1.){vec4 c=vec4(0.);vec2 n=vec2(0.);
@@ -263,6 +277,9 @@ const G_MAIN=`
  /* worn slabs under a base */
  }
  if(rW<.999)gLay(sW,7,gp/${G_SLAB}.,gx*${(G_TILE/G_SLAB).toFixed(4)},gy*${(G_TILE/G_SLAB).toFixed(4)});
+ if(pW>.01&&rW<.999){float k=gMix(pW,pC.a);gC=mix(gC,pC.rgb*uGT[7].rgb,k);gB=mix(gB,vec3(pN.x,0.,pN.y)*step(.5,uGHi),k);gH=mix(gH,pC.a,k);gR=mix(gR,uGT[7].a,k);gE*=1.-k;
+  /* snow, sand or earth has blown over it: into joints, cracks and holes first */
+  gLay(smoothstep(.44,.86,nB.r*.50+nC.g*.30+nA.g*.12+(1.-s2.g)*.62)*uGDr.y+.10,int(uGDr.x),gu*1.03+.3,gx,gy);}
  /* bare rock on steep ground, laid on from the sides and from above. fn: how the surface really lies; gn is smoothed across the
     edge of a cliff, and going by gn alone would smear the picture there */
  {float st=smoothstep(.10,.24,1.-gn.y+(nB.g-.5)*.10);if(st>.12&&rW<.999){vec3 px=dFdx(vCfW)/${G_TILE}.,py=dFdy(vCfW)/${G_TILE}.,q=vCfW/${G_TILE}.,fn=abs(normalize(cross(px,py))),a=(pow(abs(gn),vec3(4.))+.02)*smoothstep(.2,.55,fn);a/=a.x+a.y+a.z+1e-4;

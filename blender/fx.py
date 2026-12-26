@@ -1,5 +1,5 @@
 """Explosions, dust, fire and smoke: a small gas simulation, photographed from the game's camera angle.
-   python blender/fx.py [boom dirt fire smoke] [--n 96] [--sheet DIR]
+   python blender/fx.py [boom boom2 hit muzzle dirt fire smoke] [--n 96] [--sheet DIR]
 Writes tex/fx/NAME.webp: 6 x 6 moments, four grey pictures below each other:
    fire (how brightly it glows), sunlight on the smoke, sky light on the smoke, how much it covers.
 The gas solver: advection (MacCormack), swirl confinement, buoyancy, burning fuel that expands, exact projection by FFT.
@@ -131,48 +131,82 @@ class Gas:
         if drag: k = F(np.exp(-drag * dt)); s.u *= k; s.v *= k; s.w *= k
 
 
-def shoot(g, emis, size, half, h0, Ks, Kl):
+def shoot(g, emis, size, half, h0, Ks, Kl, pitch=PITCH):
     """one picture: fire, sun, sky, cover"""
     d = g.s * F(Kl * 128. / g.N); ls = np.empty_like(d); la = np.empty_like(d); q = g.N / 128.
     shadow(d, *SUN, 1.1 * q, 26, ls); a = np.empty_like(d); shadow(d, 0., .25, .97, 1.6 * q, 18, la); shadow(d, .5, -.55, .67, 1.6 * q, 18, a); la = .6 * la + .4 * a
-    o = np.zeros((size * 2, size * 2, 4), F); march(g.s, emis, ls, la, size * 2, half * g.N / 2, g.N / 2, g.N / 2, h0 * g.N / 2, np.cos(PITCH), np.sin(PITCH), F(Ks * 128. / g.N), o)
+    o = np.zeros((size * 2, size * 2, 4), F); march(g.s, emis, ls, la, size * 2, half * g.N / 2, g.N / 2, g.N / 2, h0 * g.N / 2, np.cos(pitch), np.sin(pitch), F(Ks * 128. / g.N), o)
     o[..., 0] *= 128. / g.N; return o.reshape(size, 2, size, 2, 4).mean((1, 3))
 
 
-def ball(g, r, z, rough, w0=.10, w1=.5, seed=3):
-    """a lumpy ball, 1 inside, 0 outside"""
-    d = np.sqrt(g.x ** 2 + g.y ** 2 + (g.z - z) ** 2) - r - rough * g.noise(w0 * g.N, w1 * g.N, seed) * .5; return np.clip(.5 - d * g.N / 5, 0, 1).astype(F)
+def capsule(X, o, d, L):
+    """how far along (0..L) and how far away every cell is from a line that starts at o and runs in direction d"""
+    p = [X[i] - o[i] for i in range(3)]; t = np.clip(sum(p[i] * d[i] for i in range(3)), 0, L); return t, np.sqrt(sum((p[i] - t * d[i]) ** 2 for i in range(3)))
 
 
-def boom(N, size):
-    """several charges go off one after the other, roll up into a fireball and cool into dark smoke"""
-    g = Gas(N, int(N * .92), 5); rs = np.random.RandomState(8); n = g.noise(.06 * N, .26 * N, 11); g.f[:] = 0; late = np.zeros_like(g.s)
-    for i, (x, y, z, r, d) in enumerate([(0, 0, .16, .115, 0.), (.12, .05, .13, .085, .03), (-.11, .07, .14, .08, .045), (-.05, -.12, .12, .078, .02), (.07, -.08, .22, .07, .075), (-.02, .02, .28, .06, .11)]):
-        q = np.sqrt((g.x - x) ** 2 + (g.y - y) ** 2 + (g.z - z) ** 2); B = np.clip(.5 - (q - r * (1 + .30 * n)) * N / 5, 0, 1).astype(F); late = np.where(B > g.f, F(d), late); g.f = np.maximum(g.f, B); c = np.sqrt(g.x ** 2 + g.y ** 2 + (g.z - .06) ** 2) + .05
-    k = g.f * np.clip(1. + .6 * n, .1, 3) * N * 1.7; g.u, g.v, g.w = (k * g.x / c).astype(F), (k * g.y / c).astype(F), (k * (g.z - .04) / c).astype(F)
-    fr, t, dt = [], 0., 1 / 150.; C = g.curl(.05 * N, .16 * N, 21); times = [.012 + 1.6 * (i / 35) ** 1.35 for i in range(36)]
+def blast(N, size, seed=5, jets=26, reach=1.25, grow=1.95, churn=16., rise=1.3, core=.17, z0=.15, cool=1., soot=1., glow=.24, tend=1.30, half=1.0, ce=.60):
+    """burning fuel flies apart in a ragged core and many fingers, rolls up and turns to soot from the outside in: the crust goes dark while
+    the inside still glows through the cracks. grow: how much the burning gas swells, churn: how rough it gets, cool: how fast it goes out"""
+    g = Gas(N, int(N * .98), seed); rs = np.random.RandomState(seed + 3); n, n2 = g.noise(.05 * N, .22 * N, seed + 6), g.noise(.022 * N, .075 * N, seed + 7); X = [np.ascontiguousarray(q) for q in np.broadcast_arrays(g.x, g.y, g.z)]
+    d0 = np.sqrt(X[0] ** 2 + X[1] ** 2 + (X[2] - z0) ** 2); B = np.clip(.5 - (d0 - core * (1 + .55 * n + .30 * n2)) * N / 4, 0, 1) * np.clip(.35 + .9 * n2 + .6 * (1 - d0 / (core * 1.18)), 0, 1.3)
+    r = np.sqrt(X[0] ** 2 + X[1] ** 2 + (X[2] - z0 + .12) ** 2) + .04; k = (B > 0) * np.clip(1 + .8 * n + .5 * n2, .1, 3.5) * N * 1.9; V = [k * X[0] / r, k * X[1] / r, k * (X[2] - z0 + .13) / r]
+    for i in range(jets):
+        h = i * 2.39996 + rs.rand() * .8; el = np.radians(rs.uniform(4, 34) if i % 5 < 2 else rs.uniform(30, 88)); d = (np.cos(h) * np.cos(el), np.sin(h) * np.cos(el), np.sin(el)); L = rs.uniform(.18, .42) * reach; w = rs.uniform(.014, .036); v = rs.uniform(1.6, 4.4) * reach
+        t, m = capsule(X, (0, 0, z0 - .05), d, L); b = np.clip(.5 - (m - w * (1.2 - t / L * .7) * (1 + .7 * n2)) * N / 3.2, 0, 1); o = b * (b >= B * .6); q = v * N * (.35 + t / L); V = [a * (1 - o) + o * e * q for a, e in zip(V, d)]; B = np.maximum(B, b * np.clip(.6 + .6 * n2, 0, 1.2))
+    g.f, g.T, g.s = B.astype(F), (B * .7).astype(F), (B * .5 * soot).astype(F); g.u, g.v, g.w = [np.ascontiguousarray(q).astype(F) for q in V]; g.project()
+    mix = n2 * .7 + g.noise(.05 * N, .16 * N, seed + 9) * .7          # some of the gas burns rich and stays hot, some turns to soot at once
+    A, C = g.curl(.022 * N, .08 * N, seed + 16), g.curl(.06 * N, .20 * N, seed + 26); fr, t, dt, it, times = [], 0., 1 / 170., 0, [.014 + tend * (i / 35) ** 1.5 for i in range(36)]
     while len(fr) < 36:
-        g.f = np.maximum(g.f, 0); on = np.clip((t - late) * 40, 0, 1) * (.35 + .65 * g.f); b = np.minimum(g.f, F(dt * 17) * on * (g.f > .002)).astype(F); g.f -= b; g.T += b * 2.7; g.s += b * 1.7; D = b * F(4.6 / dt) if t < .5 else None
-        k = np.minimum(g.T, 1.) * F(dt * N * 4.4 * np.exp(-t * 3.)) + np.minimum(g.s, 1.) * F(dt * N * .85 * np.exp(-t * .6)); sh = int(t * N * .5); g.u += k * np.roll(C[0], sh, 2); g.v += k * np.roll(C[1], sh, 2); g.w += k * np.roll(C[2], sh, 2)
-        late = g.move(late.astype(F), dt, False); g.step(dt, .95, -.34 if t > .15 else 0., .26 * np.exp(-t * .7), D, 2.2 if t < .3 else .8); g.T = np.maximum(g.T - F(dt) * (1.0 * g.T + 1.9 * np.minimum(g.T, 1.5) ** 2 + .8), 0); g.s *= F(np.exp(-dt * (.10 + 2.1 * max(0, t - .5)))); t += dt
-        while len(fr) < 36 and t >= times[len(fr)]:
-            e = np.clip((g.T - .10) / .9, 0, 1.6) ** 1.7 * F(.13); fr.append(shoot(g, e, size, 1.0, .56, .30, .17))
+        g.f = np.maximum(g.f, 0); b = np.minimum(g.f, F(dt * 11) * (.3 + .7 * g.f) * (g.f > .002)).astype(F); g.f -= b; g.T += b * 3.1; g.s += b * F(soot) * np.clip(1.5 - .6 * mix, .3, 3); D = (b * np.clip(1 + .8 * mix, 0, 3) * F(grow / dt)).astype(F) if t < .5 else None
+        hot = np.minimum(g.T, 1.) * F(dt * N); a1, a2 = F(churn * np.exp(-t * 7.) + 1.6 * np.exp(-t * 1.2)), F(5. * np.exp(-t * 2.6)); drift = np.minimum(g.s, 1.) * F(dt * N * .9 * np.exp(-t * .6)); sh = int(t * N * .5)
+        for U, P, Q in zip((g.u, g.v, g.w), A, C): U += hot * a1 * np.roll(P, sh, 2) + (hot * a2 + drift) * np.roll(Q, sh, 2)
+        mix = g.move(mix.astype(F), dt); g.step(dt, rise, -.34 if t > .15 else 0., .34 * np.exp(-t * .7), D, 3.6 * np.exp(-t * 5) + .8)
+        if it % 3 == 0: out = np.clip(1.15 - gaussian_filter(np.minimum(g.s, 2.), 2.4 * N / 128, truncate=2.2) / .7, 0, 1).astype(F)          # 1 at the crust, 0 deep inside
+        g.T = np.maximum(g.T - F(dt * cool) * (.7 * g.T + 1.2 * np.minimum(g.T, 1.5) ** 2 + .40 + out * (5.2 - 1.8 * np.clip(mix, -1.5, 1.5)) * np.minimum(g.T, 1.)), 0); g.s *= F(np.exp(-dt * (.10 + 2.1 * max(0, t - .5)))); t += dt; it += 1
+        while len(fr) < 36 and t >= times[len(fr)]: e = np.clip((g.T * np.clip(1 + .30 * mix, .3, 1.9) - .10) / 1.35, 0, 1.5) ** 2.7 * F(glow); fr.append(shoot(g, e.astype(F), size, half, ce, .30, .17))
+    return fr
+
+
+def boom(N, size): return blast(N, size)
+def boom2(N, size): return blast(N, size, seed=31, jets=18, reach=1.1, grow=2.1, churn=15., rise=1.7, half=1.24, ce=.66)
+def hit(N, size):
+    """a shell bursts on armour: long sharp fingers, over in a moment"""
+    return blast(N, size, seed=14, jets=34, reach=1.5, grow=1.0, churn=18., cool=2.4, soot=.45, glow=.16, tend=.62, core=.13, z0=.42, half=1.05, ce=.62)
+
+
+def muzzle(N, size, seed=9, v=5.5, L=.95, cool=9.):
+    """burning gas leaves a barrel at the left edge: a ragged cone, and short lobes from the muzzle brake. Seen level, from the side"""
+    g = Gas(N, N, seed); rs = np.random.RandomState(seed + 3); n, n2 = g.noise(.06 * N, .24 * N, seed + 6), g.noise(.020 * N, .075 * N, seed + 7); X = [np.ascontiguousarray(q) for q in np.broadcast_arrays(g.x + .84, g.y, g.z - 1.)]; s = np.clip(X[0] / L, 0, 1); q = np.sqrt(X[1] ** 2 + X[2] ** 2)
+    R = .030 + .16 * s ** .75 * (1 - s) ** .45; B = np.clip(.5 - (q - R * (1 + .55 * n + .45 * n2)) * N / 3.5, 0, 1) * (X[0] > 0) * (X[0] < L) * np.clip(.55 + .8 * n2 + .3 * (1 - q / (R + .01)), 0, 1.3); k = (B > 0) * N * v * np.clip(1 + .5 * n + .35 * n2, .1, 2.6)
+    vr = k * .55 * (q / (R + .02)); V = [k * (.35 + 1.5 * s) * (1 - .55 * np.clip(q / (R + .02), 0, 1)), vr * X[1] / (q + .01), vr * X[2] / (q + .01)]
+    for i in range(6):
+        a = i * np.pi / 3 + rs.rand() * .5; d = np.array([-.28 + .25 * rs.rand(), np.cos(a), np.sin(a)]); d /= np.linalg.norm(d); l = rs.uniform(.20, .38); t, m = capsule(X, (.03, 0, 0), d, l); b = np.clip(.5 - (m - .040 * (1.1 - t / l * .6) * (1 + .6 * n2)) * N / 3.2, 0, 1); o = b * (b >= B * .6)
+        V = [e * (1 - o) + o * c * v * N * (.3 + .9 * t / l) for e, c in zip(V, d)]; B = np.maximum(B, b * np.clip(.6 + .6 * n2, 0, 1.2))
+    g.f, g.T, g.s = B.astype(F), (B * .8).astype(F), (B * .32).astype(F); g.u, g.v, g.w = [np.ascontiguousarray(e).astype(F) for e in V]; A, C = g.curl(.020 * N, .075 * N, seed + 16), g.curl(.05 * N, .18 * N, seed + 26); mix = n2 * .7 + n * .6; fr, t, dt, it, times = [], 0., 1 / 330., 0, [.004 + .26 * (i / 35) ** 1.35 for i in range(36)]
+    while len(fr) < 36:
+        g.f = np.maximum(g.f, 0); b = np.minimum(g.f, F(dt * 24) * (.3 + .7 * g.f) * (g.f > .002)).astype(F); g.f -= b; g.T += b * 2.9; g.s += b * F(.42) * np.clip(1.3 - .6 * mix, .3, 3); D = (b * np.clip(1 + .8 * mix, 0, 3) * F(1.2 / dt)).astype(F)
+        hot = np.minimum(g.T, 1.2) * F(dt * N); a1, a2 = F(30 * np.exp(-t * 9) + 3), F(18 * np.exp(-t * 7) + 2); sh = int(t * N * 1.5)
+        for U, P, Q in zip((g.u, g.v, g.w), A, C): U += hot * a1 * np.roll(P, sh, 0) + hot * a2 * np.roll(Q, sh, 0)
+        mix = g.move(mix.astype(F), dt); g.step(dt, .4, -.2, .4, D, 4.5)
+        if it % 3 == 0: out = np.clip(1.15 - gaussian_filter(np.minimum(g.s * 2.2, 2.), 2.2 * N / 128, truncate=2.2) / .7, 0, 1).astype(F)
+        g.T = np.maximum(g.T - F(dt * cool) * (.35 * g.T + .5 * np.minimum(g.T, 1.5) ** 2 + .12 + out * (2.2 - .7 * np.clip(mix, -1.5, 1.5)) * np.minimum(g.T, 1.)), 0); g.s *= F(np.exp(-dt * (1. + 9. * max(0, t - .10)))); t += dt; it += 1
+        while len(fr) < 36 and t >= times[len(fr)]: e = np.clip((g.T * np.clip(1 + .30 * mix, .3, 1.9) - .10) / 1.3, 0, 1.6) ** 2.4 * F(.05); fr.append(shoot(g, e.astype(F), size, 1.0, 1.0, .24, .12, 0.))
     return fr
 
 
 def dirt(N, size):
-    """a shell hits the ground: fingers of earth shoot up and fall back, dust rolls off along the ground.
+    """a shell hits the ground: dozens of thin fingers of earth shoot up, break into clods and fall back, dust rolls off along the ground.
     Not a gas: a cloud of clods on ballistic paths, drawn with the same light"""
     g = Gas(N, int(N * .92), 9); rs = np.random.RandomState(6); P, V, W, K = [], [], [], []
-    for i in range(26):
-        h, e, v, m = i * 2.39996 + rs.rand() * .8, np.radians(rs.uniform(42, 88) if i % 3 else rs.uniform(18, 40)), rs.uniform(2.0, 5.6), 2600; d = np.array([np.cos(h) * np.cos(e), np.sin(h) * np.cos(e), np.sin(e)]); c = rs.randn(m, 3); u = rs.rand(m, 1) ** .75
-        P.append(rs.randn(m, 3) * .03); V.append((d + c * (.022 + .085 * (1 - u))) * v * (.12 + .88 * u)); W.append(np.full(m, .8) * (1.25 - u[:, 0])); K.append(np.full(m, 3.6))
-    m = 16000; h = rs.rand(m) * 6.283; v = rs.uniform(.7, 2.6, m); P.append(np.stack([np.cos(h) * .08, np.sin(h) * .08, rs.rand(m) * .03], 1)); V.append(np.stack([np.cos(h) * v, np.sin(h) * v, rs.rand(m) ** 2 * 1.1], 1)); W.append(np.full(m, .42)); K.append(np.full(m, 5.2))
-    P, V, W, K = np.concatenate(P), np.concatenate(V), np.concatenate(W), np.concatenate(K); w = g.noise(.05 * N, .2 * N, 77); fr = []
+    for i in range(64):
+        h, e, v, m = i * 2.39996 + rs.rand() * .9, np.radians(rs.uniform(48, 88) if i % 4 else rs.uniform(16, 42)), rs.uniform(1.8, 6.4) * (1. if i % 4 else .75), int(rs.uniform(1500, 5200)); d = np.array([np.cos(h) * np.cos(e), np.sin(h) * np.cos(e), np.sin(e)]); u = rs.rand(m, 1) ** .7
+        P.append(rs.randn(m, 3) * .022); V.append((d + rs.randn(m, 3) * (.010 + .050 * (1 - u))) * v * (.10 + .90 * u)); W.append(np.full(m, .55) * (1.25 - u[:, 0]) * rs.uniform(.5, 1.6, m)); K.append(np.full(m, 3.4))
+    m = 30000; h = rs.rand(m) * 6.283; v = rs.uniform(.6, 2.9, m) * (1 + .35 * np.sin(h * 7 + 2 * np.sin(h * 3))); P.append(np.stack([np.cos(h) * .07, np.sin(h) * .07, rs.rand(m) * .03], 1)); V.append(np.stack([np.cos(h) * v, np.sin(h) * v, rs.rand(m) ** 2 * 1.0], 1)); W.append(np.full(m, .20)); K.append(np.full(m, 5.2))
+    P, V, W, K = np.concatenate(P), np.concatenate(V), np.concatenate(W), np.concatenate(K); w = g.noise(.03 * N, .14 * N, 77); fr = []; z = N / 96.
     for i in range(36):
-        t = .012 + 1.5 * (i / 35) ** 1.45; k = K[:, None]; p = P + V * (1 - np.exp(-k * t)) / k; p[:, 2] -= 1.9 * (t / K - (1 - np.exp(-K * t)) / K ** 2); up = p[:, 2] > 0; p[:, 2] = np.where(up, p[:, 2], .015 * rs.rand(len(p)))
-        q = np.clip(((p + [1, 1, 0]) * N / 2).astype(int), 0, [N - 1, N - 1, g.Z - 1]); a = np.bincount(np.ravel_multi_index(q.T, g.s.shape), W * np.where(up, 1, .35), g.s.size).reshape(g.s.shape).astype(F); z = N / 96.
-        a = .62 * gaussian_filter(a, (.52 + .8 * t) * z) + .42 * gaussian_filter(a, (1.4 + 4.0 * t) * z); a *= np.clip(1 + (.35 + .5 * t) * np.roll(w, int(t * N * .1), 2), .1, 3) * z ** 3 * .95 * np.exp(-1.1 * t); g.s = np.minimum(a, 2.6).astype(F); fr.append(shoot(g, g.T, size, 1.08, .48, .34, .15))
+        t = .010 + 1.5 * (i / 35) ** 1.55; k = K[:, None]; p = P + V * (1 - np.exp(-k * t)) / k; p[:, 2] -= 1.9 * (t / K - (1 - np.exp(-K * t)) / K ** 2); up = p[:, 2] > 0; p[:, 2] = np.where(up, p[:, 2], .015 * rs.rand(len(p)))
+        q = np.clip(((p + [1, 1, 0]) * N / 2).astype(int), 0, [N - 1, N - 1, g.Z - 1]); a = np.bincount(np.ravel_multi_index(q.T, g.s.shape), W * np.where(up, 1, .30), g.s.size).reshape(g.s.shape).astype(F)
+        a = .50 * gaussian_filter(a, (.30 + .28 * t) * z) + .42 * gaussian_filter(a, (.9 + 3.6 * t) * z); a *= np.clip(1 + (.5 + .6 * t) * np.roll(w, int(t * N * .1), 2), .05, 3) * z ** 3 * .95 * np.exp(-1.1 * t); g.s = np.minimum(a, 2.6).astype(F); fr.append(shoot(g, g.T, size, 1.02, .52, .36, .17))
     return fr
 
 
@@ -211,9 +245,12 @@ def finish(name, fr, size, sheet=None, fire=1., keep=1.):
         im = bg * (1 - al) + smoke * al + ramp; im = np.clip(im, 0, None); im = np.where(im > .8, .8 + .2 * (1 - np.exp(-(im - .8) / .2)), im); Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)).save(os.path.join(sheet, 'fx_' + name + '.jpg'), quality=90)
 
 
+# name: how it is made, cells across, pixels of one moment (the two big fireballs fill a good part of the screen)
+FILMS = {'boom': (boom, 208, 256), 'boom2': (boom2, 208, 256), 'hit': (hit, 160, 170), 'muzzle': (muzzle, 144, 170), 'dirt': (dirt, 224, 170), 'fire': (fire, 192, 170), 'smoke': (smoke, 192, 170)}
+
 if __name__ == '__main__':
-    av = sys.argv[1:]; N = 192; sheet = None; size = 170
+    av = sys.argv[1:]; N = 0; sheet = None
     if '--n' in av: i = av.index('--n'); N = int(av[i + 1]); del av[i:i + 2]
     if '--sheet' in av: i = av.index('--sheet'); sheet = av[i + 1]; del av[i:i + 2]
-    for k in av or ['boom']:
-        t = time.time(); fr = {'boom': boom, 'dirt': dirt, 'fire': fire, 'smoke': smoke}[k](N, size); finish(k, fr, size, sheet, {'boom': 1.1}.get(k, 1.)); print(k, round(time.time() - t), 's')
+    for k in av or FILMS:
+        t = time.time(); f, n, size = FILMS[k]; finish(k, f(N or n, size), size, sheet); print(k, round(time.time() - t), 's', flush=True)

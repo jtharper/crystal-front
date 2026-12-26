@@ -20,8 +20,8 @@ function plantLoad(k){if(PLANT.p[k])return PLANT.p[k];
   return PLANT.p[k]=Promise.all([artGet(artURL(k+'.glb')).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no))),artTex(k+'_c.webp',TOUCH)]).then(([g,t])=>{
     const V={};g.scene.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingSphere();V[o.name]=o.geometry}});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return PLANT.m[k]={tex:t,V}}).catch(e=>{PLANT.m[k]={bad:1};console.warn('plants',k,e);return null})}
 const PLANT_CUT='#include <map_fragment>',PLANT_MAP=`
- vec4 tC=texture2D(map,vUv);{vec2 q=vUv*uTexR,a=dFdx(q),b=dFdy(q);float lod=max(0.,.5*log2(max(dot(a,a),dot(b,b))));if(tC.a*(1.+lod*.32)<.42)discard;}
- diffuseColor.rgb*=tC.rgb*1.2;`;
+ vec4 tC=texture2D(map,vUv);{vec2 q=vUv*uTexR,a=dFdx(q),b=dFdy(q);float lod=max(0.,.5*log2(max(dot(a,a),dot(b,b))));if(tC.a*(1.+lod*.20)<.40)discard;}
+ diffuseColor.rgb*=tC.rgb*1.45;`;
 function plantMat(P,tint,grass){
   const m=new THREE.MeshStandardMaterial({map:P.tex,color:new THREE.Color(tint[0],tint[1],tint[2]),vertexColors:true,side:THREE.DoubleSide,roughness:.86,metalness:0,envMapIntensity:.16});const R=P.tex.size;
   m.onBeforeCompile=sh=>{cfCompile(sh);sh.uniforms.uTexR={value:R};sh.uniforms.uWind=CFX.uCfT;
@@ -44,16 +44,25 @@ const plantAdd=(by,k,v,it)=>{const a=by[k]||(by[k]={});(a[v]||(a[v]=[])).push(it
 /* ---- stone ---- */
 const SCU={uStone:{value:new THREE.Vector3(1,1,1)}};
 /* the ground of the open country (a and b of GMAPS), so that ledges and cliff tops carry the same grass, sand or snow as the land */
-const STONE_GC=`precision highp sampler2DArray;uniform sampler2DArray uGC;uniform vec4 uGT[11];uniform float uGL[11],uGZ[11];uniform vec4 uGMx;
+const STONE_GC=`precision highp sampler2DArray;uniform sampler2DArray uGC,uGN;uniform vec4 uGT[11];uniform float uGL[11],uGZ[11];uniform vec4 uGMx;
 vec3 cfLand(vec2 p,vec3 n1){float w=smoothstep(uGMx.x-.09,uGMx.x+.09,texture2D(uNz,p/1500.).r*.6+texture2D(uNz,p.yx/430.+.21).g*.32+n1.r*.08);vec2 u=p/${G_TILE}.;
  return mix(texture(uGC,vec3(u*uGZ[0],uGL[0])).rgb*uGT[0].rgb,texture(uGC,vec3((u*.91+.13)*uGZ[1],uGL[1])).rgb*uGT[1].rgb,w);}
+/* the picture of the cliff face (layer 8), laid on from three sides: sharp breaks and joints finer than the model. Returns colour and depth, b = slope */
+vec4 cfRock(vec3 q,vec3 n,out vec3 b){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;float l=uGL[8];vec4 c=vec4(0.);b=vec3(0.);
+ if(w.x>.05){vec3 u=vec3(q.z,-q.y,l);c+=texture(uGC,u)*w.x;vec2 g=texture(uGN,u).rg*2.-1.;b+=vec3(0.,-g.y,g.x)*w.x;}
+ if(w.z>.05){vec3 u=vec3(q.x,-q.y,l);c+=texture(uGC,u)*w.z;vec2 g=texture(uGN,u).rg*2.-1.;b+=vec3(g.x,-g.y,0.)*w.z;}
+ if(w.y>.05){vec3 u=vec3(q.xz,l);c+=texture(uGC,u)*w.y;vec2 g=texture(uGN,u).rg*2.-1.;b+=vec3(g.x,0.,g.y)*w.y;}
+ return c;}
 `;
 function stoneMat(A,lip){
   const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,normalScale:new THREE.Vector2(1.15,1.15),roughness:1,metalness:0,envMapIntensity:.2});
   m.onBeforeCompile=sh=>{cfCompile(sh);if(G2())Object.assign(sh.uniforms,GU);sh.uniforms.uStone=SCU.uStone;sh.uniforms.uLip={value:lip?1:0};
     sh.vertexShader='attribute float hgt;varying float vHg;varying vec3 vSN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vHg=hgt;\n#ifdef USE_INSTANCING\n vSN=mat3(instanceMatrix)*normal;\n#else\n vSN=normal;\n#endif');
     sh.fragmentShader=(G2()?'#define CF_LAND\n':'')+'uniform vec3 uStone;uniform float uLip;varying float vHg;varying vec3 vSN;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
- vec3 aNr=texture2D(normalMap,vUv).xyz,aB=texture2D(map,vUv).rgb*uStone;float aRg=aNr.b;
+ vec3 aNr=texture2D(normalMap,vUv).xyz,aB=texture2D(map,vUv).rgb*uStone,aD=vec3(0.);float aRg=aNr.b;
+#ifdef CF_LAND
+ if(uCfQ>.5){vec4 c=cfRock(vCfW/62.,normalize(vSN),aD);float d=dot(c.rgb,vec3(.8));aB*=(.34+.72*d)*(.72+.48*c.a);aB=mix(aB,aB*c.rgb*2.35,.40);}
+#endif
  {vec4 n1=texture2D(uNz,vCfW.xz/64.),n2=texture2D(uNz,vCfW.zy/37.+.3);float up=normalize(vSN).y+(aNr.y-.5)*.5;
   float cov=smoothstep(mix(.60,.66,uLip),.98,up+(n1.g-.5)*.8+(n2.r-.5)*.4)*mix(uCfCov.a,1.,uLip);vec3 cc=uCfCov.rgb*(.62+n2.r*.6);
 #ifdef CF_LAND
@@ -63,7 +72,7 @@ function stoneMat(A,lip){
   aB=mix(aB,uCfDirt*(.62+n2.g*.6),(1.-smoothstep(-1.,8.,vHg+(n1.r-.5)*7.))*.62);aB*=(1.-uCfWet*.34)*mix(1.,.08,smoothstep(-8.,-72.,vCfW.y));aRg=mix(aRg,.32,uCfWet*.7);}
  diffuseColor.rgb*=aB;`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg;')
-      .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')};
+      .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);normal=normalize(normal+(viewMatrix*vec4(aD*1.05,0.)).xyz);')};
   if(G2()){const f=m.onBeforeCompile;m.onBeforeCompile=sh=>{f(sh);sh.fragmentShader=sh.fragmentShader.replace('void main() {',STONE_GC+'void main() {')}}
   m.customProgramCacheKey=()=>'stone';return m}
 /* lists of placements by part name -> instanced meshes */
@@ -89,7 +98,7 @@ function artBridges(){
 const scnKeys=M=>['m_rocks','m_mesa',...SCN_RUIN.map(a=>a[0]),...SCN_SMALL,'p_wreck_cars','p_fence',...SCN_CITY.map(a=>a[0]),M.dry||M.ice?'p_pole':'p_lamp','p_bridge',...(M.key==='lake'?['p_quay']:[])].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
 const scnReady=M=>{M=M||curMap;return (DCL.c||DCL.bad)&&scnKeys(M).every(k=>ART.m[k]||ART.failed[k])&&scnPlants(M).every(k=>PLANT.m[k])};
 let scnMiss=false;
-function scnNeed(M){return Promise.all([...scnKeys(M).map(k=>artLoad(k)),...scnPlants(M).map(plantLoad),decalLoad()]).then(()=>{if(scnMiss&&world&&curMap===M)build3D()})}
+function scnNeed(M){return Promise.all([...scnKeys(M).map(k=>artLoad(k)),...scnPlants(M).map(plantLoad),decalLoad(),yardLoad()]).then(()=>{if(scnMiss&&world&&curMap===M)build3D()})}
 /* ---- rocks and cliffs ---- */
 /* closed lines at distance lv inside the edge of the table mountains or of a chasm (F); the high ground lies on the right-hand side */
 function edgeLines(F,lv){
@@ -139,26 +148,31 @@ function buildRocks(){
 /* ---- trees ---- */
 function treeAt(by,x,y,z,s){const S=scnMap(curMap).t,k='t_'+srWeigh(S),v='v'+(1+((sr()*3)|0)),c=scTone(.84,1.14);plantAdd(by,k,v,{m:scAt(x,y,z,sr()*6.283,s,s*(.92+sr()*.2)),col:c})}
 function buildTrees(){
-  srSeed(8101+MW);const by={},sc=curMap.tree==='dead'?1.25:1.42;
-  for(let i=0;i<MW*MH;i++){if(ter[i]!==3)continue;const tx=i%MW,ty=(i/MW)|0,n=sr()<.5?2:1;for(let k=0;k<n;k++){const x=(tx+.16+sr()*.68)*T,z=(ty+.16+sr()*.68)*T;treeAt(by,x,hAt(x,z)-.6,z,sc*(.78+sr()*.5))}}
+  srSeed(8101+MW);const by={},sc=curMap.tree==='dead'?1.25:1.62;
+  for(let i=0;i<MW*MH;i++){if(ter[i]!==3)continue;const tx=i%MW,ty=(i/MW)|0,n=sr()<.28?2:1;for(let k=0;k<n;k++){const x=(tx+.16+sr()*.68)*T,z=(ty+.16+sr()*.68)*T;treeAt(by,x,hAt(x,z)-.6,z,sc*(.78+sr()*.5))}}
   if(MESA)for(let i=0;i<MW*MH;i++)if(MESA.core[i]&&sr()<(curMap.dry?.10:.24)){const x=(i%MW+sr())*T,z=((i/MW|0)+sr())*T,d=mesaD(x,z);if(d>18&&Math.abs(d-MS_2)>24)treeAt(by,x,cH(x,z)-.6,z,sc*(.55+sr()*.4))}
   const L={},dead=curMap.dry,nC=Math.round((dead?26:64)*(GFX==='low'||TOUCH?.45:1));
   for(let c=0;c<nC;c++){let cx=0,cz=0,d=0,ok=false;for(let q=0;q<40&&!ok;q++){cx=-620+sr()*(WW+1240);cz=-620+sr()*(WH+1240);d=outDist(cx,cz);ok=d>30&&d<620&&sr()<Math.exp(-d/330)+.08}if(!ok)continue;
     const n=dead?2+(sr()*4|0):6+(sr()*11|0),w=dead?90:70+n*7;for(let k=0;k<n;k++){const x=cx+(sr()-.5)*w,z=cz+(sr()-.5)*w;if(outDist(x,z)<16)continue;treeAt(L,x,outH(x,z)-1,z,sc*(.85+sr()*.6))}}
   plantPut(by,{cast:true,tint:scnMap(curMap).leaf});plantPut(L,{cast:true,tint:scnMap(curMap).leaf})}
-/* ---- crystals: slender six-sided columns with slanted points, smaller ones at their feet ----
-   cr: distance to the left and right edge of the face and to the shoulder where the point begins, and a random number per face */
-const CPER=18;
-function shardMaker(sd){const pos=[],nor=[],cr=[],A=new THREE.Vector3(),B=new THREE.Vector3(),N=new THREE.Vector3(),rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
-  const tri=(P,C,r)=>{A.subVectors(P[1],P[0]);B.subVectors(P[2],P[0]);N.crossVectors(A,B).normalize();for(let k=0;k<3;k++){pos.push(P[k].x,P[k].y,P[k].z);nor.push(N.x,N.y,N.z);cr.push(C[k][0],C[k][1],C[k][2],r)}};
+/* ---- crystals: bundles of slanted, pointed columns that burst out of the ground, and splinters in between ----
+   cr: distance to the left and right edge of the face and to the shoulder where the point begins, and a random number per face;
+   crh: how far up its own column a point lies. CBIG bundles and the rest splinters per tile; the bundles come in CVAR shapes */
+const CBIG=3,CPER=CBIG+9,CVAR=3;
+function shardMaker(sd){const pos=[],nor=[],cr=[],hh=[],A=new THREE.Vector3(),B=new THREE.Vector3(),N=new THREE.Vector3(),rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  const tri=(P,C,r,h)=>{A.subVectors(P[1],P[0]);B.subVectors(P[2],P[0]);N.crossVectors(A,B).normalize();for(let k=0;k<3;k++){pos.push(P[k].x,P[k].y,P[k].z);nor.push(N.x,N.y,N.z);cr.push(C[k][0],C[k][1],C[k][2],r);hh.push(h?Math.max(0,P[k].y/h):.5)}};
   /* place, radius, height, lean, number of sides, turn, how slanted the point is */
-  const shard=(ox,oz,r,h,lx,lz,n,ph,tx)=>{const at=(a,rr,y)=>new THREE.Vector3(ox+lx*y+Math.cos(a)*rr,y,oz+lz*y+Math.sin(a)*rr),an=[],top=[],bot=[];for(let i=0;i<n;i++){const a=ph+(i+(rn()-.5)*.45)/n*6.2832,w=r*(.86+rn()*.28);an.push(a);bot.push(at(a,w*.78,0));top.push(at(a,w,h*(.70+Math.cos(a-ph)*tx*.13)))}
-    const tip=at(ph,r*.42*tx,h);for(let i=0;i<n;i++){const j=(i+1)%n,q=rn();tri([bot[i],top[i],top[j]],[[0,1,1],[0,1,0],[1,0,0]],q);tri([bot[i],top[j],bot[j]],[[0,1,1],[1,0,0],[1,0,1]],q);tri([top[i],tip,top[j]],[[0,1,0],[0,0,1],[1,0,0]],rn())}};
-  const geo=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('cr',new THREE.Float32BufferAttribute(cr,4));return g};
+  const shard=(ox,oz,r,h,lx,lz,n,ph,tx)=>{const sh=.56+rn()*.16,at=(a,rr,y)=>new THREE.Vector3(ox+lx*y+Math.cos(a)*rr,y,oz+lz*y+Math.sin(a)*rr),an=[],top=[],bot=[];for(let i=0;i<n;i++){const a=ph+(i+(rn()-.5)*.45)/n*6.2832,w=r*(.86+rn()*.28);an.push(a);bot.push(at(a,w*.74,0));top.push(at(a,w,h*(sh+Math.cos(a-ph)*tx*.14)))}
+    const tip=at(ph,r*.42*tx,h);for(let i=0;i<n;i++){const j=(i+1)%n,q=rn();tri([bot[i],top[i],top[j]],[[0,1,1],[0,1,0],[1,0,0]],q,h);tri([bot[i],top[j],bot[j]],[[0,1,1],[1,0,0],[1,0,1]],q,h);tri([top[i],tip,top[j]],[[0,1,0],[0,0,1],[1,0,0]],rn(),h)}};
+  const geo=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('cr',new THREE.Float32BufferAttribute(cr,4));g.setAttribute('crh',new THREE.Float32BufferAttribute(hh,1));return g};
   return {rn,tri,shard,geo}}
-function crystalGeo(){return gk('shard',()=>{const S=shardMaker(5);
-  S.shard(0,0,.36,1.62,.03,0,6,.3,1);S.shard(.40,.12,.20,.98,.26,.08,5,1,.9);S.shard(-.26,.34,.17,.74,-.26,.30,5,2,.8);S.shard(-.10,-.38,.13,.50,-.06,-.42,5,3,.8);return S.geo()})}
-const crysMt=()=>{const m=new THREE.MeshStandardMaterial({envMapIntensity:1.25,color:0xffffff,emissive:0x14b52c,emissiveIntensity:.5,roughness:.13,metalness:.02});m.onBeforeCompile=crystalCompile;m.customProgramCacheKey=()=>'crystal';return m};
+/* a bundle: tall ones in the middle, rings that lean outwards, splinters around the foot. One unit high */
+function bundleGeo(v){return gk('bundle'+v,()=>{const S=shardMaker(211+v*97),rn=S.rn,u=(a,b)=>a+rn()*(b-a);
+  const ring=(n,d0,d1,l0,l1,h0,h1,r0,r1,k)=>{const o=rn()*6.28;for(let i=0;i<n;i++){const a=o+(i+(rn()-.5)*.75)/n*6.2832,d=u(d0,d1),l=u(l0,l1),b=a+(rn()-.5)*.5;S.shard(Math.cos(a)*d,Math.sin(a)*d,u(r0,r1),u(h0,h1),Math.cos(b)*l,Math.sin(b)*l,k,rn()*6.28,.9)}};
+  S.shard(0,0,.112,1,u(-.10,.10),u(-.10,.10),6,rn()*6.28,1);ring(2+v%2,.10,.16,.04,.20,.60,.86,.070,.100,6);ring(5,.12,.24,.18,.46,.36,.66,.050,.078,5);ring(6,.22,.38,.30,.74,.18,.40,.034,.056,5);ring(5,.34,.52,.1,.7,.07,.17,.026,.046,4);return S.geo()})}
+/* three splinters */
+function splintGeo(){return gk('splint',()=>{const S=shardMaker(5);S.shard(0,0,.13,1,.10,.05,5,.3,1);S.shard(.20,.08,.095,.66,.30,.10,5,1,.9);S.shard(-.15,.18,.080,.50,-.30,.28,4,2,.8);return S.geo()})}
+const crysMt=()=>{const m=new THREE.MeshStandardMaterial({envMapIntensity:.85,color:0xffffff,emissive:0x0fb52a,emissiveIntensity:.5,roughness:.13,metalness:.02});m.onBeforeCompile=crystalCompile;m.customProgramCacheKey=()=>'crystal';return m};
 /* what a harvester carries: a heap of shards in its hopper. World.js raises it with the load */
 function addHeap(g,x){
   const q=gk('heap',()=>{const S=shardMaker(77),L=[],v=(a,b,c)=>new THREE.Vector3(a,b,c),n=[[.5,.5,.5],[.5,.5,.5],[.5,.5,.5]];S.tri([v(-8,.5,-6.4),v(-8,.5,6.4),v(8,.5,6.4)],n,.3);S.tri([v(-8,.5,-6.4),v(8,.5,6.4),v(8,.5,-6.4)],n,.3);
@@ -166,15 +180,41 @@ function addHeap(g,x){
   const m=part(q,MT.load||(MT.load=crysMt()),x,11.6,0);m.name='bin';m.userData.keep=m.userData.heap=true;m.scale.y=4.6;g.add(m)}
 let crysLast=null;
 function crysMat(i,k,a,out){
-  const tx=i%MW,ty=(i/MW)|0,sc=.35+Math.min(1,a/(cryMax?cryMax[i]||700:700))*.65,h=((i*2654435761+k*40503+977)>>>0),r01=v=>((h>>v)%1000)/1000;
-  const an=k*2.4+r01(3)*.9,dist=k?(2+Math.sqrt(k/CPER)*12+r01(7)*3):r01(7)*9,tilt=k?.16+r01(11)*.5:r01(13)*.12,ht=(k?3.2+r01(5)*r01(8)*8:8.5+r01(9)*r01(6)*9)*sc,wd=(k?2.3+r01(15)*1.8:5.6+r01(4)*2.6)*sc;
+  const tx=i%MW,ty=(i/MW)|0,sc=.35+Math.min(1,a/(cryMax?cryMax[i]||700:700))*.65,h=((i*2654435761+k*40503+977)>>>0),r01=v=>((h>>>v)%1000)/1000,big=k<CBIG,e=crysRim[i];
+  /* one tall bundle near the middle, two lower ones beside it, splinters all over; lower towards the rim of the field */
+  const an=big?k*2.5+((i*7919)%628)/100+r01(3)*.6:k*2.4+r01(3)*.9,dist=k===0?r01(7)*7:big?10+r01(7)*6:4+Math.sqrt((k-CBIG+.5)/(CPER-CBIG))*13+r01(7)*3,tilt=big?r01(13)*.20:.10+r01(11)*.45;
+  const ht=(k===0?18+r01(9)*r01(6)*20:big?9+r01(5)*r01(8)*14:2.8+r01(5)*r01(8)*5.6)*sc*(big?e:.6+.4*e),wd=big?ht*(.82+r01(15)*.36)+3*sc:ht*(.85+r01(15)*.5)+.6;
   const px=tx*T+16+Math.cos(an)*dist,pz=ty*T+16+Math.sin(an)*dist;
   _v3.set(Math.sin(an),0,-Math.cos(an));_q.setFromAxisAngle(_v3,tilt);const qb=new THREE.Quaternion().setFromAxisAngle(_Y,r01(2)*6.28);_q.multiply(qb);
-  _p.set(px,hAt(px,pz)-.8,pz);_s.set(wd,ht,wd);return out.compose(_p,_q,_s)}
+  _p.set(px,hAt(px,pz)-.6,pz);_s.set(wd,ht,wd);return out.compose(_p,_q,_s)}
+/* how tall the crystals of a tile grow: less where the field ends */
+let crysRim=null;
 function buildCrystals(){
-  crysList=[];for(let i=0;i<MW*MH;i++)if(cry[i]>0)crysList.push(i);crysLast=null;
-  const list=[];for(const i of crysList)for(let k=0;k<CPER;k++){const h=((i*2654435761+k*40503+977)>>>0),t=((h>>6)%1000)/1000;list.push({m:crysMat(i,k,700,new THREE.Matrix4()),col:new THREE.Color(.78+t*.34,.86+t*.22,.80+(1-t)*.34),hide:true})}
-  const cm=crysMt();crysM=instBatch(crystalGeo(),cm,list,{cast:true})}
+  crysList=[];crysRim=new Float32Array(MW*MH);const at=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&cry[y*MW+x]>0;
+  for(let i=0;i<MW*MH;i++)if(cry[i]>0){crysList.push(i);let n=0;const x=i%MW,y=i/MW|0;for(let b=-2;b<3;b++)for(let a=-2;a<3;a++)n+=at(x+a,y+b);crysRim[i]=.50+.62*Math.min(1,n/23)}crysLast=null;
+  /* every shape is a batch of its own: slot n of the fields lies in batch V[n] at place S[n] */
+  const N=crysList.length*CPER,V=new Uint8Array(N),S=new Int32Array(N),L=Array.from({length:CVAR+1},()=>[]);let n=0;
+  for(const i of crysList)for(let k=0;k<CPER;k++,n++){const h=((i*2654435761+k*40503+977)>>>0),t=((h>>>6)%1000)/1000,v=V[n]=k<CBIG?(h>>>9)%CVAR:CVAR;S[n]=L[v].length;L[v].push({m:crysMat(i,k,700,new THREE.Matrix4()),col:new THREE.Color(.60+t*.60,.84+t*.24,.70+(1-t)*.70),hide:true})}
+  const cm=crysMt(),B=L.map((l,v)=>l.length?instBatch(v<CVAR?bundleGeo(v):splintGeo(),cm,l,{cast:v<CVAR}):null);crysM={material:cm,set(n,m){B[V[n]].set(S[n],m)}};crysMist()}
+/* green vapour that creeps between the crystals of a field: two thin sheets over the ground, seen where the field still stands */
+const MISTU={uK:{value:.3},uC:{value:new THREE.Color(.16,.52,.24)}};
+function crysMist(){
+  if(!G2()||!crysList.length)return;const M=new Uint8Array(MW*MH),P=[],Y=[],I=[];for(const i of crysList){const x=i%MW,y=i/MW|0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++)if(x+a>=0&&y+b>=0&&x+a<MW&&y+b<MH)M[(y+b)*MW+x+a]=1}
+  for(const lay of [0,1]){const id=new Map(),put=(x,z)=>{const k=z*4096+x;let v=id.get(k);if(v===undefined){id.set(k,v=Y.length);const X=x*16,Z=z*16;P.push(X,cH(Math.min(X,WW-1),Math.min(Z,WH-1))+(lay?13:5.5),Z);Y.push(lay)}return v};
+    for(let i=0;i<MW*MH;i++)if(M[i])for(let q=0;q<4;q++){const x=(i%MW)*2+(q&1),z=(i/MW|0)*2+(q>>1),a=put(x,z),b=put(x+1,z),c=put(x+1,z+1),d=put(x,z+1);I.push(a,d,b,b,d,c)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('lay',new THREE.Float32BufferAttribute(Y,1));g.setIndex(I);
+  const m=new THREE.ShaderMaterial({uniforms:{uTb:GU.uGTb,uNz:CFX.uNz,uT:CFX.uCfT,uVis:CFU,uSize:CFZ,uK:MISTU.uK,uC:MISTU.uC},transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+    vertexShader:'attribute float lay;varying vec4 vP;void main(){vP=vec4(position,lay);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform sampler2D uTb,uNz,uVis;uniform float uT,uK;uniform vec2 uSize;uniform vec3 uC;varying vec4 vP;
+void main(){vec2 p=vP.xz,uv=p/uSize;vec2 w=texture2D(uNz,p/210.+uT*.004).rg-.5;float g=texture2D(uTb,(p+w*26.)/uSize).r;if(g<.03||uK<=0.)discard;
+ float n=texture2D(uNz,p/330.+w*.10+vec2(uT*.0050,uT*.0032)+vP.w*.37).r*.62+texture2D(uNz,p.yx/140.-w*.16-vec2(uT*.0085,-uT*.0060)).g*.38;
+ float a=smoothstep(.10,.85,g)*smoothstep(.40,.80,n)*uK*(1.-vP.w*.35)*smoothstep(.6,1.,texture2D(uVis,uv).r);
+ vec3 c=uC*(.75+.6*n);
+ #ifdef TONE_MAPPING
+ c=toneMapping(c);
+ #endif
+ gl_FragColor=vec4(c*a,a);}`});
+  const o=new THREE.Mesh(g,m);o.renderOrder=6;o.frustumCulled=false;o.name='mist';world.add(o);noMirror.push(o)}
 /* ---- ground cover. noMirror: ground and small things left out of the water reflection (emptied in build3D); clearDetail (world.js) removes what a building covers ---- */
 let scat=[],noMirror=[];
 /* on a bridge or the slab where it begins */
@@ -190,8 +230,8 @@ function buildDetail(){
      const s=.55+sr()*.72;plantAdd(by,'t_grass','v'+(1+((sr()*3)|0)),{m:scAt(x,cH(x,z)-.25,z,sr()*6.283,s,s*(.8+sr()*.5)),col:scTone(.78,1.12)})}
    for(const [c] of plantPut(by,{tint:S.grass,grass:1})){noMirror.push(...c.meshes);scat.push(c)}}
   /* bushes, mostly at the edge of woods */
-  {const by={},far=(x,y)=>BASES.every(b=>Math.hypot(x-b[0],y-b[1])>12);for(let n=0,k=0;n<5200*AR&&k<620*AR*lite*(M.dry?.5:1);n++){const tx=1+(sr()*(MW-2)|0),ty=1+(sr()*(MH-2)|0),i=ty*MW+tx;if(!free(i)||!far(tx,ty)||inPlaza(tx,ty))continue;let near=false;for(let b=-2;b<=2&&!near;b++)for(let a=-2;a<=2;a++){const j=(ty+b)*MW+tx+a;if(j>=0&&j<ter.length&&ter[j]===3){near=true;break}}if(!near&&sr()<.8)continue;
-     const x=(tx+sr())*T,z=(ty+sr())*T;if(roadAt(x,z)<28)continue;k++;const s=.6+sr()*.6;plantAdd(by,'t_'+S.t[0][0],sr()<.5?'v4':'v5',{m:scAt(x,cH(x,z)-.3,z,sr()*6.28,s),col:scTone(.8,1.1)})}
+  {const by={},far=(x,y)=>BASES.every(b=>Math.hypot(x-b[0],y-b[1])>12);for(let n=0,k=0;n<5200*AR&&k<520*AR*lite*(M.dry?.5:1);n++){const tx=1+(sr()*(MW-2)|0),ty=1+(sr()*(MH-2)|0),i=ty*MW+tx;if(!free(i)||!far(tx,ty)||inPlaza(tx,ty))continue;let near=false;for(let b=-2;b<=2&&!near;b++)for(let a=-2;a<=2;a++){const j=(ty+b)*MW+tx+a;if(j>=0&&j<ter.length&&ter[j]===3){near=true;break}}if(!near&&sr()<.8)continue;
+     const x=(tx+sr())*T,z=(ty+sr())*T;if(roadAt(x,z)<28)continue;k++;const s=.85+sr()*sr()*1.0;plantAdd(by,'t_'+S.t[0][0],sr()<.5?'v4':'v5',{m:scAt(x,cH(x,z)-.3,z,sr()*6.28,s),col:scTone(.8,1.1)})}
    for(const [c] of plantPut(by,{cast:true,tint:S.leaf}))scat.push(c)}
   /* loose stones: round rocks and cliffs, a few in the open */
   {const by={},put=(x,z,s)=>{const i=ti(x,z);if(x<2||z<2||x>WW-2||z>WH-2||occ[i]&&ter[i]!==6&&ter[i]!==1||cry[i]>0||roadAt(x,z)<20)return;const n='s'+(1+((sr()*3)|0));(by[n]||(by[n]=[])).push({m:scAt(x,cH(x,z)-.35*s,z,sr()*6.28,s,s*(.7+sr()*.6)),col:scTone(.8,1.12)})};

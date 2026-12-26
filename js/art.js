@@ -44,15 +44,22 @@ function artRetex(all){return artRetexP=artRetexP.then(async()=>{await PACK.read
 const ART_MAP=`
  vec4 aC=texture2D(map,vUv);float aTm=clamp(aC.a*2.-1.,0.,1.),aMt=clamp(1.-aC.a*2.,0.,1.);vec3 aNr=texture2D(normalMap,vUv).xyz;float aRg=aNr.b;
  vec3 aB=mix(aC.rgb,aC.rgb*uTeam*1.25,aTm);
- if(uCfQ>.5){vec4 n1=texture2D(uNz,(vObj.xz+vObj.yy*vec2(.7,.5))/64.),n2=texture2D(uNz,vObj.zy/23.+.3);
-  float du=smoothstep(.45,.8,n1.r*.65+n2.g*.35)*(.10+.42*(1.-smoothstep(1.,14.,vObj.y)))*(1.-uCfWet*.7);
-  aB=mix(aB,uCfDirt*(.75+dot(aB,vec3(.33))*.5),du);aRg=clamp(aRg+du*.3-uCfWet*.22,.05,1.);}
+ if(uCfQ>.5){vec4 n1=texture2D(uNz,(vObj.xz+vObj.yy*vec2(.7,.5))/64.),n2=texture2D(uNz,vObj.zy/23.+.3),n3=texture2D(uNz,vObj.xz/5.2+vObj.yy*vec2(.23,.17));
+  float up=smoothstep(.45,.9,vUp),sd=1.-smoothstep(.2,.55,abs(vUp));
+  /* paint: bleached and blotchy in the large; chipped down to primer and steel along edges and seams, where the relief bends */
+  aB*=1.+(n1.g-.5)*.30+(n2.r-.5)*.18+(n3.g-.5)*.14;aB=mix(aB,vec3(dot(aB,vec3(.34,.5,.16)))*1.10,aTm*.30*smoothstep(.40,.80,n1.r));
+  float ed=smoothstep(.05,.20,length(aNr.xy-.5)),ch=smoothstep(.60,.72,n3.r*.56+n2.g*.22+ed*.24)*(.40+.32*aTm)*(1.-aMt);aB=mix(aB,vec3(.22,.21,.20)*(.6+n3.g*.9),ch);aMt=max(aMt,ch*.55);aRg=mix(aRg,.52,ch*.6);
+  /* rain has washed soot down the walls and left dark rims where it stood on the roofs */
+  float st=smoothstep(.46,.80,texture2D(uNz,vec2((vObj.x+vObj.z)*.085,vObj.y*.011+vObj.x*.003)).r)*sd*smoothstep(2.,16.,vObj.y);aB*=1.-st*.40;
+  float pu=up*smoothstep(.07,.0,abs(n1.r*.7+n2.g*.3-.52));aB*=1.-pu*.20-up*smoothstep(.55,.85,n1.g)*.22;
+  float du=(smoothstep(.45,.8,n1.r*.65+n2.g*.35)*(.10+.42*(1.-smoothstep(1.,14.,vObj.y)))+up*smoothstep(.42,.78,n1.g*.5+n3.g*.5)*.22)*(1.-uCfWet*.7);
+  aB=mix(aB,uCfDirt*(.75+dot(aB,vec3(.33))*.5),du);aRg=clamp(aRg+du*.3+st*.15-uCfWet*.22,.05,1.);}
  if(uDmg>0.){vec4 n1=texture2D(uNz,vObj.xz/41.+vObj.yy/57.),n2=texture2D(uNz,vObj.zy/17.+vObj.xx/29.);
   float s=smoothstep(.95-uDmg*.75,1.05-uDmg*.5,n1.g*.6+n2.r*.5);aB=mix(aB,vec3(.045,.04,.036)*(.6+n2.g),s*.92);aRg=mix(aRg,.95,s);aMt*=1.-s*.8;}
  diffuseColor.rgb*=aB;`;
 function artCompile(U,sq){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
-  sh.vertexShader='attribute float hgt;\nvarying vec3 vObj;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vObj=vec3(position.x,hgt,position.z);');
-  sh.fragmentShader='varying vec3 vObj;\nuniform sampler2D tE;\nuniform vec3 uTeam,uGlow;\nuniform float uPow,uDmg;\n'+sh.fragmentShader
+  sh.vertexShader='attribute float hgt;\nvarying vec3 vObj;\nvarying float vUp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vObj=vec3(position.x,hgt,position.z);vUp=normal.y;');
+  sh.fragmentShader='varying vec3 vObj;\nvarying float vUp;\nuniform sampler2D tE;\nuniform vec3 uTeam,uGlow;\nuniform float uPow,uDmg;\n'+sh.fragmentShader
     .replace('#include <map_fragment>',ART_MAP)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg*roughness;')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=aMt*.92+metalness*(1.-aMt);')

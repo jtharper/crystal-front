@@ -13,7 +13,8 @@ const sun=new THREE.DirectionalLight(0xfff0d2,.95);
 if(renderer){
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  sun.castShadow=true;const sms=TOUCH?1024:2048;sun.shadow.mapSize.set(sms,sms);sun.shadow.normalBias=.4;
+  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);  /* real size: shadowSize in post.js */
+  sun.shadow.normalBias=.4;
   Object.assign(sun.shadow.camera,{left:-400,right:400,top:400,bottom:-400,near:50,far:2400});sun.shadow.bias=-.0004;
 }
 scene.add(sun,sun.target);

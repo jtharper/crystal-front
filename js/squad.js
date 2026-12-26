@@ -98,12 +98,12 @@ function sqMuzzle(e,m){const st=Math.max(0,facOf(e.side)),Q=MUZ[e.type]||[10,10,
 /* flash, and for guns a tracer of his own (the first soldier's is the shot of the simulation). Only the first of a sniper team shoots */
 function sqShoot(r,e,m,ud){const lead=m===r.men[0],wt=ud.wt;if(state!=='play'||!fxOn()||!ud.dmg||wt==='snipe'&&!lead||vis[ti(e.x,e.y)]!==2)return;
   const p=sqMuzzle(e,m),dir={x:Math.cos(m.a),y:0,z:Math.sin(m.a)},las=facOf(e.side)===2,col=las?fxCol(COLORS[sides[e.side].col].ge):null;
-  if(las){fxAdd({k:4,x:p.x,y:p.y,z:p.z,s0:3.6,s1:1.6,life:.12,t:col,h:1.8,in:0,out:0});if(lead)fxLight(p.x,p.y,p.z,20,col,.8,.12)}
-  else if(wt==='bullet'||wt==='snipe'){const L=wt==='snipe'?6.5:4;fxAdd({k:8,x:p.x+dir.x*L*.9,y:p.y,z:p.z+dir.z*L*.9,s0:L,s1:L*1.1,life:.05,dir,h:1.4,in:0,out:.35,t:FIREW});if(vr()<.3)fxLight(p.x,p.y,p.z,20,[1,.62,.28],.7,.07)}
-  else{fxAdd({k:4,x:p.x,y:p.y,z:p.z,s0:4,s1:2.4,life:.08,t:[1,.7,.35],h:1,in:0,out:0});fxSmoke(p.x-dir.x*(wt==='rocket'?7:0),p.y,p.z-dir.z*(wt==='rocket'?7:0),1.7,.8,.6,.45,{vx:-dir.x*(wt==='rocket'?22:-10),vz:-dir.z*(wt==='rocket'?22:-10),vy:3,d:2.6,s1:6.5})}
+  if(las){fxStar(p.x,p.y,p.z,4.2,col,1.6,.07);fxAdd({k:FK.glow,x:p.x,y:p.y,z:p.z,s0:3.2,s1:1.4,life:.12,t:col,h:1.4,in:0,out:0});if(lead)fxLight(p.x,p.y,p.z,20,col,.8,.12)}
+  else if(wt==='bullet'||wt==='snipe'){const L=wt==='snipe'?6.5:4;fxBarrel(p.x,p.y,p.z,dir,L*1.5,.05);if(vr()<.3)fxLight(p.x,p.y,p.z,20,[1,.62,.28],.7,.07)}
+  else{fxStar(p.x,p.y,p.z,5,null,1.4,.05);fxSmoke(p.x-dir.x*(wt==='rocket'?7:0),p.y,p.z-dir.z*(wt==='rocket'?7:0),1.7,.8,.6,.45,{vx:-dir.x*(wt==='rocket'?22:-10),vz:-dir.z*(wt==='rocket'?22:-10),vy:3,d:2.6,s1:6.5})}
   const t=e.atk||e.cand;if(!lead&&wt==='bullet'&&t&&!t.dead){const wd=t.k==='b'?t.w*8:UDEF[t.type].armor==='inf'?9:5,tx=t.x+vr1()*wd,tz=t.y+vr1()*wd,ty=gH(t.x,t.y)+aimH(t)*(.6+vr()*.7),D=Math.hypot(tx-p.x,ty-p.y,tz-p.z)||1,v=las?1300:900,q=v/D,life=Math.max(.03,(D-8)/v);
-    fxAdd({k:5,x:p.x,y:p.y,z:p.z,vx:(tx-p.x)*q,vy:(ty-p.y)*q,vz:(tz-p.z)*q,s0:las?.62:.42,s1:las?.62:.42,len:.0075,life,t:las?col:[1,.78,.42],h:las?3:2.6,in:0,out:1});
-    if(vr()<.6)fxAdd(t.k==='b'||UDEF[t.type].armor!=='inf'?{k:5,x:tx,y:ty,z:tz,vx:-dir.x*20+vr1()*30,vy:30+vr()*30,vz:-dir.z*20+vr1()*30,g:190,age:-life,s0:.5,s1:.3,len:.05,life:.25,t:FIRE,h:3,in:0,out:.4}:{k:1,x:tx,y:gH(tx,tz)+1.2,z:tz,s0:2.4,s1:3,age:-life,life:.6,f0:2,f1:35,fp:.85,c:dirtC(.92),a:.9,in:0,out:.5,h:0})}}
+    fxAdd({k:FK.spark,x:p.x,y:p.y,z:p.z,vx:(tx-p.x)*q,vy:(ty-p.y)*q,vz:(tz-p.z)*q,s0:las?.62:.42,s1:las?.62:.42,len:.0075,life,t:las?col:[1,.78,.42],h:las?3:2.6,in:0,out:1});
+    if(vr()<.6)fxAdd(t.k==='b'||UDEF[t.type].armor!=='inf'?{k:FK.spark,x:tx,y:ty,z:tz,vx:-dir.x*20+vr1()*30,vy:30+vr()*30,vz:-dir.z*20+vr1()*30,g:190,age:-life,s0:.5,s1:.3,len:.05,life:.25,t:FIRE,h:3,in:0,out:.4}:{k:FK.dirt,x:tx,y:gH(tx,tz)+1.2,z:tz,s0:2.4,s1:3,age:-life,life:.6,f0:2,f1:35,fp:.85,c:dirtC(.92),a:.9,in:0,out:.5,h:0})}}
 /* the unit is lost: all who are left fall together */
 function sqDeath(r){const h=SQ_BLAST[r.e.hw];for(const m of r.men)sqFall(r,m,h);r.men.length=0}
 /* the fallen lie where they fell for a while, then the ground takes them back */

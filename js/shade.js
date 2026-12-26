@@ -19,12 +19,15 @@ const NZ_TEX=(()=>{
     D[o+3]=by(1.15-cell(x,y,30,131)[0]*1.35)}
   const t=new THREE.DataTexture(D,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t})();
 /* uCfQ: 1 = these effects on (High, Medium), 0 = plain shading (Low). uCfHdr: extra brightness of glowing parts for bloom.
-   uCfPen: how fast the sun's shadows soften with distance. uCfWet: rain-soaked ground. uCfCaus: caustics on river beds. */
-const CFX={uNz:{value:NZ_TEX},uCfQ:{value:0},uCfHdr:{value:0},uCfPen:{value:0},uCfWet:{value:0},uCfCaus:{value:0},uCfT:{value:0},
-  uCfDirt:{value:new THREE.Vector3(.4,.35,.26)},uCfCov:{value:new THREE.Vector4(.4,.4,.3,0)},
+   uCfPen: how fast the sun's shadows soften with distance. uCfWet: rain-soaked ground. uCfCaus: caustics on river beds.
+   uCfCl: shadows of clouds that drift over the land: where they are (x, y), how large (z), how dark (w, 0 = none). */
+const CFX={uNz:{value:NZ_TEX},uCfQ:{value:0},uCfHdr:{value:0},uCfPen:{value:0},uCfWet:{value:0},uCfCaus:{value:0},uCfT:{value:0},uCfCl:{value:new THREE.Vector4(0,0,1/1500,0)},
+  /* uCfTb: where crystal grows (ground.js), uCfTbK: how strongly it lights what stands in it */
+  uCfTb:{value:null},uCfTbK:{value:0},uCfDirt:{value:new THREE.Vector3(.4,.35,.26)},uCfCov:{value:new THREE.Vector4(.4,.4,.3,0)},
   /* light thrown by explosions and shots (fx.js): place and reach, colour, how many */
   uFxL:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uFxC:{value:[0,1,2,3].map(()=>new THREE.Vector3())},uFxN:{value:0}};
-const SHADE_PARS=`uniform sampler2D uNz;uniform float uCfQ,uCfHdr,uCfWet,uCfCaus,uCfT;uniform vec3 uCfDirt;uniform vec4 uCfCov,uFxL[4];uniform vec3 uFxC[4];uniform float uFxN;
+const SHADE_PARS=`uniform sampler2D uNz,uCfTb;uniform float uCfTbK,uCfQ,uCfHdr,uCfWet,uCfCaus,uCfT;uniform vec3 uCfDirt;uniform vec4 uCfCov,uCfCl,uFxL[4];uniform vec3 uFxC[4];uniform float uFxN;
+float cfCloud(vec2 p){vec2 q=p*uCfCl.z+uCfCl.xy;return 1.-uCfCl.w*smoothstep(.45,.68,texture2D(uNz,q).r*.68+texture2D(uNz,q.yx*2.3+uCfCl.xy*.6+.37).g*.32);}
 vec3 cfToView(vec3 d){return normalize((viewMatrix*vec4(d,0.)).xyz);}
 vec3 cfFlash(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<4;i++){if(float(i)>=uFxN)break;vec3 d=uFxL[i].xyz-p;float q=dot(d,d)/(uFxL[i].w*uFxL[i].w);if(q<1.){float a=1.-q;s+=uFxC[i]*a*a/(1.+9.*q)*(.3+.7*max(0.,dot(n,cfToView(normalize(d)))));}}return s;}
 /* light passing through thin material: soft wrap on the shaded side plus a glow when looking toward the sun */
@@ -32,9 +35,14 @@ vec3 cfSSS(vec3 L,vec3 V,vec3 N,vec3 sun,vec3 tint){float d=dot(N,L),w=clamp((d+
 `;
 /* runs after the lights are summed: a sky-coloured rim where a surface turns away from the camera (fresnel) */
 const SHADE_RIM=`
+#if NUM_DIR_LIGHTS > 0
+ if(uCfCl.w>0.){float c=cfCloud(vCfW.xz);reflectedLight.directDiffuse*=c;reflectedLight.directSpecular*=c;}
+#endif
 #if NUM_HEMI_LIGHTS > 0
  if(uFxN>.5)reflectedLight.directDiffuse+=diffuseColor.rgb*cfFlash(vCfW,geometry.normal);
  if(uCfQ>.5){float cfF=pow(1.-clamp(dot(geometry.normal,geometry.viewDir),0.,1.),3.);
+  /* green light from a crystal field, strongest from below */
+  if(uCfTbK>0.){float g=texture2D(uCfTb,vCfW.xz/uCfSize).r;if(g>.02)reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.07,.62,.20)*g*uCfTbK*(.60-.48*dot(geometry.normal,cfToView(vec3(0.,1.,0.))))*smoothstep(70.,8.,vCfW.y);}
   reflectedLight.indirectSpecular+=hemisphereLights[0].skyColor*cfF*(.5+.5*dot(geometry.normal,cfToView(vec3(0.,1.,0.))))*(1.-roughnessFactor*.55)*CF_RIM;}
 #endif`;
 /* percentage-closer soft shadows: crisp where an object touches the ground, softer the further the shadow falls.
@@ -44,38 +52,45 @@ const SHADE_RIM=`
   const pcss=`
 float cfSoft(sampler2D map,vec2 size,vec3 c){
   float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,bl=0.,n=0.;
-  float s0=7./size.x;
+  /* how far to look for what casts the shadow: the same distance on the ground whatever the size of the shadow map */
+  float k=max(1.,2048./size.x),s0=.0034*k;
   for(int i=0;i<8;i++){float f=float(i),t=a+f*2.39996,r=sqrt((f+.5)/8.)*s0;float z=unpackRGBAToDepth(texture2D(map,c.xy+vec2(cos(t),sin(t))*r));
     if(z<c.z-r*.4){bl+=z;n+=1.;}}
   if(n<.5)return 1.;
-  float w=clamp((c.z-bl/n)*uCfPen,1.1/size.x,9./size.x),s=0.;
+  float w=clamp((c.z-bl/n)*uCfPen,1.1/size.x,.0044*k),s=0.;
   for(int i=0;i<16;i++){float f=float(i),t=a+f*2.39996,r=sqrt((f+.5)/16.)*w;s+=texture2DCompare(map,c.xy+vec2(cos(t),sin(t))*r,c.z-r*.4);}
   return s/16.;
 }
 `;
   THREE.ShaderChunk[k]=(src.slice(0,at)+pcss+src.slice(at,m)+mark+'\n if(uCfPen>0.){shadow=cfSoft(shadowMap,shadowMapSize,shadowCoord.xyz);}else{'+src.slice(m+mark.length).replace(tail,'#endif\n}}\nreturn shadow;'))
     .replace('#ifdef USE_SHADOWMAP','#ifdef USE_SHADOWMAP\nuniform float uCfPen;')})();
-/* crystal: every face its own shade as if light broke inside, dense dark feet, bright points, light edges and veins along the length */
+/* crystal: like cloudy green glass. What one sees inside (clouds, bright cracks) shifts with the view; the light sits deep in the
+   body and gathers in the points; edges catch a thin line of light. All of a field breathes slowly */
 function crystalCompile(sh){cfCompile(sh);
-  sh.vertexShader='attribute vec4 cr;varying vec4 vCr;varying float vCy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vCy=position.y/1.62;vCr=cr;');
+  sh.vertexShader='attribute vec4 cr;attribute float crh;varying vec4 vCr;varying float vCy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vCy=crh;vCr=cr;');
   sh.fragmentShader='varying vec4 vCr;varying float vCy;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float cfEd=min(min(vCr.x,vCr.y),vCr.z*1.7),cfLn=smoothstep(.13,.02,cfEd),cfHt=clamp(vCy,0.,1.),cfIn;
- {float v=texture2D(uNz,vec2(vCr.x*.05+vCr.w*3.7,vCfW.y*.0045+vCr.w)).g,q=texture2D(uNz,vec2(vCr.w*7.3+vCfW.x*.004,vCfW.y*.016)).r;
-  vec3 c=mix(vec3(.010,.105,.045),vec3(.03,.42,.11),smoothstep(.0,.55,cfHt+(v-.5)*.5));c=mix(c,vec3(.24,.86,.32),smoothstep(.45,1.15,cfHt+(vCr.w-.5)*.45+(v-.5)*.5));
-  c*=.42+.95*vCr.w+(q-.5)*.7;cfIn=clamp(cfHt*.75+(v-.42)*1.1+(vCr.w-.5)*.35,0.,1.);diffuseColor.rgb*=mix(c,vec3(.50,1.,.58),cfLn*(.30+.45*cfHt));}`)
+ float cfEd=min(min(vCr.x,vCr.y),vCr.z*1.5),cfLn=smoothstep(.075,.012,cfEd),cfHt=clamp(vCy,0.,1.),cfIn,cfCk;
+ {vec3 cV=normalize(cameraPosition-vCfW);vec2 cu=vec2(vCr.x*.8+vCr.w*11.,vCfW.y*.052+vCr.w*3.)+vec2(dot(cV.xz,vec2(.6,.8)),cV.y)*.5;
+  float v=texture2D(uNz,cu*vec2(.17,.21)).g,q=texture2D(uNz,cu.yx*vec2(.12,.34)+vCr.w*5.).r;cfCk=smoothstep(.30,.95,texture2D(uNz,cu*vec2(.42,.15)+.3).b)*(.35+.65*cfHt);
+  cfIn=clamp(cfHt*.62+(v-.46)*1.5+(vCr.w-.5)*.55,0.,1.);
+  vec3 c=mix(vec3(.001,.034,.018),vec3(.003,.20,.058),smoothstep(.05,.60,cfIn));c=mix(c,vec3(.020,.58,.125),smoothstep(.50,1.05,cfIn));
+  c*=max(.15,.25+1.15*vCr.w+(q-.5)*1.1);diffuseColor.rgb*=mix(c,vec3(.22,.95,.36),clamp(cfLn*(.10+.45*cfHt)+cfCk*.25,0.,1.));}`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
- totalEmissiveRadiance*=.06+cfIn*cfIn*.85+cfLn*(.25+cfHt*.75);`)
+ totalEmissiveRadiance*=(.02+pow(cfIn,3.)*1.35+cfCk*.45+cfLn*(.05+cfHt*.65))*(.90+.16*sin(uCfT*1.1+vCfW.x*.031+vCfW.z*.023));`)
   .replace('#include <aomap_fragment>',`#include <aomap_fragment>
- reflectedLight.indirectDiffuse*=.35+.65*smoothstep(-.05,.5,cfHt);
+ reflectedLight.indirectDiffuse*=.30+.70*smoothstep(-.05,.5,cfHt);
 #if NUM_DIR_LIGHTS > 0
  if(uCfQ>.5){float e=pow(1.-abs(dot(geometry.normal,geometry.viewDir)),3.);
-  reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.4),vec3(.08,.55,.15)*(.10+cfHt*.6));
-  reflectedLight.indirectSpecular+=vec3(.45,1.,.55)*e*.40;}
+  reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.4),vec3(.02,.44,.09)*(.10+cfHt*.6));
+  reflectedLight.indirectSpecular+=vec3(.28,1.,.42)*e*.34;}
 #endif`)}
 /* which cover settles on rocks, dirt colour and wetness for the current map and weather (called from applyBiome) */
 function shadeBiome(){const M=curMap,k=pickWx==='storm'?wxKind():'';
   CFX.uCfDirt.value.set(M.dirt[0]/255*.72,M.dirt[1]/255*.72,M.dirt[2]/255*.72);if(M.ice)CFX.uCfDirt.value.set(.62,.66,.72);
   if(M.ice)CFX.uCfCov.value.set(.86,.9,.96,.92);else if(M.dry)CFX.uCfCov.value.set(M.gb[0]/255*.85,M.gb[1]/255*.85,M.gb[2]/255*.85,.6);else CFX.uCfCov.value.set(M.moss[0]/255*1.05,M.moss[1]/255*1.05,M.moss[2]/255*.95,.6);
   CFX.uCfWet.value=k==='rain'?1:0;
+  /* clouds: large patches in clear weather, a torn cover in rain and snow, none in a sandstorm; faint in moonlight */
+  const cl=CFX.uCfCl.value;cl.w=GFX==='low'?0:pickWx==='night'?.30:k==='sand'?0:k?.34:M.dry?.38:.46;
+  CFX.uCfTbK.value=GFX==='low'||!CFX.uCfTb.value?0:pickWx==='night'?1.7:pickWx==='storm'?1.2:.85;MISTU.uK.value=GFX==='low'?0:pickWx==='night'?.30:.30;MISTU.uC.value.setRGB(...(pickWx==='night'?[.030,.20,.075]:pickWx==='storm'?[.10,.36,.17]:[.17,.52,.25]));
   /* the crater's "water" is a dark chasm: no caustics there, and none under ice */
   const w=new THREE.Color(M.water);CFX.uCfCaus.value=M.ice||w.r+w.g+w.b<.5?0:pickWx==='night'?.5:pickWx==='storm'?.25:1}

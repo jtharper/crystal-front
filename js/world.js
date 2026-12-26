@@ -154,11 +154,11 @@ function applyBiome(){
   makeEnv();
   const M=curMap,hz=new THREE.Color(M.ga[0]/255,M.ga[1]/255,M.ga[2]/255).lerp(new THREE.Color(M.hemi[0]),.38).multiplyScalar(.66);
   scene.background.copy(hz);scene.fog.color.copy(hz);if(outPlane)outPlane.material.color.copy(hz);
-  hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2]*.42;sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1]*1.12;CFT.value.set(...M.fogT);
+  hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2]*.56;sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1]*1.24;CFT.value.set(...M.fogT);
   WXE=pickWx==='night'?.5:pickWx==='storm'?.8:1;if(typeof ART!=='undefined')for(const k in ART.mats){const m=ART.mats[k];m.envMapIntensity=artEnv(m.userData.art.s)}GU.uGNi.value=pickWx==='night'?1:pickWx==='storm'?.4:0;
-  WXF=1;renderer.toneMappingExposure=1.18;if(crysM)crysM.material.emissiveIntensity=.62;
+  WXF=1;renderer.toneMappingExposure=1.27;if(crysM)crysM.material.emissiveIntensity=.52;
   if(pickWx==='night'){hz.lerp(new THREE.Color(0x0e1a30),.72).multiplyScalar(.55);hemi.color.lerp(new THREE.Color(0x6f88c8),.75);hemi.groundColor.multiplyScalar(.4);hemi.intensity*=.66;
-    sun.color.setHex(0xa8bcff);sun.intensity*=.50;CFT.value.set(.82,.9,1.15,.34);renderer.toneMappingExposure=1.08;if(crysM)crysM.material.emissiveIntensity=1.25;WXF=.9}
+    sun.color.setHex(0xa8bcff);sun.intensity*=.50;CFT.value.set(.82,.9,1.15,.34);renderer.toneMappingExposure=1.08;if(crysM)crysM.material.emissiveIntensity=.60;WXF=.9}
   else if(pickWx==='storm'){const k=wxKind(),tc=new THREE.Color(k==='snow'?0xc8d2dc:k==='sand'?0xb08a5c:0x6a7682);hz.lerp(tc,.62);
     hemi.intensity*=.85;sun.intensity*=k==='sand'?.62:.45;hemi.color.lerp(tc,.3);WXF=k==='rain'?.6:k==='sand'?.46:.52}
   {const v=document.getElementById('wxVeil');if(v)v.className=pickWx==='storm'?'wx-'+wxKind():pickWx==='night'?'wx-night':''}
@@ -187,11 +187,12 @@ function refreshInst(){
 function clampCam(){cam.x=Math.max(0,Math.min(WW,cam.x));cam.y=Math.max(0,Math.min(WH,cam.y))}
 let camH=0;
 /* the sun's offset from what it looks at, and the axes of its shadow map */
-const SUN_O=new THREE.Vector3(-300,650,260),SUN_R=new THREE.Vector3(0,1,0).cross(SUN_O).normalize(),SUN_U=SUN_O.clone().cross(SUN_R).normalize();
+const SUN_O=new THREE.Vector3(-392,560,318),SUN_R=new THREE.Vector3(0,1,0).cross(SUN_O).normalize(),SUN_U=SUN_O.clone().cross(SUN_R).normalize();
 function updateCamera(){
   const pi=camPitch(camDist),cp=Math.cos(pi),sp=Math.sin(pi);camH+=(hAt(cam.x,cam.y)-camH)*.15;
   camera.position.set(cam.x+Math.sin(yaw)*camDist*cp,camDist*sp+camH,cam.y+Math.cos(yaw)*camDist*cp);
-  camera.lookAt(cam.x,camH,cam.y);scene.fog.near=camDist*1.7*WXF;scene.fog.far=(camDist*4.2+700)*WXF;camera.aspect=W/H;
+  camera.lookAt(cam.x,camH,cam.y);if(fxQuake>0){const q=fxQuake*camDist/325,t=fxClock*38;camera.position.x+=Math.sin(t*1.13)*q;camera.position.y+=Math.sin(t*1.71+1)*q*.7;camera.position.z+=Math.sin(t*.93+2)*q}
+  scene.fog.near=camDist*1.7*WXF;scene.fog.far=(camDist*4.2+700)*WXF;camera.aspect=W/H;
   /* desktop: centre the 3D view in the area left of the command sidebar */
   if(DESK&&state!=='menu')camera.setViewOffset(W,H,sideW()/2,0,W,H);else if(camera.view&&camera.view.enabled)camera.clearViewOffset();
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
@@ -203,13 +204,17 @@ function updateCamera(){
   CFX.uCfPen.value=softSun()?.07*(sc.far-sc.near)/(sc.right-sc.left):0;
 }
 const dying=[],debris=[];
-const DG=new THREE.BoxGeometry(1,1,1);
+/* splinters: four crooked pieces, bent plates and broken beams */
+const DG=[[.9,.22,1.1],[1.5,.16,.5],[.7,.6,.8],[1.7,.24,.22]].map((d,k)=>{const g=new THREE.BoxGeometry(d[0],d[1],d[2],2,1,1),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),h=(a,b)=>{const q=Math.sin((Math.round(x*50)*12.9+Math.round(y*50)*78.2+Math.round(z*50)*37.7+k*11)*a)*43758.5;return (q-Math.floor(q)-.5)*b};
+    p.setXYZ(i,x+h(.13,.36),y+h(.17,.22)+Math.abs(x)*(k<2?.28:.1),z+h(.23,.34))}
+  const f=g.toNonIndexed();f.computeVertexNormals();return f});
 function spawnDebris(x,y,z,n,sp,size,mats){
   for(let i=0;i<n&&debris.length<160;i++){
-    const m=new THREE.Mesh(DG,mats[(vr()*mats.length)|0]),sz=size*(.5+vr());
-    m.scale.set(sz,sz*.6,sz*.8);m.position.set(x+(vr()-.5)*size,y,z+(vr()-.5)*size);m.castShadow=true;world.add(m);
+    const m=new THREE.Mesh(DG[(vr()*4)|0],mats[(vr()*mats.length)|0]),sz=size*(.45+vr()*vr()*1.3);
+    m.scale.set(sz,sz,sz);m.position.set(x+(vr()-.5)*size,y,z+(vr()-.5)*size);m.castShadow=true;world.add(m);
     const a=vr()*6.28,v=sp*(.4+vr()*.8);
-    debris.push({m,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:sp*(.8+vr()*1.2),rx:(vr()-.5)*14,rz:(vr()-.5)*14,life:2.5+vr()*2,sz});
+    debris.push({m,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:sp*(.8+vr()*1.2),rx:(vr()-.5)*18,rz:(vr()-.5)*18,life:3.5+vr()*3,sz,hot:sz>1.6&&vr()<.34?.6+vr()*.5:0});
   }
 }
 function updDebris(dt){
@@ -218,6 +223,8 @@ function updDebris(dt){
     const gy=hAt(m.position.x,m.position.z)+d.sz*.3;
     if(m.position.y<gy){m.position.y=gy;d.vy=d.vy<-40?-d.vy*.3:0;d.vx*=.6;d.vz*=.6;d.rx*=.5;d.rz*=.5}
     m.rotation.x+=d.rx*dt;m.rotation.z+=d.rz*dt;d.life-=dt;
+    /* some pieces burn and draw a trail of smoke behind them */
+    if(d.hot>0&&fxOn()){d.hot-=dt;if(vr()<dt*34)fxSmoke(m.position.x,m.position.y,m.position.z,d.sz*.45,.8+vr()*.5,.16,.55,{vx:0,vz:0,vy:5,s1:d.sz*1.7+1.5});if(d.vy>-160)fxNow.push(fxGlow(m.position.x,m.position.y,m.position.z,d.sz*.8+.6,[1,.45,.12],1.5*Math.min(1,d.hot*2.5)))}
     if(d.life<0){m.scale.multiplyScalar(.9);if(m.scale.x<.3){world.remove(m);debris.splice(i,1)}}
   }
 }
@@ -253,10 +260,10 @@ function startDeath(r){
     if(UDEF[e.type].armor!=='inf'){d.veh=true;d.pit=r.pit||0;const R=UDEF[e.type].r;
       if(!e.air)groundBurn(e.x,e.y,R*2.8,.6);
       if(r.turret){const t=r.turret;entGroup.attach(t);d.tur={m:t,vx:(vr()-.5)*40,vz:(vr()-.5)*40,vy:115+vr()*50,sp:(vr()-.5)*10}}
-      spawnDebris(e.x,d.y0+R*.7,e.y,7,110,R*.42,[MT.char,MT.steel,TD[sides[e.side].col]]);
+      spawnDebris(e.x,d.y0+R*.7,e.y,10,118,R*.34,[MT.char,MT.char,burnt(MT.steel),burnt(TD[sides[e.side].col]||MT.gun)]);
     }else spawnDebris(e.x,d.y0+3,e.y,3,50,1.3,[MT.char,MT.skin]);
   }else{
-    spawnDebris(e.x,d.y0+20,e.y,8+e.w*e.h,170,5,[burnt(MT.plate2),burnt(MT.steel),MT.char,burnt(TD[sides[e.side].col]||MT.gun)]);
+    spawnDebris(e.x,d.y0+20,e.y,12+e.w*e.h*2,170,5.2,[burnt(MT.plate2),burnt(MT.steel),MT.char,burnt(TD[sides[e.side].col]||MT.gun)]);
   }
   dying.push(d);
 }
@@ -438,9 +445,10 @@ function syncProj(){
     if(p.loft){/* vertical launch: climbs almost straight up, then dives onto the target */
       const e=pr*pr*(3-2*pr);x=p.x0+(p.x-p.x0)*e;z=p.y0+(p.y-p.y0)*e;h+=Math.sin(Math.PI*Math.min(1,pr*1.15))*(55+p.d0*.3)}
     const y=h+gH(x,z);
-    if(U.px!==undefined){_dir.set(x-U.px,y-U.py,z-U.pz);if(_dir.lengthSq()>.01)m.quaternion.setFromUnitVectors(_X,_dir.normalize())}
+    if(U.px!==undefined)_dir.set(x-U.px,y-U.py,z-U.pz);else _dir.set((t?t.x:x+1)-x,0,(t?t.y:z)-z);
+    if(_dir.lengthSq()>.01){U.d=_dir.normalize().clone();m.quaternion.setFromUnitVectors(_X,U.d)}
     U.px=x;U.py=y;U.pz=z;m.position.set(x,y,z);
-    if(fxOn()){if(vis[ti(p.x,p.y)]===2)fxShot(U,L,x,y,z,p.col)}
+    if(fxOn()){m.visible=!L.warm;if(U.d&&vis[ti(p.x,p.y)]===2)fxShot(U,L,x,y,z,p.col,U.d)}
     else if(fdt>0&&fxs.length<500){p.n=(p.n||0)+1;
       if(L.trail&&p.n%3===0&&vr()<(L.trail===true?1:L.trail*1.5))fxs.push({t:'trail',x,y:z,hy:y,age:0,life:L.trail===true?.9:.5,r:L.trail===true?4.4:2.4});
       if(L.flame)fxs.push({t:'flame',x,y:z,hy:y,age:0,life:.06,r:3});
@@ -458,7 +466,7 @@ function projVolley(p){
     if(s){const z=sqMuzzle(p.src,s);U.ox=z.x-p.x0;U.oz=z.z-p.y0;U.oh=z.y-gH(p.x0,p.y0)-p.h0}
     if(tq&&tq.sq&&tq.men.length){const v=tq.men[(vr()*tq.men.length)|0];U.ex=v.x-t.x;U.ez=v.z-t.y}else if(i){const w=t.k==='b'?t.w*9:6;U.ex=vr1()*w;U.ez=vr1()*w}
     world.add(m);return m})}
-/* energy beams: an outer coloured shaft and a white core, faded out over their short life */
+/* energy beams without the effects of fx.js (Low graphics on old machines): an outer coloured shaft and a white core */
 const beamPool=[];const beamGeo=new THREE.CylinderGeometry(1,1,1,16,1,true),_Y=new THREE.Vector3(0,1,0);
 const beamVS=`varying vec3 vN,vV,vA;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vA=normalize((modelViewMatrix*vec4(0.,1.,0.,0.)).xyz);vV=-p.xyz;gl_Position=projectionMatrix*p;}`,
   beamFS=`uniform vec3 uC;uniform float uA,uH;varying vec3 vN,vV,vA;void main(){vec3 v=normalize(vV);float s=dot(vA,v),f=clamp(abs(dot(normalize(vN),v))/max(.05,sqrt(1.-s*s)),0.,1.);
@@ -474,7 +482,9 @@ function syncFx(){
   for(const f of fxs){
     if(f.age<0)continue;const k=f.age/f.life;
     if(f.t==='beam'){if(vis[ti(f.x,f.y)]!==2&&vis[ti(f.x1,f.y1)]!==2)continue;
-      const q=f.src&&ents.get(f.src.id),s=q&&q.sq&&q.men[0]?f.m0||(f.m0=sqMuzzle(f.src,q.men[0])):null,bm=getBeam(bi++),x0=s?s.x:f.x,z0=s?s.z:f.y,y0=s?s.y:gH(f.x,f.y)+f.h,y1=gH(f.x1,f.y1)+f.h1;_dir.set(f.x1-x0,y1-y0,f.y1-z0);const L=_dir.length();
+      const q=f.src&&ents.get(f.src.id),s=q&&q.sq&&q.men[0]?f.m0||(f.m0=sqMuzzle(f.src,q.men[0])):null,x0=s?s.x:f.x,z0=s?s.z:f.y,y0=s?s.y:gH(f.x,f.y)+f.h,y1=gH(f.x1,f.y1)+f.h1;
+      if(own){if(f.sd===undefined)f.sd=vr();fxBeam(x0,y0,z0,f.x1,y1,f.y1,f.w*3.1*(1+.5*Math.exp(-k*9))*(1-k*.45),fxCol(f.col),(1-k*k)*(k<.12?1.5:1),f.sd);continue}
+      const bm=getBeam(bi++);_dir.set(f.x1-x0,y1-y0,f.y1-z0);const L=_dir.length();
       bm.visible=true;bm.position.set((x0+f.x1)/2,(y0+y1)/2,(z0+f.y1)/2);bm.quaternion.setFromUnitVectors(_Y,_dir.normalize());
       const w=f.w*2.3*(1-k*.5),U=bm.material.uniforms;bm.scale.set(w,L,w);U.uC.value.set(f.col);U.uA.value=1-k*k;U.uH.value=postHDR?1.7:.55;continue}
     if(f.t==='ping'){
@@ -719,7 +729,7 @@ function shadowTick(){const sm=renderer.shadowMap;if(sm.autoUpdate)sm.autoUpdate
 function draw(){
   if(!renderer)return;
   if(!world){renderScene();return}
-  updWeather(state==='menu'?Math.min(.05,fdt||.016):fdt);CFX.uCfT.value+=fdt;if(waterAnim)WTU.uWTime.value+=fdt;
+  updWeather(state==='menu'?Math.min(.05,fdt||.016):fdt);CFX.uCfT.value+=fdt;{const c=CFX.uCfCl.value;c.x-=fdt*.0075;c.y+=fdt*.0034}if(waterAnim)WTU.uWTime.value+=fdt;
   if(state==='menu'){yaw+=fdt*.05;updateCamera();syncEntities();cullTick();shadowTick();reflectTick();renderScene();ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);return}
   updateCamera();syncEntities();syncProj();syncFx();syncSel();syncRange();syncGhost();
   cvs.style.cursor=place?'copy':mode==='amove'?'crosshair':mode==='repair'||mode==='sell'?'pointer':'default';
