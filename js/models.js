@@ -1027,7 +1027,7 @@ function build3D(){
   groundNeed(curMap);groundUse(curMap,true);scnMiss=!scnReady(curMap);if(scnMiss)scnNeed(curMap);
   const ground=new THREE.Mesh(terrainGeo(),groundMat(1));ground.receiveShadow=true;world.add(ground);
   outPlane=new THREE.Mesh(new THREE.PlaneGeometry(WW*9,WH*9),new THREE.MeshBasicMaterial({color:curMap.sky}));
-  outPlane.rotation.x=-Math.PI/2;outPlane.position.set(WW/2,-60,WH/2);world.add(outPlane);buildOutland();
+  outPlane.rotation.x=-Math.PI/2;outPlane.position.set(WW/2,CHW?-260:-60,WH/2);world.add(outPlane);buildOutland();
   buildDecals();buildRocks();buildCrystals();buildDetail();buildTrees();buildRuins();buildWater();buildBridges();buildWrecks();applyBiome();buildWeather();
   entGroup=new THREE.Group();world.add(entGroup);
   ghost=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x5fd68a,transparent:true,opacity:.35,depthWrite:false}));

@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 /* browser game first: touch-specific hints and fullscreen only on phones and tablets */
 const TOUCH=matchMedia('(hover:none) and (pointer:coarse)').matches;
 /* desktop layout: a mouse and a monitor-sized window (set in resize) */
-let DESK=false;const ZMIN=240,zMax=()=>DESK?1350:900,zDef=()=>DESK?760:520;
+let DESK=false;const ZMIN=240,zMax=()=>DESK?1350:900,zDef=()=>DESK?640:500;
 if(TOUCH)document.body.classList.add('touch');
 const T=32;
 /* map size is per map (112 or 84 tiles square); set by setMapSize before a world is generated */
@@ -50,7 +50,7 @@ const MAPS=[
    mm:['#a28a5c','#5c4a36','#2f8a86','#4d5f30','#7d7466','#8a7a5c','#6a5034'],swatch:['#cfae74','#4d5f30','#2f8a86']},
   {key:'crater',dry:1,short:'Crater',name:'Crater Rim',tag:'Central mesa over a chasm',ga:[150,96,64],gb:[176,122,84],dirt:[128,84,58],moss:[118,90,62],grav:[112,86,72],floor:[102,72,52],mud:[40,30,26],
    road:'rgba(82,62,50,.8)',edge:'rgba(50,36,28,.45)',blade:[150,112,72],blades:1600,rock:[.54,.34,.24],ridgeH:14,cliff:[100,58,40],ruins:7,
-   water:0x1a1412,waterOp:.97,ice:false,tree:'dead',tuft:[[.55,.41,.27],[.1,.08,.05]],sky:0x150c08,hemi:[0xffdcc0,0x5a3a28,.85],sun:[0xffd4a8,1.05],fogT:[1.06,.98,.9,.44],
+   water:0x1a1412,waterOp:.97,chasm:true,ice:false,tree:'dead',tuft:[[.55,.41,.27],[.1,.08,.05]],sky:0x150c08,hemi:[0xffdcc0,0x5a3a28,.85],sun:[0xffd4a8,1.05],fogT:[1.06,.98,.9,.44],
    mm:['#94603f','#4e3426','#1c1614','#5b4632','#7a6a5e','#8a7a60','#5a3826'],swatch:['#b07a52','#1c1614','#4e3426']},
   {key:'lake',short:'Lake',name:'Sapphire Lake',tag:'Island lake, river bridges',ga:[96,104,58],gb:[126,120,74],dirt:[128,108,76],moss:[66,80,44],grav:[106,100,88],floor:[48,58,34],mud:[64,66,52],
    road:'rgba(116,100,74,.85)',edge:'rgba(60,50,35,.5)',blade:[112,128,62],blades:8000,rock:[.42,.38,.32],ruins:5,

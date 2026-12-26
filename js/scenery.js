@@ -59,7 +59,7 @@ function stoneMat(A,lip){
   if(cov>.01)cc=cfLand(vCfW.xz,n1.rgb)*(.80+n2.r*.35);
 #endif
   aB=mix(aB,cc,cov);
-  aB=mix(aB,uCfDirt*(.62+n2.g*.6),(1.-smoothstep(-1.,8.,vHg+(n1.r-.5)*7.))*.62);aB*=1.-uCfWet*.34;aRg=mix(aRg,.32,uCfWet*.7);}
+  aB=mix(aB,uCfDirt*(.62+n2.g*.6),(1.-smoothstep(-1.,8.,vHg+(n1.r-.5)*7.))*.62);aB*=(1.-uCfWet*.34)*mix(1.,.08,smoothstep(-8.,-72.,vCfW.y));aRg=mix(aRg,.32,uCfWet*.7);}
  diffuseColor.rgb*=aB;`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg;')
       .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')};
@@ -78,9 +78,9 @@ function artParts(key,by,o){const A=ART.m[key];if(!A)return false;const m=artMat
 function artBridges(){
   if(!ART.m.p_bridge)return false;const by={seg:[],low:[],post:[],pier:[],end:[]},E=new THREE.Euler(0,0,0,'YZX'),mt=(p,yaw,pit,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(...p),new THREE.Quaternion().setFromEuler(E.set(0,yaw,pit)),new THREE.Vector3(sx,sy,sz));
   for(const b of BRIDGES){const yaw=-Math.atan2(b.dz,b.dx),n=Math.max(4,Math.round(b.len/32)),l=b.len/n,w=b.w/72,P=t=>[b.ax+b.dx*b.len*t,b.yAt(t),b.az+b.dz*b.len*t],k0=n>6?2:1;
-    for(let i=0;i<n;i++){const a=P(i/n),c=P((i+1)/n),pit=Math.atan2(c[1]-a[1],l),L=Math.hypot(l,c[1]-a[1])+.3,mid=i>=k0&&i<n-k0;by[mid?'seg':'low'].push({m:mt([(a[0]+c[0])/2,(a[1]+c[1])/2+.06,(a[2]+c[2])/2],yaw,pit,L/32,1,w)});
+    for(let i=0;i<n;i++){const a=P(i/n),c=P((i+1)/n),pit=Math.atan2(c[1]-a[1],l),L=Math.hypot(l,c[1]-a[1])+.3,mid=i>=k0&&i<n-k0;by[mid?'seg':'low'].push({m:mt([(a[0]+c[0])/2,(a[1]+c[1])/2+.06,(a[2]+c[2])/2],yaw+(i&1)*Math.PI,i&1?-pit:pit,L/32,1,w)});
       if(i===k0-1)by.post.push({m:mt([a[0]+b.dx*l*.5,(a[1]+c[1])/2,a[2]+b.dz*l*.5],yaw,pit,l*.5/16,1,w)});if(i===n-k0)by.post.push({m:mt([a[0]+b.dx*l*.5,(a[1]+c[1])/2,a[2]+b.dz*l*.5],yaw+Math.PI,-pit,l*.5/16,1,w)});
-      if(i>=k0&&i<=n-k0&&((i-k0)%2===0||i===n-k0))by.pier.push({m:mt(a,yaw,0,1,1,w)})}
+      if(i>=k0&&i<=n-k0&&((i-k0)%2===0||i===n-k0))by.pier.push({m:mt(a,yaw,0,1,curMap.chasm?3.4:1,w)})}
     by.end.push({m:mt(P(0),yaw,0,1,1,w)});by.end.push({m:mt(P(1),yaw+Math.PI,0,1,1,w)})}
   return artParts('p_bridge',by)}
 /* ---- loading ---- */
@@ -105,6 +105,9 @@ function buildRocks(){
     for(let i=0;i<n;i++){let a=a0+i/n*6.2832,w=1;const h=26/R0,l=wall(a-h),q=wall(a+h);if(!wall(a)&&!(l&&q))continue;if(!l&&!q)w=.5;else if(!l){a+=h*.42;w=.66}else if(!q){a-=h*.42;w=.66}
       const c=Math.cos(a),s=Math.sin(a),top=hAt(cx*T+c*(R0-20),cy*T+s*(R0-20)),bot=hAt(cx*T+c*(R0+14),cy*T+s*(R0+14)),hh=top-bot;if(hh<4)continue;
       const lo=hh<21,u=(sr()-.5)*2;add(C,srPick(lo?['l1','l2']:['h1','h2','h3']),scAt(cx*T+c*(R0+u),bot,cy*T+s*(R0+u),-a+(sr()-.5)*.07,.96+sr()*.12,hh/(lo?17:30),w*(.99+sr()*.08)),.92,1.08)}}
+  /* a chasm: the same walls, stretched, hang from its edge into the dark */
+  if(CHW){const seen=[];for(let j=2;j<MH*4-2;j++)for(let i=2;i<MW*4-2;i++){const x=(i+sr())*8,z=(j+sr())*8,w=chasmW(x,z);if(w<.42||w>.49||seen.some(q=>Math.abs(q[0]-x)<36&&Math.hypot(q[0]-x,q[1]-z)<36))continue;const [gx,gz,l]=chasmG(x,z);if(l<.12)continue;seen.push([x,z]);
+    const y=hAt(x,z)-(BRIDGES.length&&deckAt(x,z)>-1e8?4:-.4),D=y+CH_D-6;add(C,srPick(['h1','h2','h3']),scAt(x,y-D,z,-Math.atan2(gz,gx)+(sr()-.5)*.16,1.05+sr()*.2,D/30,.92+sr()*.16),.92,1.08)}}
   /* tiles of a cliff ring that lie away from the plateau edge still need something in the way */
   for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(ter[y*MW+x]===6&&!HILLS.some(h=>Math.abs(Math.hypot(x+.5-h[0],y+.5-h[1])-h[2]-.2)<1)){const X=(x+.5)*T,Z=(y+.5)*T;add(R,srPick(['r1','r2','r3']),scAt(X,lowG(X,Z,10)-1.5,Z,sr()*6.28,1.05))}
   /* boulders in the country beyond */
@@ -142,7 +145,9 @@ function buildCrystals(){
   crysM=chunkInst(crystalGeo(),cm,list,{cast:true,cell:'auto'})}
 /* ---- ground cover. noMirror: small things left out of the water reflection; clearDetail (world.js) removes what a building covers ---- */
 let scat=[],noMirror=[];
-const roadAt=(x,z)=>{const W=MW*4,i=Math.max(0,Math.min(MH*4-1,(z/8)|0))*W+Math.max(0,Math.min(W-1,(x/8)|0));return ROAD_D?ROAD_D[i]:1e3};
+/* on a bridge or the slab where it begins */
+const onDeck=(x,z)=>BRIDGES.some(b=>{const px=x-b.ax,pz=z-b.az,t=px*b.dx+pz*b.dz;return t>-20&&t<b.len+20&&Math.abs(px*b.dz-pz*b.dx)<b.hw+6});
+const roadAt=(x,z)=>{if(onDeck(x,z))return 0;const W=MW*4,i=Math.max(0,Math.min(MH*4-1,(z/8)|0))*W+Math.max(0,Math.min(W-1,(x/8)|0));return ROAD_D?ROAD_D[i]:1e3};
 function buildDetail(){
   detTile=[];scat=[];noMirror=[];detM=null;srSeed(9203+MW);const M=curMap,S=scnMap(M),AR=MW*MH/4096,lite=GFX==='low'||TOUCH?.45:1,free=i=>!(ter[i]||cry[i]>0||occ[i]);
   /* grass, thicker in patches and near trees */

@@ -260,7 +260,7 @@ def p_lamp():
 
 def p_bridge():
     """road bridge in pieces, laid along x, 72 wide, road surface at 0. seg: 32 long, with the steel side truss of the middle stretch; low: the same without truss; post: slanted truss end, reaching along +x; pier: hangs down to -26; end: abutment, x = 0 is the last joint, reaching to -16"""
-    a = Art('p_bridge', 1536, ex=.6, zdust=2.5); a.fac = 'n'; L = 32.
+    a = Art('p_bridge', 1536, ex=.6, zdust=.01); a.fac = 'n'; L = 32.
     def deck():
         a.box(L, 50.4, 1.4, (0, 0, -1.4), 'asph', dens=1.3); a.box(.9, 50, .16, (-15.55, 0, -.02), 'steel'); a.box(.9, 50, .16, (15.55, 0, -.02), 'steel')
         for x in (-8, 8): a.stripe(8, .85, (x, 0, .02), mat='yellow'); a.box(1.3, 1., .3, (x + 8 - 16 * (x > 0) - 8 * 0, 0, 0), 'dark', ch=.1)
@@ -272,7 +272,6 @@ def p_bridge():
             a.box(L, 1.1, 6.4, (0, 27.5, -8.6), 'girder'); a.box(L, 4.2, .8, (0, 27.5, -9.2), 'girder', ch=.1); a.box(L, 4.2, .6, (0, 27.5, -2.9), 'girder'); [a.box(.5, 3.6, 5.4, (x, 27.5, -8.2), 'girder') for x in (-12, -4, 4, 12)]
             a.boltline((-15, 25.7, -8.3), (15, 25.7, -8.3), 14, r=.22)
         a.box(L, 2, 5, (0, 0, -7), 'girder'); [a.box(1.2, 52, 3.4, (x, 0, -6), 'girder') for x in (-8, 8)]
-        for x, y, w, l in ((-4, 13, 7, 9), (6, -11, 9, 6)): a.box(w, l, .05, (x, y, 0), 'conc2', ch=.0)
         a.soot((-6, -10, 0), 9, .35); a.soot((9, 12, 0), 7, .3)
     def beam(p, q, w, h, m='girder'):
         p, q = Vector(p), Vector(q); d = q - p; a.box(d.length, w, h, ((p.x + q.x) / 2, p.y, (p.z + q.z) / 2 - h / 2 * math.cos(math.atan2(d.z, d.x))), m, ch=.12, rot=(0, -math.degrees(math.atan2(d.z, d.x)), 0))
@@ -280,7 +279,7 @@ def p_bridge():
     with a.part('seg', 0, 0, 0):
         deck()
         with a.sym():
-            a.box(L, 2.2, 1.9, (0, 30.8, H - 1.9), 'girder', ch=.2); a.box(L, 2.8, .4, (0, 30.8, H), 'girder', ch=.1); a.box(L, 1.8, 1.6, (0, 30.8, 1.1), 'girder', ch=.15); a.box(1.7, 1.9, H - 2, (-15.1, 30.8, 1.2), 'girder', ch=.15); a.box(1.4, 1.6, H - 2, (.0, 30.8, 1.2), 'girder', ch=.12)
+            a.box(L, 2.2, 1.9, (0, 30.8, H - 1.9), 'girder', ch=.2); a.box(L, 2.8, .4, (0, 30.8, H), 'girder', ch=.1); a.box(L, 1.8, 1.6, (0, 30.8, 1.1), 'girder', ch=.15); a.box(1.2, 1.9, H - 2, (-15.4, 30.8, 1.2), 'girder', ch=.15); a.box(1.2, 1.9, H - 2, (15.4, 30.8, 1.2), 'girder', ch=.15); a.box(1.4, 1.6, H - 2, (.0, 30.8, 1.2), 'girder', ch=.12)
             beam((-15, 30.8, H - 1.6), (0, 30.8, 1.8), 1.2, 1.5); beam((0, 30.8, 1.8), (16, 30.8, H - 1.6), 1.2, 1.5); [a.prism([(-3.2, -1.6), (3.2, -1.6), (3.2, .2), (1.6, 2.2), (-1.6, 2.2), (-3.2, .2)], .5, (x, 29.6, z), mat='girder', rot=(0, r, 0)) for x, z, r in ((0, 2.4, 0), (-13, H - 1.4, 180), (15, H - 1.4, 180))]; a.boltrect(5, 2.4, (0, 29.3, 2.9), 5, 2, r=.2) if False else None
         a.lamp(.5, (-15.1, -30.8, H + .6), mat='glowO', body='dark'); a.lamp(.5, (-15.1, 30.8, H + .6), mat='glowO', body='dark')
     with a.part('low', 0, 110, 0): deck()

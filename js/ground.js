@@ -18,7 +18,7 @@ const GMAPS={
   sea:{a:['sand',.95,.88,.78,.94],b:['sand',.86,.78,.68,.94],c:['crack',.98,.90,.80,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.84,.93],m:['dirt',.95,.90,.80,.9],f:['dry',1,.95,.82,.95],k:['rock',1.25,1.05,.82,.95]},
   frost:{a:['snow',.90,.92,.95,.82],b:['dirt',.98,1.12,1.36,.92],c:['dry',.84,.92,1.12,.95],mix:[.80,.80],g:['gravel',.96,1.02,1.10,.9],m:['gravel',.92,1.02,1.14,.8],f:['snow',.84,.87,.92,.85],k:['rock',.90,.95,1.02,.93]},
   canyon:{a:['dirt',1.05,.90,.79,.95],b:['crack',.86,.77,.69,.95],c:['gravel',.98,.84,.75,.94],mix:[.54,.60],g:['gravel',1.02,.81,.69,.94],m:['dirt',.92,.72,.58,.92],f:['dry',.98,.86,.68,.95],k:['rock',1.14,.91,.77,.95]},
-  crater:{a:['dirt',1.02,.80,.68,.95],b:['crack',.80,.66,.57,.95],c:['gravel',.94,.75,.66,.94],mix:[.50,.62],g:['gravel',1.02,.74,.62,.94],m:['dirt',.62,.46,.38,.95],f:['dirt',.95,.72,.55,.95],k:['rock',1.18,.80,.62,.95]},
+  crater:{a:['dirt',1.02,.80,.68,.95],b:['crack',.80,.66,.57,.95],c:['gravel',.94,.75,.66,.94],mix:[.50,.62],g:['gravel',1.02,.74,.62,.94],m:['gravel',.94,.75,.66,.94],f:['dirt',.95,.76,.62,.95],k:['rock',1.18,.80,.62,.95]},
   oasis:{a:['sand',.94,.89,.79,.94],b:['dry',1.12,1.05,.82,.95],c:['crack',1.02,.95,.84,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.82,.93],m:['mud',1.35,1.25,1.0,.75],f:['grass',1.05,1.0,.78,.95],k:['rock',1.26,1.06,.82,.95]}
 };
 const G_DIM=.74;
@@ -28,7 +28,7 @@ const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p
 const groundSet=M=>{const D=GMAPS[M.key]||GMAPS.valley,tn=G_TONE[M.key]||{};return G_SLOT.map(k=>{const d=D[k]||G_ALL[k],t=tn[k]||[1,1,1];return {n:d[0],t:[d[1]*t[0]*G_DIM,d[2]*t[1]*G_DIM,d[3]*t[2]*G_DIM,d[4]]}})};
 const G2=()=>!!renderer&&renderer.capabilities.isWebGL2;
 /* ---- the two texture arrays: colour + height, and slope ---- */
-const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0}};
+const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0},uGCh:{value:0}};
 /* finished sets of textures by map: the one in use and at most one being prepared for the next match */
 const GR={sets:new Map(),flat:null};
 const gArr=(d,w,h,n,rg)=>{const t=new THREE.DataTexture2DArray(d,w,h,n);t.format=rg?THREE.RGFormat:THREE.RGBAFormat;if(rg)t.internalFormat='RG8';t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;
@@ -60,7 +60,7 @@ function groundNeed(M){
 function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),key=gKey(M),S=GR.sets.get(key),fk=names.join();
   if(S&&S.c){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}
   if(only)for(const [k,s] of GR.sets)if(k!==key&&(s.c||s.bad)){if(s.c){s.c.dispose();s.n.dispose()}GR.sets.delete(k)}
-  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?1:0}
+  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?1:0;GU.uGCh.value=M.chasm?1:0}
 /* ---- where things lie: painted once per map from the tiles ---- */
 const gRound=(x,z,p,r)=>{const cx=(p[0]+p[2])/2*T,cz=(p[1]+p[3])/2*T,qx=Math.abs(x-cx)-(p[2]-p[0])/2*T+r,qz=Math.abs(z-cz)-(p[3]-p[1])/2*T+r;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r};
 let ROADS=[],ROAD_D=null;
@@ -73,7 +73,7 @@ function roadLines(){
   return L}
 function renderTerrain(){
   const M=curMap,K=4,W=MW*K,H=MH*K,N=W*H,S1=new Uint8Array(N*4),S2=new Uint8Array(N*4),RD=new Uint8Array(N*4),sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
-  PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
+  chasmInit();PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
   const mask=f=>{const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=+f((y/K|0)*MW+(x/K|0));return a};
   const blur=(a,r,n)=>{const b=new Float32Array(N);for(let k=0;k<n;k++){
     for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=a[o+Math.max(0,Math.min(W-1,x))];for(let x=0;x<W;x++){b[o+x]=s/(2*r+1);s+=a[o+Math.min(W-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
@@ -100,7 +100,13 @@ function renderTerrain(){
 /* true where the edge of plateau h is a cliff in direction a, false at its ramps */
 function hillWall(h,a){const c=Math.cos(a),s=Math.sin(a);for(const q of [.15,.5,-.2]){const t=ter[Math.max(0,Math.min(MH-1,Math.floor(h[1]+s*(h[2]+q))))*MW+Math.max(0,Math.min(MW-1,Math.floor(h[0]+c*(h[2]+q))))];if(t===6||t===1)return true}return false}
 /* the ground as drawn: a plateau ends in a sheer drop at its cliffs, where the simulation has a slope that nobody can enter */
-function cH(x,z){for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(d>R-20&&d<R+14&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-20:R+14)/d;return hAt(h[0]*T+dx*q,h[1]*T+dz*q)}}return hAt(x,z)}
+function cH(x,z){for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(d>R-20&&d<R+14&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-20:R+14)/d;return hAt(h[0]*T+dx*q,h[1]*T+dz*q)}}
+  if(CHW){const w=chasmW(x,z);if(w>.45){const [gx,gz]=chasmG(x,z),d=(w-.45)*64+2,y=hAt(x-gx*d,z-gz*d);return y-(y+CH_D)*Math.pow(Math.min(1,(w-.45)/.25),.7)}}return hAt(x,z)}
+/* a chasm (maps with chasm:true): share of chasm tiles around every tile corner, the direction it lies in, and its depth as drawn */
+let CHW=null;const CH_D=86;
+function chasmInit(){CHW=null;if(!curMap.chasm)return;CHW=new Float32Array((MW+1)*(MH+1));for(let j=0;j<=MH;j++)for(let i=0;i<=MW;i++){let w=0;for(const [a,b] of [[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const t=ter[Math.max(0,Math.min(MH-1,b))*MW+Math.max(0,Math.min(MW-1,a))];if(t===2||t===5)w+=.25}CHW[j*(MW+1)+i]=w}}
+function chasmW(x,z){const fx=Math.max(0,Math.min(MW-.001,x/T)),fz=Math.max(0,Math.min(MH-.001,z/T)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,W=MW+1,q=(p,r)=>CHW[(j+r)*W+i+p];return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b}
+function chasmG(x,z){const gx=chasmW(x+14,z)-chasmW(x-14,z),gz=chasmW(x,z+14)-chasmW(x,z-14),l=Math.hypot(gx,gz)||1;return [gx/l,gz/l,l]}
 /* height of the ground as drawn (the mesh is made of flat triangles between points 16 units apart) */
 function mH(x,z){x=Math.max(0,Math.min(WW-.01,x))/16;z=Math.max(0,Math.min(WH-.01,z))/16;const i=x|0,j=z|0,f=x-i,g=z-j,h=(a,b)=>cH((i+a)*16,(j+b)*16),b=h(0,1),d=h(1,0);if(f+g<=1){const a=h(0,0);return a+(d-a)*f+(b-a)*g}const c=h(1,1);return c+(b-c)*(1-f)+(d-c)*(1-g)}
 /* the noise texture, read on the main thread */
@@ -120,7 +126,7 @@ const groundPad=e=>gPut(e.tx*2,e.ty*2,(e.tx+e.w)*2,(e.ty+e.h)*2,1,()=>255);
 const groundBurn=(x,z,r,a)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,2,(i,j,o)=>Math.max(o,a*255*Math.min(1,1.6*(1-Math.hypot(i+.5-X,j+.5-Y)/q))))};
 /* ---- the shader ---- */
 const G_PARS=`precision highp sampler2DArray;
-uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn;varying vec3 vGN;
+uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh;varying vec3 vGN;
 vec3 gC,gB,gE;float gH,gR;
 float gMix(float w,float hn){return smoothstep(-.28,.28,w*2.-1.+(hn-gH)*.72);}
 /* lay one more ground over what is there: its high parts come through first */
@@ -158,7 +164,7 @@ const G_MAIN=`
  {float b=smoothstep(.12,.85,tb.b*(.55+nC.r*.5+nB.b*.35));gC*=mix(vec3(1.),vec3(.20,.185,.17)*(.7+nC.g*.7),b*.93);gR=mix(gR,.98,b);gE*=1.-b;}
  gC*=1.+(nA.r-.5)*.30+(nB.g-.5)*.24;gC*=mix(vec3(1.05,1.,.92),vec3(.95,1.,1.05),nB.r);gC*=1.-s2.b*.26;gC*=.80+.32*smoothstep(.05,.62,gH);
  {float fl=smoothstep(.965,.995,gn.y);cfPud=uCfWet*fl*smoothstep(.52,.62,nB.g*.55+nA.g*.25+(1.-gH)*.24);
-  float bank=uGIn*smoothstep(1.2,-1.6,vCfW.y+(nB.g-.5)*2.)*step(.02,s1.b);cfSub=uGIn*step(vCfW.y,-2.6);cfWt=max(uCfWet*(.55+cfPud*.45),bank*.8);gC*=1.-cfWt*.48;
+  float bank=uGIn*(1.-uGCh)*smoothstep(1.2,-1.6,vCfW.y+(nB.g-.5)*2.)*step(.02,s1.b);cfSub=uGIn*(1.-uGCh)*step(vCfW.y,-2.6);gC*=mix(1.,.07,uGCh*smoothstep(-8.,-72.,vCfW.y));cfWt=max(uCfWet*(.55+cfPud*.45),bank*.8);gC*=1.-cfWt*.48;
   cfRgh=mix(clamp(gR+(gH-.5)*-.16+(nB.r-.5)*.1,.35,1.),mix(.42,.07,cfPud),cfWt);}
  diffuseColor.rgb=gC;`;
 function groundCompile(inside){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,GU);sh.uniforms.uGIn={value:inside};

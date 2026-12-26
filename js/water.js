@@ -59,7 +59,7 @@ function waterMat(M){
   return m;
 }
 function buildWater(){
-  waterTex=null;waterMesh=null;waterBoxes=[];if(shoreTex){shoreTex.dispose();shoreTex=null}if(!ter.some(t=>t===2))return;const M=curMap;
+  waterTex=null;waterMesh=null;waterBoxes=[];if(shoreTex){shoreTex.dispose();shoreTex=null}const M=curMap;waterAnim=false;if(M.chasm||!ter.some(t=>t===2))return;
   /* depth map: how far the river bed sits below the water line (shallows are lighter and see-through, foam at the shore) */
   const R=TOUCH?256:512,c=document.createElement('canvas');c.width=c.height=R;const x=c.getContext('2d'),img=x.createImageData(R,R);
   for(let j=0;j<R;j++)for(let i=0;i<R;i++){const d=Math.max(0,Math.min(1,(WATER_Y-hAt((i+.5)/R*WW,(j+.5)/R*WH))/9)),o=(j*R+i)*4;img.data[o]=img.data[o+1]=img.data[o+2]=d*255;img.data[o+3]=255}

@@ -47,7 +47,7 @@ const FogShader={
       vec3 p0=uCam+dir*clamp((uTop-uCam.y)/dir.y,0.,1.),st=(p1-p0)/8.;float len=length(st),j=ign(gl_FragCoord.xy+3.7),T=1.;vec3 L=vec3(0.);
       for(int i=0;i<8;i++){vec3 p=p0+st*(float(i)+j);
         float n=texture2D(uNz,p.xz/1150.+vec2(uT*.006,uT*.0025)).r*.65+texture2D(uNz,p.zx/370.+vec2(-uT*.011,uT*.008)+p.y*.0012).g*.35;
-        float dn=uDen/34.*exp(-max(p.y,-6.)/34.)*smoothstep(.22,.8,n)*2.,sh=1.;
+        float dn=uDen/34.*exp(-max(p.y,-6.)/34.)*smoothstep(.22,.8,n)*2.*smoothstep(-26.,-8.,p.y),sh=1.;
         if(uShOn>.5){vec4 q=uShM*vec4(p,1.);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.)sh=step(q.z-.0015,unpackRGBAToDepth(texture2D(tSh,q.xy)));}
         float a=1.-exp(-dn*len);L+=T*a*(uAmb+uSunC*sh);T*=1.-a;}
       /* fog of war stays readable: little mist over ground that is not in view */

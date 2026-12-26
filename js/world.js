@@ -15,7 +15,7 @@ function buildOutland(){
   const N=Math.round((WW+2*OEXT)/T);
   const geo=new THREE.PlaneGeometry(WW+2*OEXT,WH+2*OEXT,N,N);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
   const p=geo.attributes.position,uv=geo.attributes.uv;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),inside=x>1&&x<WW-1&&z>1&&z<WH-1;p.setY(i,inside?hAt(x,z)-10:outH(x,z));uv.setXY(i,uv.getX(i)*N/2,uv.getY(i)*N/2)}
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),inside=x>1&&x<WW-1&&z>1&&z<WH-1;p.setY(i,inside?(CHW?-CH_D-60:hAt(x,z)-10):outH(x,z));uv.setXY(i,uv.getX(i)*N/2,uv.getY(i)*N/2)}
   geo.computeVertexNormals();groundPlain(geo);
   const ground=new THREE.Mesh(geo,groundMat(0));ground.receiveShadow=true;world.add(ground);
 }
@@ -23,6 +23,7 @@ function terrainGeo(){
   const geo=new THREE.PlaneGeometry(WW,WH,MW*2,MH*2);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
   /* points close to the rim of a plateau move onto it, so that the ground drops sharply behind the cliff pieces */
   const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i);for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(Math.abs(d-R)<23&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-1:R+3)/d;x=h[0]*T+dx*q;z=h[1]*T+dz*q;break}}
+    if(CHW){let w=chasmW(x,z);if(w>.2&&w<.7){const q=w<.45?.44:.56;for(let k=0;k<3;k++){const [gx,gz,l]=chasmG(x,z),s=(q-w)*28/l;if(l<.1||Math.abs(s)>20)break;x+=gx*s;z+=gz*s;w=chasmW(x,z)}}}
     p.setXYZ(i,x,cH(x,z),z)}
   geo.computeVertexNormals();groundPlain(geo);return geo;
 }
