@@ -1,7 +1,6 @@
 node_modules/
 dist/
-# derived from the .blend sources / build output
-models/*.glb
+# build output
 models/*.png
 *.blend1
 .DS_Store
@@ -10,3 +9,4 @@ Thumbs.db
 server/node_modules/
 server/.wrangler/
 .wrangler/
+__pycache__/

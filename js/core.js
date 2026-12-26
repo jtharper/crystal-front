@@ -2,9 +2,16 @@
 const $=s=>document.querySelector(s);
 /* browser game first: touch-specific hints and fullscreen only on phones and tablets */
 const TOUCH=matchMedia('(hover:none) and (pointer:coarse)').matches;
-/* desktop layout: a mouse and a monitor-sized window (set in resize) */
-let DESK=false;const ZMIN=240,zMax=()=>DESK?1350:900,zDef=()=>DESK?760:520;
+/* desktop layout: any window with a mouse, unless it is as small as a phone. UIS and MIS enlarge the interface of a match and the
+   menus with the window, so that they cover the same share of a small laptop and of a 4K monitor (all three set in resize) */
+let DESK=false,UIS=1,MIS=1;
+/* the command sidebar is 300 interface pixels wide (--sw in style.css) */
+const sideW=()=>DESK?Math.round(300*UIS):0;
+/* camera distance: closest, farthest, at the start of a match. 325 shows about as much of the battlefield as Kane's Wrath does */
+const ZMIN=140,zMax=()=>DESK?950:760,zDef=()=>DESK?325:380;
 if(TOUCH)document.body.classList.add('touch');
+/* how hints call selecting and giving an order */
+const PRESS1=TOUCH?'Tap':'Click',PRESS2=TOUCH?'Tap':'Right-click';
 const T=32;
 /* map size is per map (112 or 84 tiles square); set by setMapSize before a world is generated */
 let MW=64, MH=64, WW=MW*T, WH=MH*T;
@@ -50,7 +57,7 @@ const MAPS=[
    mm:['#a28a5c','#5c4a36','#2f8a86','#4d5f30','#7d7466','#8a7a5c','#6a5034'],swatch:['#cfae74','#4d5f30','#2f8a86']},
   {key:'crater',dry:1,short:'Crater',name:'Crater Rim',tag:'Central mesa over a chasm',ga:[150,96,64],gb:[176,122,84],dirt:[128,84,58],moss:[118,90,62],grav:[112,86,72],floor:[102,72,52],mud:[40,30,26],
    road:'rgba(82,62,50,.8)',edge:'rgba(50,36,28,.45)',blade:[150,112,72],blades:1600,rock:[.54,.34,.24],ridgeH:14,cliff:[100,58,40],ruins:7,
-   water:0x1a1412,waterOp:.97,ice:false,tree:'dead',tuft:[[.55,.41,.27],[.1,.08,.05]],sky:0x150c08,hemi:[0xffdcc0,0x5a3a28,.85],sun:[0xffd4a8,1.05],fogT:[1.06,.98,.9,.44],
+   water:0x1a1412,waterOp:.97,chasm:true,ice:false,tree:'dead',tuft:[[.55,.41,.27],[.1,.08,.05]],sky:0x150c08,hemi:[0xffdcc0,0x5a3a28,.85],sun:[0xffd4a8,1.05],fogT:[1.06,.98,.9,.44],
    mm:['#94603f','#4e3426','#1c1614','#5b4632','#7a6a5e','#8a7a60','#5a3826'],swatch:['#b07a52','#1c1614','#4e3426']},
   {key:'lake',short:'Lake',name:'Sapphire Lake',tag:'Island lake, river bridges',ga:[96,104,58],gb:[126,120,74],dirt:[128,108,76],moss:[66,80,44],grav:[106,100,88],floor:[48,58,34],mud:[64,66,52],
    road:'rgba(116,100,74,.85)',edge:'rgba(60,50,35,.5)',blade:[112,128,62],blades:8000,rock:[.42,.38,.32],ruins:5,
@@ -120,25 +127,28 @@ const BDEF={
 };
 /* roles: gunmen beat infantry; rockets beat vehicles and buildings but barely scratch infantry;
    heavy units are slow and hit hard, light units are fast, cheap and fragile */
+/* Proportions follow Kane's Wrath: a rifleman reaches to the fenders of a tank, and four tanks in a row are as long as a Command Yard.
+   One world unit is about 0.36 m, a tile 11.5 m. sz: size of the unit compared with its model file, r: its radius in world units,
+   n: soldiers in a squad (all of them together are one unit for the game; they fall one by one as it loses health) */
 const UDEF={
-  rifle:{name:'Rifleman',cost:100,time:5,hp:100,speed:64,range:5,dmg:10,rof:.7,wt:'bullet',psp:900,vis:6,armor:'inf',r:6,turn:9},
-  rocket:{name:'Rocketeer',cost:250,time:8,hp:90,speed:54,range:6.5,dmg:30,rof:2,wt:'rocket',psp:330,vis:6,armor:'inf',r:6,turn:9},
-  gren:{name:'Grenadier',cost:300,time:8,hp:150,speed:44,range:5.5,dmg:38,rof:1.8,wt:'grenade',psp:300,vis:6,armor:'inf',r:6,turn:8},
-  sniper:{name:'Marksman',cost:400,time:10,hp:70,speed:56,range:10,dmg:70,rof:2.8,wt:'snipe',psp:1400,vis:10,armor:'inf',r:6,turn:9,req:['tech']},
-  eng:{name:'Engineer',cost:500,time:10,hp:80,speed:60,range:0,dmg:0,rof:1,wt:'bullet',psp:900,vis:6,armor:'inf',r:6,turn:9,eng:true},
-  rift:{name:'Rift Walker',cost:700,time:12,hp:150,speed:62,range:5,dmg:12,rof:.8,wt:'bullet',psp:900,vis:7,armor:'inf',r:6,turn:9,fac:2},
-  tank:{name:'Light Tank',cost:600,time:11,hp:340,speed:92,range:6,dmg:32,rof:1.3,wt:'cannon',psp:560,vis:7,armor:'veh',r:10,turn:6},
-  htank:{name:'Heavy Tank',cost:1500,time:20,hp:650,speed:40,range:7,dmg:84,rof:2.1,wt:'cannon',psp:520,vis:7,armor:'veh',r:13,turn:3,req:['tech']},
-  stank:{name:'Phantom Stealth Tank',cost:1000,time:14,hp:300,speed:90,range:6,dmg:36,rof:1.4,wt:'cannon',psp:520,vis:7,armor:'veh',r:10,turn:6,stealth:true,fac:1},
-  mlrs:{name:'Missile Carrier',cost:900,time:14,hp:220,speed:70,range:9,dmg:60,rof:3,wt:'rocket',psp:330,vis:8,armor:'veh',r:10,turn:5},
-  buggy:{name:'Raider Buggy',cost:400,time:7,hp:180,speed:128,range:5.5,dmg:8,rof:.35,wt:'bullet',psp:900,vis:8,armor:'veh',r:9,turn:7},
-  arty:{name:'Siege Artillery',cost:1000,time:16,hp:240,speed:42,range:11,dmg:80,rof:3.6,wt:'shell',psp:380,vis:7,armor:'veh',r:11,turn:3,req:['tech']},
-  harv:{name:'Harvester',cost:600,time:12,hp:320,speed:52,vis:5,armor:'veh',r:10,turn:5,cap:600},
-  mcv:{name:'Outpost Crawler',cost:1800,time:20,hp:700,speed:42,range:0,dmg:0,vis:8,armor:'veh',r:14,turn:2.6,deploy:'outpost'},
+  rifle:{name:'Rifleman',cost:100,time:5,hp:100,speed:46,range:5,dmg:10,rof:.7,wt:'bullet',psp:900,vis:6,armor:'inf',r:8,sz:.48,n:6,turn:9},
+  rocket:{name:'Rocketeer',cost:250,time:8,hp:90,speed:39,range:6.5,dmg:30,rof:2,wt:'rocket',psp:330,vis:6,armor:'inf',r:7,sz:.48,n:3,turn:9},
+  gren:{name:'Grenadier',cost:300,time:8,hp:150,speed:32,range:5.5,dmg:38,rof:1.8,wt:'grenade',psp:300,vis:6,armor:'inf',r:7.5,sz:.48,n:4,turn:8},
+  sniper:{name:'Marksman',cost:400,time:10,hp:70,speed:41,range:10,dmg:70,rof:2.8,wt:'snipe',psp:1400,vis:10,armor:'inf',r:6,sz:.48,n:2,turn:9,req:['tech']},
+  eng:{name:'Engineer',cost:500,time:10,hp:80,speed:44,range:0,dmg:0,rof:1,wt:'bullet',psp:900,vis:6,armor:'inf',r:5,sz:.5,n:1,turn:9,eng:true},
+  rift:{name:'Rift Walker',cost:700,time:12,hp:150,speed:45,range:5,dmg:12,rof:.8,wt:'bullet',psp:900,vis:7,armor:'inf',r:5,sz:.54,n:1,turn:9,fac:2},
+  tank:{name:'Light Tank',cost:600,time:11,hp:340,speed:67,range:6,dmg:32,rof:1.3,wt:'cannon',psp:560,vis:7,armor:'veh',r:8,sz:.7,turn:6},
+  htank:{name:'Heavy Tank',cost:1500,time:20,hp:650,speed:29,range:7,dmg:84,rof:2.1,wt:'cannon',psp:520,vis:7,armor:'veh',r:10.5,sz:.75,turn:3,req:['tech']},
+  stank:{name:'Phantom Stealth Tank',cost:1000,time:14,hp:300,speed:65,range:6,dmg:36,rof:1.4,wt:'cannon',psp:520,vis:7,armor:'veh',r:8,sz:.68,turn:6,stealth:true,fac:1},
+  mlrs:{name:'Missile Carrier',cost:900,time:14,hp:220,speed:51,range:9,dmg:60,rof:3,wt:'rocket',psp:330,vis:8,armor:'veh',r:8,sz:.72,turn:5},
+  buggy:{name:'Raider Buggy',cost:400,time:7,hp:180,speed:93,range:5.5,dmg:8,rof:.35,wt:'bullet',psp:900,vis:8,armor:'veh',r:6.5,sz:.66,turn:7},
+  arty:{name:'Siege Artillery',cost:1000,time:16,hp:240,speed:31,range:11,dmg:80,rof:3.6,wt:'shell',psp:380,vis:7,armor:'veh',r:9,sz:.72,turn:3,req:['tech']},
+  harv:{name:'Harvester',cost:600,time:12,hp:320,speed:52,vis:5,armor:'veh',r:9.5,sz:.85,turn:5,cap:600},
+  mcv:{name:'Outpost Crawler',cost:1800,time:20,hp:700,speed:31,range:0,dmg:0,vis:8,armor:'veh',r:12.5,sz:.76,turn:2.6,deploy:'outpost'},
   /* aircraft fly over everything. Only rocket weapons (rocket infantry, missile carriers, missile towers) can hit them
      while they are in the air; on the pad they can be hit like a vehicle */
-  gunship:{name:'Gunship',cost:1100,time:16,hp:300,speed:118,range:5.5,dmg:13,rof:.36,wt:'chain',psp:1100,vis:8,armor:'air',r:14,turn:3.2,air:true,alt:62},
-  bomber:{name:'Bomber',cost:1400,time:20,hp:260,speed:205,range:1,dmg:160,rof:1,wt:'bomb',psp:0,vis:8,armor:'air',r:16,turn:1.9,air:true,alt:92,ammo:2,rearm:9}
+  gunship:{name:'Gunship',cost:1100,time:16,hp:300,speed:88,range:5.5,dmg:13,rof:.36,wt:'chain',psp:1100,vis:8,armor:'air',r:10,sz:.64,turn:3.2,air:true,alt:62},
+  bomber:{name:'Bomber',cost:1400,time:20,hp:260,speed:152,range:1,dmg:160,rof:1,wt:'bomb',psp:0,vis:8,armor:'air',r:12.5,sz:.76,turn:1.9,air:true,alt:92,ammo:2,rearm:9}
 };
 /* damage multipliers: weapon vs armor */
 const MUL={snipe:{inf:2,veh:.1,bld:.08,air:0},shell:{inf:.9,veh:.6,bld:1.6,air:0},bullet:{inf:1.4,veh:.12,bld:.1,air:0},rocket:{inf:.22,veh:1.6,bld:1.3,air:1.25},grenade:{inf:1.25,veh:.35,bld:1.2,air:0},cannon:{inf:.3,veh:1.15,bld:1.5,air:0},tcannon:{inf:.8,veh:1,bld:0,air:0},
@@ -178,7 +188,7 @@ const PLACE_R=6,SPIKE_INC=14,SHIELD_R=7*T,RIFT_R=13*T,RIFT_CD=40;
 const DIFF={easy:{wave:8,speed:.7,inc:.8,first:140},normal:{wave:6,speed:1,inc:1,first:100},hard:{wave:5,speed:1.25,inc:1.2,first:75}};
 
 /* ---------- state ---------- */
-let rng,ter,cry,occ,vis,terrain,mmTerrain,groundMask;
+let rng,ter,cry,occ,vis,mmTerrain;
 let alerts=[],units,blds,projs,fxs,sides,sel,groups,nid,time,paused,state='menu',lastAlert=-99,alertPos=null,diffKey='normal';
 let cam={x:0,y:0},W=800,H=600,dpr=1,mode=null,place=null,drag=null,mouse={x:0,y:0,in:false};
 let PLAZAS=[],ai,fogT=0,winT=0,fogC,fogX,fogImg,cryMem=null,cryMax=null,cryIdle=null,regT=0;
