@@ -19,7 +19,7 @@ function newWorld0(sd0,facs,opt){
   genMap();
   const pc=playerCol(),cols=opt.cols||[pc,...COL_ORDER.filter(c=>c!==pc)],cor=opt.corners||[0,1,2,3];
   sides=facs.map((fc,id)=>({id,fac:fc,col:cols[id],corner:cor[id],team:(opt.teams||[])[id]||0,ai:opt.ai&&opt.ai[id]!=null?!!opt.ai[id]:id!==0,diff:(opt.diffs||[])[id]||diffKey,credits:opt.credits||2500,q:{b:[],d:[],i:[],v:[]},up:{},rs:null,ready:null,readyD:null,pw:0,use:0,low:false}));
-  if(typeof glbNeed==='function')for(const sd of sides)glbNeed(sd.fac);
+  for(const sd of sides)artNeed(sd.fac);
   for(const sd of sides){
     const c=sd.corner,m=(tx,ty,w,h)=>cornerBox(c,tx,ty,w,h),r0=CROT[c];
     addBld('yard',sd.id,...m(5,MH-12,3,3),r0);
@@ -60,7 +60,7 @@ function menuRefresh(){
   const pc=playerCol(),chg=new Set();
   if(sides[ME].fac!==pickFac||sides[ME].col!==pc){sides[ME].fac=pickFac;sides[ME].col=pc;chg.add(0)}
   const o=sides[1];if(o&&(o.fac===pickFac||o.col===pc)){if(o.fac===pickFac)o.fac=(pickFac+1)%3;if(o.col===pc)o.col=COL_ORDER.find(c=>c!==pc);chg.add(1)}
-  if(typeof glbNeed==='function')glbNeed(pickFac);
+  artNeed(pickFac);
   menuDrop(e=>chg.has(e.side));
 }
 /* forget the 3D models of some entities; the next frame rebuilds them from the current templates */

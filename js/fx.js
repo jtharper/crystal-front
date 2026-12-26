@@ -36,7 +36,9 @@ void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em;
   t*=smoothstep(1.,.88,max(abs(vQ.x),abs(vQ.y)));f=t.r;al=t.a*vC.a;sm=vC.rgb*(uSun*t.g*1.05+uAmb*(.30+.80*t.b));
   /* a fireball is hottest in the middle and darker in its folds */
   if(k<.5)f*=(.70+.36*t.b)*(1.28-.58*smoothstep(.0,.62,length(vQ)));
-  em=ramp(vF.rgb,f)*vF.a;if(uHdr>2.)em=1.45*(1.-exp(-em*vec3(1.2,.95,.8)));}
+  em=ramp(vF.rgb,f)*vF.a;if(uHdr>2.)em=1.45*(1.-exp(-em*vec3(1.2,.95,.8)));
+  /* thick fire hides the fire behind it, so a row of bombs does not add up to white */
+  al=max(al,smoothstep(.10,.55,f)*min(vF.a,1.)*vC.a);}
  else if(k<4.5){float r=dot(vQ,vQ);if(r>1.)discard;f=1.-r;em=vF.rgb*(f*f*f)*vF.a;}                                                     /* soft glow */
  else if(k<5.5){float x=vQ.x*.5+.5,y=abs(vQ.y);f=pow(x,1.4)*smoothstep(1.,.0,y)*smoothstep(1.,.88,x);em=ramp(vF.rgb,min(f*1.3,1.))*vF.a;}      /* spark: bright head, fading tail */
  else if(k<6.5){float r=length(vQ);if(r>1.)discard;float n=texture2D(uNz,vQ*.22+vK.z).r;f=smoothstep(.60,.86,r+(n-.5)*.2)*smoothstep(1.,.84,r+(n-.5)*.1);em=vF.rgb*f*vF.a;al=f*vC.a;sm=vC.rgb*(uSun+uAmb);}  /* ring on the ground */
@@ -59,21 +61,28 @@ let fxClock=0;
 function fxAdd(o){if(FXP.length>=FX_MAX-60)return null;const p=Object.assign({k:3,x:0,y:0,z:0,vx:0,vy:0,vz:0,g:0,d:0,s0:6,s1:12,f0:0,f1:35,fp:1,age:0,life:1,r:0,vr:0,st:1,c:[.4,.4,.4],a:1,in:.04,out:.6,t:FIRE,h:1,hp:1},o);FXP.push(p);return p}
 /* brief lights that explosions and shots throw on everything around them (shade.js adds the four strongest up) */
 const fxLights=[];
-function fxLight(x,y,z,r,c,h,life){if(GFX==='low'||fxLights.length>40)return;fxLights.push({x,y,z,r,c,h,life,age:0})}
+function fxLight(x,y,z,r,c,h,life){if(GFX==='low'||fxLights.length>40)return;
+  /* explosions side by side at the same moment share one light, a little stronger and wider than the strongest of them alone */
+  for(const l of fxLights){if(l.now||l.age>l.life*.7||Math.hypot(l.x-x,l.z-z)>(l.r+r)*.22)continue;const a=l.h*(1-l.age/l.life),w=h/(a+h);
+    l.x+=(x-l.x)*w;l.y+=(y-l.y)*w;l.z+=(z-l.z)*w;l.r0=Math.max(l.r0,r);l.h0=Math.max(l.h0,h);l.r=Math.min(Math.max(l.r,r)*1.04,l.r0*1.2);l.c=l.c.map((q,i)=>q+(c[i]-q)*w);l.h=Math.min(Math.max(a,h)*1.08,l.h0*1.15);l.life=Math.max(l.life-l.age,life);l.age=0;return}
+  fxLights.push({x,y,z,r,r0:r,c,h,h0:h,life,age:0})}
 const vr1=()=>vr()*2-1,vrA=()=>vr()*6.2832,dirtC=(m)=>{const c=curMap.dirt;m=m||1;return curMap.ice?[.78*m,.82*m,.88*m]:[c[0]/255*1.02*m,c[1]/255*1.02*m,c[2]/255*m]};
 /* thick smoke: col = brightness */
 function fxSmoke(x,y,z,r,life,col,a,o){return fxAdd(Object.assign({k:3,x,y,z,vx:3+vr1()*3,vy:12+vr()*8,vz:-1+vr1()*3,d:.25,s0:r,s1:r*3.1,life,f0:vr()*5,f1:35,c:[col,col*.985,col*.96],a,in:.12,out:.35,r:vr1()*.7,vr:vr1()*.25,st:vr()<.5?-1:1},o))}
 function fxSparks(x,y,z,n,sp,t,o){for(let i=fxNum(n);i>0;i--){const a=vrA(),e=.25+vr()*1.2,v=sp*(.35+vr()*.75);fxAdd(Object.assign({k:5,x,y,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,g:190,d:.9,s0:.55+vr()*.5,s1:.3,len:.05,life:.35+vr()*.55,t:t||FIRE,h:3,out:.5,in:0},o))}}
 function fxClods(x,y,z,n,sp,c,o){for(let i=fxNum(n);i>0;i--){const a=vrA(),e=.55+vr()*.85,v=sp*(.4+vr()*.7);fxAdd(Object.assign({k:9,x,y,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,g:230,d:.25,s0:.7+vr()*1.5,s1:.8,life:1.1+vr()*.7,c,a:1,h:0,in:0,out:.8,r:vrA(),vr:vr1()*9,land:1},o))}}
 /* a fireball. r = its radius; low: nothing thrown about (inside a chain of explosions) */
+const fxLast=[];
 function fxBoom(x,y,z,r,o){o=o||{};const big=r>=17,t=o.t||FIRE,dl=o.dl||0,life=(1.05+r*.03)*(.9+vr()*.25)*(o.q||1);
+  /* how many others went off beside it a moment ago */
+  let nb=0;for(let i=fxLast.length-1;i>=0;i--){const q=fxLast[i];if(fxClock-q.t>.25||fxClock<q.t)fxLast.splice(i,1);else if(Math.hypot(q.x-x,q.z-z)<(q.r+r)*2.2)nb++}fxLast.push({x,z,r,t:fxClock});const lone=1/(1+nb*.8);
   fxAdd({k:0,x,y:y+r*.55,z,vy:6,s0:r*1.75*(.9+vr()*.2),s1:r*1.95,life,age:-dl,f0:1.8,f1:35,fp:.68,c:o.c||[.23,.215,.20],a:1,in:0,out:.55,r:vr1()*.35,st:vr()<.5?-1:1,t,h:1.35});
-  fxAdd({k:4,x,y:y+r*.5,z,s0:r*2.5,s1:r*1.2,life:.13,age:-dl,t:[1,.62,.25].map((q,i)=>o.t?o.t[i]*.8+.2:q),h:1.5,in:0,out:0});
+  fxAdd({k:4,x,y:y+r*.5,z,s0:r*2.5,s1:r*1.2,life:.13,age:-dl,t:[1,.62,.25].map((q,i)=>o.t?o.t[i]*.8+.2:q),h:1.5*lone,in:0,out:0});
   fxLight(x,y+r*.9,z,r*7.5,o.t?t.map(q=>q*.8+.1):[1,.56,.20],big?2.6:1.7,.28+r*.012);if(o.low)return;
-  fxSparks(x,y+r*.4,z,big?15:6,90+r*5,t,{age:-dl});
-  if(big){fxAdd({k:6,x,y:y+1.4,z,s0:r*.8,s1:r*3.4,life:.42,age:-dl,c:dirtC(1.05),a:.42,t:[1,.7,.4],h:.05,in:0,out:.05});fxClods(x,y+4,z,7,95+r*3,[.07,.065,.06],{age:-dl});
-    for(let i=fxNum(3);i>0;i--){const a=vrA(),e=.7+vr()*.6,v=70+r*3;fxAdd({k:9,x,y:y+6,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,g:170,d:.3,s0:1.6,s1:1,life:.8+vr()*.5,age:-dl,c:[.1,.08,.07],h:2.4,t:FIRE,r:vrA(),trail:.028,out:.7,in:0,land:1})}
-    for(let i=fxNum(3);i>0;i--)fxSmoke(x+vr1()*r*.4,y+r*.6,z+vr1()*r*.4,r*.7,2+vr()*1.2,.20+vr()*.06,.75,{age:-dl-.28-vr()*.5})}}
+  fxSparks(x,y+r*.4,z,(big?15:6)*(.35+.65*lone),90+r*5,t,{age:-dl});
+  if(big){fxAdd({k:6,x,y:y+1.4,z,s0:r*.8,s1:r*3.4,life:.42,age:-dl,c:dirtC(1.05),a:.42,t:[1,.7,.4],h:.05,in:0,out:.05});fxClods(x,y+4,z,7*(.4+.6*lone),95+r*3,[.07,.065,.06],{age:-dl});
+    for(let i=fxNum(3*lone);i>0;i--){const a=vrA(),e=.7+vr()*.6,v=70+r*3;fxAdd({k:9,x,y:y+6,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,g:170,d:.3,s0:1.6,s1:1,life:.8+vr()*.5,age:-dl,c:[.1,.08,.07],h:2.4,t:FIRE,r:vrA(),trail:.028,out:.7,in:0,land:1})}
+    for(let i=fxNum(3*(.4+.6*lone));i>0;i--)fxSmoke(x+vr1()*r*.4,y+r*.6,z+vr1()*r*.4,r*.7,2+vr()*1.2,.20+vr()*.06,.75,{age:-dl-.28-vr()*.5})}}
 /* earth thrown up where something hits the ground */
 function fxDirt(x,y,z,r,o){fxAdd(Object.assign({k:1,x,y:y+r*.36,z,s0:r*1.15,s1:r*1.35,life:.8+r*.02,f0:2,f1:35,fp:.85,c:dirtC(.92),a:1,in:0,out:.55,st:vr()<.5?-1:1,h:0},o))}
 /* ---- what the game reports: every event of the list turned into particles once ---- */
@@ -159,4 +168,4 @@ function fxHurtB(e,r){if(!fxOn())return;const k=e.hp/e.mhp,n=e.w*e.h>4?4:e.w*e.h
     F.push({x:_ro.x,y:h?h.point.y:footY(e)+(BTOP[e.type]||30)*.5,z:_ro.z,s:9+((i*.53+e.id*.29)%1)*6})}
   for(let i=0;i<F.length;i++){const f=F[i],on=k<.16+.17*(1-i/n);if(vr()<fdt*(on?4.5:1.6))fxSmoke(f.x,f.y+f.s*(on?.8:.1),f.z,on?6:4,2+vr()*.8,on?.17:.40,on?.72:.42,{vy:16+vr()*6});if(on)fxBurn(f.x,f.y-1,f.z,f.s,e.id+i,1)}
   if(k<.33&&n>1)fxFireLight(e.x,F[0].y+12,e.y,e.w*T*1.5,.4,e.id)}
-function fxClear(){fxLoad();FXP.length=0;fxNow.length=0;fxLights.length=0;CFX.uFxN.value=0}
+function fxClear(){fxLoad();FXP.length=0;fxNow.length=0;fxLights.length=0;fxLast.length=0;CFX.uFxN.value=0}

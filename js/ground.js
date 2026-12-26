@@ -57,7 +57,7 @@ function groundNeed(M){
   return S.p=(async()=>{const C=new Uint8Array(R*R*4*n),N=new Uint8Array(R*R*2*n),px=names.map(f=>[gPixels(f+'_c',R),gPixels(f+'_h',R)]);px.forEach(p=>p.forEach(q=>q.catch(()=>{})));
     for(let i=0;i<n;i++){C.set(await px[i][0],R*R*4*i);gSlope(await px[i][1],R,G_TEX[names[i]][1],N,R*R*2*i,C,R*R*4*i);px[i]=null;S.at=i+1;await new Promise(r=>setTimeout(r,0))}
     S.c=gArr(C,R,R,n);S.n=gArr(N,R,R,n,true);S.c.onUpdate=()=>{S.c.image.data=null};S.n.onUpdate=()=>{S.n.image.data=null};
-    if(curMap)groundUse(curMap);if(typeof glbStartCheck==='function')glbStartCheck();return true})().catch(e=>{console.warn('ground textures',e);S.bad=true;if(typeof glbStartCheck==='function')glbStartCheck();return false})}
+    if(curMap)groundUse(curMap);return true})().catch(e=>{console.warn('ground textures',e);S.bad=true;return false})}
 /* point the shader at the layers of this map (flat colours until its textures are there) */
 function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),key=gKey(M),S=GR.sets.get(key),fk=names.join();
   if(S&&S.c){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}

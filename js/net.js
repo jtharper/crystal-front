@@ -175,7 +175,7 @@ function olRender(){
     try{navigator.clipboard.writeText(u).then(()=>olHint('Invite link copied. Send it to your opponent.'),()=>olHint(u))}catch(e){olHint(u)}sfx('click')});
   $('#olMaps').addEventListener('click',e=>{const b=e.target.closest('.lbItem');if(!b||NET.slot!==0||!NET.lobby)return;NET.lobby.map=+b.dataset.v;pickMap=NET.lobby.map;olPush();sfx('click')});
   $('#olRows').addEventListener('change',e=>{const f=e.target.dataset.f,v=+e.target.value;
-    if(f==='fac'){pickFac=v;try{localStorage.setItem('cf-fac',v)}catch(er){}if(typeof glbNeed==='function')glbNeed(v)}
+    if(f==='fac'){pickFac=v;try{localStorage.setItem('cf-fac',v)}catch(er){}artNeed(v)}
     if(f==='col'){pickCol=v;try{localStorage.setItem('cf-col',v)}catch(er){}}
     sfx('click');olMeChanged();if(state==='menu')menuRefresh()});
   $('#olGo').addEventListener('click',()=>{sfx('click');netStart();if(typeof plRequest==='function')plRequest()});

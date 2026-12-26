@@ -58,7 +58,7 @@ FACT = {
           'roof': dict(col=(.225, .21, .215), col2=(.17, .16, .165), rough=.5, edge=.7, panel=(6, 9)), 'wall': dict(col=(.27, .25, .25), col2=(.20, .185, .19), rough=.6, edge=.6, panel=(7, 5), streak=.6)},
     'h': {'paint': dict(kind='shell', col=(.255, .295, .37), col2=(.33, .245, .42), rough=.27, rv=.2, fin=.30, edge=.75, wear=.12, var=1, streak=.12, grime=.8, gcol=(.05, .045, .075), bump=.015),
           'paint2': dict(kind='shell', col=(.60, .585, .555), col2=(.47, .46, .50), rough=.36, fin=.36, edge=.45, wear=.1, var=1, streak=.25, gcol=(.10, .085, .10)),
-          'paint3': dict(kind='shell', col=(.17, .16, .235), col2=(.215, .15, .28), rough=.25, fin=.28, edge=.8, wear=.1, var=1), 'team': dict(col=(.80, .80, .80), col2=(.66, .66, .68), fin=1, rough=.28, edge=.5, wear=.15, streak=.1),
+          'paint3': dict(kind='shell', col=(.17, .16, .235), col2=(.215, .15, .28), rough=.25, fin=.28, edge=.8, wear=.1, var=1), 'team': dict(kind='shell', col=(.80, .80, .80), col2=(.58, .57, .64), fin=1, rough=.27, edge=.55, wear=.12, var=1, streak=.12, bump=.015),
           'roof': dict(kind='shell', col=(.235, .27, .34), col2=(.30, .225, .38), rough=.3, fin=.32, edge=.7, wear=.1, var=1), 'wall': dict(kind='shell', col=(.40, .40, .43), col2=(.32, .29, .38), rough=.4, fin=.4, edge=.5, wear=.1, var=1)},
 }
 FACT['v']['cloth'] = dict(col=(.33, .30, .19), col2=(.25, .225, .14)); FACT['s']['cloth'] = dict(col=(.105, .10, .108), col2=(.075, .07, .075), edge=.6, rough=.8); FACT['h']['cloth'] = dict(col=(.13, .12, .165), col2=(.09, .08, .12), edge=.7, rough=.45)

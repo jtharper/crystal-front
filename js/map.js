@@ -163,25 +163,5 @@ function genMap(noPaint){
   for(const b of BRIDGES){b.hA=Math.max(hAt(b.ax,b.az),0);b.hB=Math.max(hAt(b.bx,b.bz),0);b.yAt=t=>b.hA+(b.hB-b.hA)*t+5*Math.min(1,Math.min(t,1-t)/.17)}
   if(!noPaint)renderTerrain();
 }
-/* top-down preview for the setup screen: the layout regenerated with a fixed seed, hill-shaded */
 /* the picture of a map for the lobby and the loading screen: the battlefield photographed from above (tools/map-photos.mjs) */
 const mapImage=mi=>'tex/maps/'+MAPS[mi].key+'.webp';
-function mapPreview(mi,noBases){
-  const keep=curMap,ks=MW,kl=curLayout;curMap=MAPS[mi];setMapSize(mapSize(curMap));seed(0x51ed+mi*977);genMap(true);
-  const M=curMap,L=curLayout,S=3,N=MW*S,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),img=x.createImageData(N,N),D=img.data;
-  const hx=h=>typeof h==='string'?[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]:[(h>>16)&255,(h>>8)&255,h&255];
-  const GR=M.ga.map((v,i)=>(v+M.gb[i])/2),RK=M.rock.map(v=>v*215),WA=hx(M.water),FO=hx(M.mm[3]).map(v=>v*1.25),RU=M.grav,BR=[150,132,100],CL=M.cliff||M.grav.map(v=>v*.72),CR=[84,226,104];
-  for(let py=0;py<N;py++)for(let px=0;px<N;px++){
-    const u=(px+.5)/S,v=(py+.5)/S,i=(v|0)*MW+(u|0),t=ter[i],X=u*T,Z=v*T,h=hAt(X,Z);
-    let C=t===1?RK:t===2?WA:t===3?FO:t===4?RU:t===5?BR:t===6?CL:GR;
-    if(cry[i]>0)C=C.map((q,k)=>q*.25+CR[k]*.75);
-    let sh=t===2?1:1+(hAt(X-10,Z-10)-hAt(X+10,Z+10))*.022+Math.max(0,h)*.005;if(t===1)sh*=.9+((px*7+py*13)%5)*.05;
-    sh=Math.max(.5,Math.min(1.5,sh));const o=(py*N+px)*4;D[o]=C[0]*sh;D[o+1]=C[1]*sh;D[o+2]=C[2]*sh;D[o+3]=255;
-  }
-  x.putImageData(img,0,0);
-  const dot=(tx,ty,r,fill,stroke)=>{x.beginPath();x.arc(tx*S,ty*S,r,0,6.3);x.fillStyle=fill;x.fill();if(stroke){x.lineWidth=2;x.strokeStyle=stroke;x.stroke()}};
-  const SP=L.spike||[19,40];for(let k=0;k<4;k++){const [a,b]=cornerBox(k,SP[0],SP[1],2,2);x.save();x.translate((a+1)*S,(b+1)*S);x.rotate(Math.PI/4);x.fillStyle='#c9ffd2';x.strokeStyle='#14602a';x.lineWidth=1.5;x.fillRect(-3.5,-3.5,7,7);x.strokeRect(-3.5,-3.5,7,7);x.restore()}
-  for(const [a,b] of L.radars||[[MW/2-1,17]])for(const [p,q] of L.radarOnce?[[a,b]]:[[a,b],cornerBox(1,a,b,2,2)]){x.fillStyle='#e8f4ff';x.strokeStyle='#1a3550';x.lineWidth=1.5;x.fillRect((p+1)*S-3.5,(q+1)*S-3.5,7,7);x.strokeRect((p+1)*S-3.5,(q+1)*S-3.5,7,7)}
-  if(!noBases)BASES.forEach(([bx,by],k)=>mapCorners(curMap).includes(k)&&dot(bx+.5,by+.5,6.5,k?'rgba(20,24,22,.75)':'#f0b44a',k?'#e8e8e0':'#2a1c05'));
-  curMap=keep;setMapSize(ks);curLayout=kl;return c.toDataURL();
-}

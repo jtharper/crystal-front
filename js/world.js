@@ -60,7 +60,7 @@ function cullTick(){
       for(let k=0;k<4;k++){const p=P[k],N=p.normal;if(N.x*x+N.y*y+N.z*z+p.constant<q){ok=false;break}}if(!ok)continue;
       const f=i*16,t=c*16;for(let k=0;k<16;k++)D[t+k]=M[f+k];if(C){E[c*3]=C[i*3];E[c*3+1]=C[i*3+1];E[c*3+2]=C[i*3+2]}c++;if(i<b.wet)b.nWet=c}
     b.im.count=c;b.im.visible=c>0;if(!c)continue;const A=b.im.instanceMatrix;A.updateRange.offset=0;A.updateRange.count=c*16;A.needsUpdate=true;if(C){const B=b.im.instanceColor;B.updateRange.offset=0;B.updateRange.count=c*3;B.needsUpdate=true}}}
-const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_v3=new THREE.Vector3(),_s2=new THREE.Vector3();
+const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_v3=new THREE.Vector3();
 /* ---------- bridges ---------- */
 function buildBridges(){
   if(!BRIDGES.length||artBridges())return;

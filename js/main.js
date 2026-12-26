@@ -61,7 +61,7 @@ else{
   fill('#selDf',[['easy','Easy'],['normal','Normal'],['hard','Hard']],pickDiff);
   const note=()=>{};
   const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(er){}};
-  $('#selFac').addEventListener('change',e=>{pickFac=+e.target.value;store('cf-fac',pickFac);if(typeof glbNeed==='function')glbNeed(pickFac);setEmb();refreshMenu()});
+  $('#selFac').addEventListener('change',e=>{pickFac=+e.target.value;store('cf-fac',pickFac);artNeed(pickFac);setEmb();refreshMenu()});
   fill('#selWx',WEATHER,pickWx);
   fill('#selMode',[['skirmish','Skirmish'],['sandbox','Sandbox']],pickMode);
   $('#selMap').addEventListener('change',e=>{const n=+e.target.value,ch=n!==pickMap;pickMap=n;store('cf-map',pickMap);if(ch)menuNewMap()});
@@ -148,7 +148,7 @@ else{
   $('#menuBtn2').addEventListener('click',()=>{netReset();showPanel('home');menuScene()});
   setupPost();
   $('#escGfx').addEventListener('click',()=>{const i=GFX_LEVELS.findIndex(g=>g[0]===GFX);setGfx(GFX_LEVELS[(i+1)%GFX_LEVELS.length][0]);sfx('click')});setGfx(GFX);
-  showPanel('home');whenStartModels(()=>{if(state==='menu'){menuScene();glbMenuBuilt=true;thumbPrewarm()}},6000);
+  showPanel('home');whenStartModels(()=>{if(state==='menu'){menuScene();menuBuilt=true;thumbPrewarm()}},6000);
 }
 /* if the browser drops the GPU context (low memory, tab in background), pause and rebuild the 3D scene when it comes back */
 if(renderer){const cv=renderer.domElement;

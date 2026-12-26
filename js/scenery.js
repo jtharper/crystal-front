@@ -17,7 +17,6 @@ const PLANT={m:{},p:{}};
 function plantLoad(k){if(PLANT.p[k])return PLANT.p[k];
   return PLANT.p[k]=Promise.all([artGet(artURL(k+'.glb')).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no))),artTex(k+'_c.webp',TOUCH)]).then(([g,t])=>{
     const V={};g.scene.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingSphere();V[o.name]=o.geometry}});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return PLANT.m[k]={tex:t,V}}).catch(e=>{PLANT.m[k]={bad:1};console.warn('plants',k,e);return null})}
-const SCW={uWind:CFX.uCfT};
 const PLANT_CUT='#include <map_fragment>',PLANT_MAP=`
  vec4 tC=texture2D(map,vUv);{vec2 q=vUv*uTexR,a=dFdx(q),b=dFdy(q);float lod=max(0.,.5*log2(max(dot(a,a),dot(b,b))));if(tC.a*(1.+lod*.32)<.42)discard;}
  diffuseColor.rgb*=tC.rgb*1.2;`;
@@ -87,7 +86,7 @@ function artBridges(){
 const scnKeys=M=>['m_rocks','m_cliffs',...SCN_RUIN.map(a=>a[0]),...SCN_SMALL,...SCN_WRECK.map(a=>a[0]),...(GFX==='low'?[]:SCN_CITY.map(a=>a[0])),M.dry||M.ice?'p_pole':'p_lamp','p_bridge'].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
 const scnReady=M=>{M=M||curMap;return (DCL.c||DCL.bad)&&scnKeys(M).every(k=>ART.m[k]||ART.failed[k])&&scnPlants(M).every(k=>PLANT.m[k])};
 let scnMiss=false;
-function scnNeed(M){return Promise.all([...scnKeys(M).map(k=>artLoad(k)),...scnPlants(M).map(plantLoad),decalLoad()]).then(()=>{if(typeof glbStartCheck==='function')glbStartCheck();if(scnMiss&&world&&curMap===M)build3D()})}
+function scnNeed(M){return Promise.all([...scnKeys(M).map(k=>artLoad(k)),...scnPlants(M).map(plantLoad),decalLoad()]).then(()=>{if(scnMiss&&world&&curMap===M)build3D()})}
 /* ---- rocks and cliffs ---- */
 function buildRocks(){
   const M=curMap,k=groundSet(M)[G_SLOT.indexOf('k')].t;SCU.uStone.value.set(k[0]*1.14,k[1]*1.14,k[2]*1.14);srSeed(7001+MW*31+M.key.length*977);

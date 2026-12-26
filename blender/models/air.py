@@ -192,14 +192,13 @@ def gunship_h():
     """Dragonfly: ribbed body with a curled tail, faceted eyes and two rings that carry spinning blades of light"""
     a = Art('gunship_h', 1024); a.fac = 'h'; a.air = True
     h = Shell(a, [(23.4, 1.4, 5.0, 7.4), (18, 4.6, 3.4, 11.4), (9, 6.4, 2.6, 14.0), (-1, 5.8, 3.0, 13.8), (-9, 3.8, 5.0, 12.4), (-16, 2.2, 7.2, 11.4)][::-1], n=16)
-    for u in (.2, .36, .52, .68): h.ring(u, -8, 188, .4, lean=-.05)
-    h.patch(.42, .62, 56, 124, .4); h.seam(90, .66, .86, .24)
+    h.scutes((.10, .25, .40, .55, .70), ('paint3', 'paint3', 'team', 'paint3'), th=.5, rr=.23); h.seam(90, .73, .88, .24)
     # tail: shrinking segments that curl up to a crystal
     P = [(-14, 0, 9.4), (-19.6, 0, 9.6), (-24.6, 0, 11.0), (-28.8, 0, 13.8), (-31.4, 0, 17.6)]; tusk(a, P, 2.2, .7, 'paint')
     for (x, y, z), r, t in zip(P[:4], (2.35, 1.95, 1.55, 1.15), (-88, -80, -66, -50)): a.torus(r, .42, (x, y, z), 'paint2', 16, 6, (0, t, 0))
     gem(a, 1.0, 4.4, (-31.4, 0, 17.0), (0, -24, 0), power=1.2)
     with a.sym():
-        h.patch(.30, .48, 12, 48, .35, 'paint3'); h.seam(4, .12, .9, .24)
+        h.seam(1, .12, .9, .24)
         # faceted eyes
         with a.at(18.0, 3.4, 9.4, ry=24, rz=20): a.lathe([(0, -1.4), (2.2, -.6), (2.6, .6), (1.7, 1.9), (0, 2.4)], 7, (0, 0, 0), (-50, 0, 0), mat='glowT', smooth=5); a.torus(2.5, .4, (0, 0, 0), 'paint2', 18, 6, (-50, 0, 0))
         a.light((20.4, 6.4, 11), 'glowT', 1.4, 1.2); tusk(a, [(20.4, 2.4, 5.4), (24.8, 3.4, 4.6), (28.0, 1.6, 4.4)], .75)
@@ -242,12 +241,14 @@ def bomber_h():
     a = Art('bomber_h', 1024); a.fac = 'h'; a.air = True
     S = [(-20.4, 3.0, 8.0, 10.4), (-16, 9.6, 6.4, 11.6), (-9.6, 26.4, 5.0, 12.8), (-3, 23.6, 4.2, 13.6), (6, 15.0, 4.0, 13.4), (15, 8.6, 5.0, 12.0), (22, 3.6, 6.8, 10.4)]
     h = Shell(a, S, n=26, m=4, e=1.62)
-    for u, t in ((.33, 34), (.45, 26), (.58, 20), (.72, 14)): h.ring(u, t, 180 - t, .5, lean=.06, k=18)
-    h.patch(.76, .93, 58, 122, .4, 'paint3'); h.seam(90, .30, .72, .3)
+    h.scutes((.16, .30, .44, .58, .72, .86), ('paint3',) * 5, t0=58, t1=122, th=.55, rr=.3, j=8); h.line(90, .20, .84, .3, 'glowT', off=.45, k=18); [a.light(tuple(h.pt(.22 + .1 * i, 90, 1.6)), 'glowT', .8, .5) for i in range(7)]
     with a.sym():
         # veins that fan out over the wings
-        for t0, t1, u0, u1 in ((78, 30, .70, .36), (74, 44, .60, .32), (66, 20, .80, .44)): h.line(t0, u0, u1, .34, 'paint2', t1=t1, k=12, r2=.12)
-        h.patch(.36, .47, 28, 44, .35); h.patch(.50, .62, 30, 50, .35); h.seam(12, .46, .90, .3, t1=8); h.glow(.95, 60, .7, 1.2); h.glow(.90, 34, .5)
+        for t0, t1, u0, u1 in ((57, 25, .72, .455), (57, 27, .58, .40), (57, 33, .44, .345)): h.line(t0, u0, u1, .4, 'paint2', t1=t1, k=12, r2=.14)
+        # coloured wing: one smooth panel between the outer veins
+        W = lambda i, q, o: h.pt(lerp(lerp(.695, .465, i / 7), lerp(.475, .365, i / 7), q / 6), lerp(lerp(54, 26.5, i / 7), lerp(54, 31, i / 7), q / 6), o)
+        a.loft([[W(i, q, .34) for q in range(7)] + [W(i, q, -.3) for q in range(6, -1, -1)] for i in range(8)], 'team', (1, 1), smooth=50)
+        h.seam(12, .46, .90, .3, t1=8); h.glow(.95, 60, .7, 1.2); h.glow(.90, 34, .5)
         # horns, tail fins, wing-tip hooks
         tusk(a, [(20.4, 3.4, 8.0), (26.0, 5.2, 7.2), (29.6, 3.6, 6.4)], 1.0); tusk(a, [(-9.6, 24.6, 8.8), (-14.6, 27.6, 8.4), (-20.4, 27.0, 5.0)], .95)
         tusk(a, [(-14.0, 6.4, 11.0), (-20, 9.6, 13.6), (-23.6, 9.4, 18.6)], 1.0); gem(a, .9, 3.6, (-10.4, 7.2, 12.0), (-20, -30, 0))

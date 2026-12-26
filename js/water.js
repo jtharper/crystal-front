@@ -2,8 +2,8 @@
 /* ---------- water: photo surface, rippling normals, sky and planar reflections, foam; frozen maps get photo ice ---------- */
 let waterTex=null,waterAnim=false,shoreTex=null,waterMesh=null,waterBoxes=[];
 const WATER_Y=-2.6;
-const WTU={uWT:{value:null},uWN:{value:null},uIT:{value:null},uIN:{value:null},uWTime:{value:0},uWOn:{value:0}};
-(()=>{const L=new THREE.TextureLoader(),src={uWT:'tex/water_d.jpg',uWN:'tex/water_n.jpg',uIT:'tex/ice_d.jpg',uIN:'tex/ice_n.jpg'},ks=Object.keys(src);let n=0;
+const WTU={uWT:{value:null},uWN:{value:null},uIN:{value:null},uWTime:{value:0},uWOn:{value:0}};
+(()=>{const L=new THREE.TextureLoader(),src={uWT:'tex/water_d.jpg',uWN:'tex/water_n.jpg',uIN:'tex/ice_n.jpg'},ks=Object.keys(src);let n=0;
   for(const k of ks){const t=L.load(src[k],()=>{if(++n===ks.length)WTU.uWOn.value=1});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;WTU[k].value=t}})();
 /* uRfl: the mirrored scene, uRflM: world position to its texture coordinates, uRflOn: 1 while it is being drawn, uSkyC: sky seen in the water */
 const RFL={uRfl:{value:null},uRflM:{value:new THREE.Matrix4()},uRflOn:{value:0},uSkyC:{value:new THREE.Color()}};
@@ -11,7 +11,7 @@ function waterMat(M){
   const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:M.waterOp,roughness:M.ice?.2:.1,metalness:M.ice?.05:.12,envMapIntensity:M.ice?.6:.35,depthWrite:false});
   const tint=new THREE.Color(M.water),ice=M.ice?1:0;
   m.onBeforeCompile=sh=>{cfCompile(sh);Object.assign(sh.uniforms,WTU,RFL,G2()?GU:{},{uShore:{value:shoreTex},uWTint:{value:new THREE.Vector3(tint.r,tint.g,tint.b)},uIce:{value:ice}});
-    sh.fragmentShader=(G2()&&ice?'precision highp sampler2DArray;\n#define CF_SNOW\nuniform sampler2DArray uGC,uGN;uniform vec4 uGT[11];uniform float uGL[11];\n':'')+'uniform sampler2D uWT,uWN,uIT,uIN,uShore,uRfl;uniform float uWTime,uWOn,uIce,uRflOn;uniform vec3 uWTint,uSkyC;uniform mat4 uRflM;\n'+sh.fragmentShader
+    sh.fragmentShader=(G2()&&ice?'precision highp sampler2DArray;\n#define CF_SNOW\nuniform sampler2DArray uGC,uGN;uniform vec4 uGT[11];uniform float uGL[11];\n':'')+'uniform sampler2D uWT,uWN,uIN,uShore,uRfl;uniform float uWTime,uWOn,uIce,uRflOn;uniform vec3 uWTint,uSkyC;uniform mat4 uRflM;\n'+sh.fragmentShader
     .replace('#include <map_fragment>',`#include <map_fragment>
  float wD=texture2D(uShore,vCfW.xz/uCfSize).r;
  vec2 wUV=vCfW.xz/230.,wO1=vec2(uWTime*.010,uWTime*.004),wO2=vec2(-uWTime*.006,uWTime*.009),wUV2=mat2(.8,-.6,.6,.8)*wUV*1.37+vec2(.31,.67);

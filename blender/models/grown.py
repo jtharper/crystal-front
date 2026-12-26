@@ -57,6 +57,17 @@ class Shell:
         if fc.normal.dot(cc) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
         return A.addbm(bm, mat, 0, smooth=50)
 
+    def scute(s, u0, u1, mat='paint3', t0=6, t1=174, th=.6, bow=.04, rim='paint2', rr=.24, k=4, j=12, under=.14):
+        """back plate like a beetle's: tucked under the one in front, standing proud at its bowed rear edge, which has a pale rim"""
+        A = s.a; n = j + 1; g = lambda i, q, o: s.pt(lerp(u0, u1, i / k) - bow * math.sin(math.pi * q / j), lerp(t0, t1, q / j), o)
+        rows = [[g(i, q, lerp(th, under, i / k)) for q in range(n)] + [g(i, q, -.3) for q in range(n - 1, -1, -1)] for i in range(k + 1)]
+        A.loft(rows, mat, (1, 1), smooth=50)
+        if rim: A.pipe([g(0, q, th - rr * .3) for q in range(n)], rr, rim, n=6)
+
+    def scutes(s, edges, mats, **kw):
+        """row of back plates from the rear to the front: edges = where they meet"""
+        for u0, u1, m in zip(edges, edges[1:], mats): s.scute(u0, u1, m, **kw)
+
     def glow(s, u, t, r=.5, power=1., mat='glowT', sc=(1.6, 1, .6)):
         with s.a.frame(s.frame(u, t)): s.a.sph(r * 1.35, (0, 0, -r * .3), 'paint3', 10, sc=sc); s.a.sph(r, (0, 0, .05), mat, 10, sc=sc); s.a.light((0, 0, r + .5), mat, power, r)
 

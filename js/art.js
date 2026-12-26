@@ -25,7 +25,6 @@ function artTex(f,half){return new Promise((ok,no)=>{
     const o={premultiplyAlpha:'none',colorSpaceConversion:'none'};let im=await createImageBitmap(b,o);
     if(half&&im.width>256){const h=await createImageBitmap(im,Object.assign({resizeWidth:im.width>>1,resizeHeight:im.height>>1,resizeQuality:'high'},o));im.close();im=h}
     done(im)}).catch(e=>{console.warn('texture fallback',f,e);plain()})})}
-const ART_U={uTeamN:{value:0}};
 /* surface shader: team paint, bare metal and lamps from the baked maps, plus the dust, snow and wetness of the current map */
 const ART_MAP=`
  vec4 aC=texture2D(map,vUv);float aTm=clamp(aC.a*2.-1.,0.,1.),aMt=clamp(1.-aC.a*2.,0.,1.);vec3 aNr=texture2D(normalMap,vUv).xyz;float aRg=aNr.b;
@@ -121,11 +120,20 @@ function artReady(key){
     for(const [id,g] of memG){const m=memB.get(id);if(m&&m.type===type&&!g.userData.art){entGroup.remove(g);memG.delete(id)}}}
   clearTimeout(artSettleT);artSettleT=setTimeout(()=>{try{
     if(state==='play'&&typeof applyThumbs==='function')applyThumbs();
-    else if(state==='menu'&&glbMenuBuilt&&typeof menuDrop==='function')menuDrop(()=>true);
-    glbStartCheck();thumbPrewarm()}catch(e){console.warn(e)}},300);
+    else if(state==='menu'&&menuBuilt&&typeof menuDrop==='function')menuDrop(()=>true);
+    startCheck();thumbPrewarm()}catch(e){console.warn(e)}},300);
 }
-function artAsk(key){if(ART.asked[key]||!ART_SET.has(key))return;artLoad(key).then(A=>{if(A)artReady(key);else glbStartCheck()})}
+function artAsk(key){if(ART.asked[key]||!ART_SET.has(key))return;artLoad(key).then(A=>{if(A)artReady(key);else startCheck()})}
 /* models load per faction: neutral ones and the player's own at start, the others once a match needs them */
 function artNeed(st){const sf='_'+'vsh'[st];for(const k of ART_LIST)if(k.endsWith(sf))artAsk(k)}
-const artStartOK=()=>{const sf='_'+'vsh'[typeof pickFac==='number'?pickFac:0];return ART_LIST.every(k=>!(k.endsWith(sf)||k.endsWith('_n'))||ART.m[k]||ART.failed[k])};
+/* the start page waits for the neutral models and the player's own faction (or a few seconds at most), so it is built once,
+   with the real models */
+let menuBuilt=false,startCbs=[],thPreT=0;
+const startOK=()=>{const sf='_'+'vsh'[typeof pickFac==='number'?pickFac:0];return ART_LIST.every(k=>!(k.endsWith(sf)||k.endsWith('_n'))||ART.m[k]||ART.failed[k])};
+function startCheck(){if(startCbs.length&&startOK()){const cbs=startCbs;startCbs=[];cbs.forEach(f=>f())}}
+function whenStartModels(fn,maxMs){let done=false;const go=()=>{if(done)return;done=true;fn()};startCbs.push(go);setTimeout(go,maxMs||6000);startCheck()}
+/* draw the build-menu icons in the background while the player is on the menu, one per tick, so a match starts instantly */
+function thumbPrewarm(){clearTimeout(thPreT);if(typeof thumb!=='function'||typeof btn==='undefined')return;
+  const sk=(typeof pickFac==='number'?pickFac:0)*16+playerCol(),todo=Object.keys(btn).filter(t=>thCache[t+':'+sk+':180']===undefined&&!(def(t).fac!=null&&def(t).fac!==pickFac));
+  const step=()=>{if(state!=='menu'||!todo.length)return;try{thumb(todo.shift(),sk,180)}catch(e){}thPreT=setTimeout(step,60)};thPreT=setTimeout(step,300)}
 if(THREE.GLTFLoader){for(const k of ART_LIST)if(k.endsWith('_n'))artAsk(k);artNeed(typeof pickFac==='number'?pickFac:0)}

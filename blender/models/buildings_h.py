@@ -122,7 +122,7 @@ def refinery_h():
     # digesting sac behind
     d = Shell(a, [(-49, 3, -4, 12, 22), (-43, 8.6, -4, 24, 22.4), (-28, 10.4, -4, 31.6, 22.6), (-12, 10, -4, 30, 22.6), (1, 6.4, -4, 21, 22.4), (6, 2, -4, 12, 22)], n=22, m=4)
     for u in (.16, .30, .44, .58, .72, .86): d.ring(u, -24, 204, 1.0, k=18, lean=.02)
-    for u0, u1, m in ((.18, .28, 'paint3'), (.32, .42, 'team'), (.46, .56, 'team'), (.60, .70, 'paint3')): d.patch(u0, u1, 52, 88, .5, m); d.patch(u0, u1, 98, 134, .5, 'paint3')
+    for u0, u1, m in ((.18, .28, 'paint3'), (.32, .42, 'team'), (.46, .56, 'paint3'), (.60, .70, 'paint3')): d.patch(u0, u1, 52, 88, .5, m); d.patch(u0, u1, 98, 134, .5, m)
     d.seam(-14, .14, .84, .55, 1.3); d.seam(194, .14, .84, .5, .8); [thorn(a, (x, 27), h, 1.3, 90, 5, z0=20) for x, h in ((-40, 38), (-28, 42), (-16, 40), (-5, 32))]
     # crystal basin
     vx, vy = 13.5, -9.5; v = Dome(a, [(DEEP, 18, 18), (3, 16.4, 16.4), (8, 13, 13), (14, 14, 14), (18.4, 16, 16)], n=26, at=(vx, vy), cap=(0, 0)); v.hoop(1., 1.2); a.lathe([(16.2, 18.4), (14.0, 18.9), (13.4, 15.4)], 26, (vx, vy, 0), mat='paint3'); pool(a, vx, vy, 13.4, 15.6); v.ribs(10, 18, .02, 1, .9); v.band(.52, .55, k=10)
@@ -167,7 +167,7 @@ def factory_h():
     for u in (.08, .24, .40, .56, .72, .88): a.pipe([P(u + .02 * math.sin(math.pi * i / 22), lerp(-20, 200, i / 22), .3) for i in range(23)], 1.4, 'paint2', n=8)
     def plate(u0, u1, t0, t1, m, th=.7): a.loft([[P(lerp(u0, u1, i / 5), lerp(t0, t1, q / 6), th) for q in range(7)] + [P(lerp(u0, u1, i / 5), lerp(t0, t1, q / 6), -.4) for q in range(6, -1, -1)] for i in range(6)], m, (1, 1), smooth=50)
     for k, (u0, u1) in enumerate(((.115, .21), (.275, .37), (.435, .53), (.595, .69), (.755, .85))):
-        plate(u0, u1, 66, 114, 'team' if k in (0,) else 'paint3'); plate(u0, u1, 28, 58, 'team' if k in (1, 3) else 'paint3'); plate(u0, u1, 122, 152, 'team' if k in (1, 3) else 'paint3')
+        [plate(u0, u1, t0, t1, 'team' if k == 1 else 'paint3') for t0, t1 in ((28, 58), (66, 114), (122, 152))]
     for t in (62, 118): a.pipe([P(lerp(.1, .86, i / 16), t, .2) for i in range(17)], .55, 'glowT', n=6); [a.light(tuple(P(lerp(.12, .84, i / 9), t, 2)), 'glowT', 1.2, 1.4) for i in range(10)]
     for t in (4, 176): a.pipe([P(lerp(.1, .86, i / 16), t, .2) for i in range(17)], .5, 'glowT', n=6); [a.light(tuple(P(lerp(.12, .84, i / 9), t, 2)), 'glowT', 1.0, 1.4) for i in range(10)]
     # mouth: 34 wide, faces the front
@@ -334,7 +334,7 @@ def airfield_h():
     P = lambda u, t, o=0.: (lambda p: Vector((p.y, p.x, p.z)))(s.pt(u, t, o)); a.loft([[P(i / 16, 360 * j / 24) for j in range(24)] for i in range(17)], 'paint', (1, 1), smooth=70)
     for u in (.1, .32, .54, .76): a.pipe([P(u + .02 * math.sin(math.pi * i / 20), lerp(-18, 198, i / 20), .2) for i in range(21)], 1.2, 'paint2', n=8)
     for k, (u0, u1) in enumerate(((.15, .28), (.37, .50), (.59, .72))):
-        for t0, t1, m in ((64, 116, 'team' if k == 0 else 'paint3'), (26, 56, 'paint3' if k != 1 else 'team'), (124, 154, 'paint3' if k != 1 else 'team')): a.loft([[P(lerp(u0, u1, i / 5), lerp(t0, t1, q / 6), .6) for q in range(7)] + [P(lerp(u0, u1, i / 5), lerp(t0, t1, q / 6), -.4) for q in range(6, -1, -1)] for i in range(6)], m, (1, 1), smooth=50)
+        for t0, t1, m in ((64, 116, 'team' if k == 1 else 'paint3'), (26, 56, 'team' if k == 1 else 'paint3'), (124, 154, 'team' if k == 1 else 'paint3')): a.loft([[P(lerp(u0, u1, i / 5), lerp(t0, t1, q / 6), .6) for q in range(7)] + [P(lerp(u0, u1, i / 5), lerp(t0, t1, q / 6), -.4) for q in range(6, -1, -1)] for i in range(6)], m, (1, 1), smooth=50)
     for t in (60, 120, 6, 174): a.pipe([P(lerp(.12, .74, i / 12), t, .2) for i in range(13)], .45, 'glowT', n=6); [a.light(tuple(P(lerp(.14, .72, i / 6), t, 2)), 'glowT', 1, 1.4) for i in range(7)]
     maw(a, -24, 6.4, 33, 21, d=6, lip=1.8); [tusk(a, [(-24 + 17 * q, 8, DEEP), (-24 + 22 * q, 2, 8), (-24 + 21 * q, -1, 19), (-24 + 13 * q, 2, 30)], 2.0, .15, k=5) for q in (-1, 1)]; [root(a, (-24 + 21 * q, y), 9, 2, 0 if q > 0 else 180, 5) for q in (-1, 1) for y in (18, 30)]
     # perch

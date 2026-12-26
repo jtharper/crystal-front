@@ -116,20 +116,6 @@ const TEX={
 TEX.brick=mkTex(x=>{speck(x,'#d8d2cc',.1,3000);x.fillStyle='rgba(0,0,0,.32)';
   for(let r=0;r<16;r++){x.fillRect(0,r*16,256,2);for(let c=0;c<8;c++)x.fillRect(((c*32+(r%2)*16)%256),r*16,2,16)}
   for(let i=0;i<60;i++){x.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,240,220'},${Math.random()*.12})`;x.fillRect((Math.random()*8|0)*32,(Math.random()*16|0)*16,32,16)}grime(x,.45)});
-TEX.gdet=(()=>{const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.fillStyle='#808080';x.fillRect(0,0,512,512);
-  const wrap=(fn)=>{for(const ox of [-512,0,512])for(const oy of [-512,0,512]){x.save();x.translate(ox,oy);fn();x.restore()}};
-  for(let i=0;i<26000;i++){const v=Math.random()<.5?0:255;x.fillStyle=`rgba(${v},${v},${v},${Math.random()*.09})`;x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2)}
-  for(let i=0;i<60;i++){const px=Math.random()*512,py=Math.random()*512,r=20+Math.random()*70,a=Math.random()<.5?'0,0,0':'255,255,255',al=.04+Math.random()*.05;
-    wrap(()=>{const g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,`rgba(${a},${al})`);g.addColorStop(1,`rgba(${a},0)`);x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2)})}
-  for(let i=0;i<900;i++){const px=Math.random()*512,py=Math.random()*512,rx=1+Math.random()*3.2,ry=rx*(.5+Math.random()*.5),an=Math.random()*3,l=150+Math.random()*80|0;
-    wrap(()=>{x.fillStyle='rgba(0,0,0,.28)';x.beginPath();x.ellipse(px+1,py+1.2,rx,ry,an,0,6.3);x.fill();x.fillStyle=`rgb(${l},${l},${l-8})`;x.beginPath();x.ellipse(px,py,rx,ry,an,0,6.3);x.fill()})}
-  x.lineCap='round';for(let i=0;i<40;i++){let px=Math.random()*512,py=Math.random()*512,a=Math.random()*6.3;const pts=[[px,py]];for(let j=0;j<7;j++){a+=(Math.random()-.5)*1.2;px+=Math.cos(a)*(6+Math.random()*10);py+=Math.sin(a)*(6+Math.random()*10);pts.push([px,py])}
-    wrap(()=>{x.strokeStyle='rgba(0,0,0,.22)';x.lineWidth=.8+Math.random();x.beginPath();pts.forEach((p,k)=>k?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke()})}
-  for(let i=0;i<500;i++){const px=Math.random()*512,py=Math.random()*512,l=3+Math.random()*6,a=-Math.PI/2+(Math.random()-.5)*1.4;
-    wrap(()=>{x.strokeStyle=`rgba(${Math.random()<.5?'40,40,30':'200,200,170'},.22)`;x.lineWidth=1;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()})}
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t})();
-TEX.rock=mkTex(x=>{speck(x,'#c4c0b8',.16,5000);for(let i=0;i<22;i++){const y=Math.random()*256,h=2+Math.random()*7;x.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,250,240'},${.05+Math.random()*.1})`;x.fillRect(0,y,256,h)}
-  x.strokeStyle='rgba(0,0,0,.3)';for(let i=0;i<12;i++){let px=Math.random()*256,py=Math.random()*256;x.lineWidth=.6+Math.random();x.beginPath();x.moveTo(px,py);for(let j=0;j<5;j++){px+=(Math.random()-.5)*30;py+=Math.random()*24;x.lineTo(px,py)}x.stroke()}});
 TEX.haz=(()=>{const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');x.fillStyle='#e8b52a';x.fillRect(0,0,512,64);x.fillStyle='#16181a';
   for(let i=-1;i<9;i++){x.beginPath();x.moveTo(i*64,64);x.lineTo(i*64+32,64);x.lineTo(i*64+64,0);x.lineTo(i*64+32,0);x.closePath();x.fill()}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t})();
 TEX.grid=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#86c4f2';x.fillRect(0,0,256,256);
@@ -161,7 +147,7 @@ const TG=COLORS.map(F=>mat(F.gl,{emissive:F.ge,emissiveIntensity:1.4}));
 for(const m of [MT.plate2,MT.gun,MT.steel,MT.door,MT.dark,...TD])m.map=TEX.panel;
 for(const m of [MT.plate,MT.concrete,MT.sand])m.map=TEX.concrete;MT.pad.map=TEX.panel;MT.blackpad.map=TEX.panel;MT.crane.map=TEX.panel;
 MT.ceram.map=TEX.ceram;MT.brick.map=TEX.brick;MT.brickD=mat(0x55585a,{roughness:.92,metalness:.05});MT.brickD.map=TEX.brick;MT.rust.map=TEX.concrete;
-TEX.panelN=nrmMap(TEX.panel,6);TEX.concreteN=nrmMap(TEX.concrete,4);TEX.rockN=nrmMap(TEX.rock,7);TEX.ceramN=nrmMap(TEX.ceram,4);TEX.brickN=nrmMap(TEX.brick,5);
+TEX.panelN=nrmMap(TEX.panel,6);TEX.concreteN=nrmMap(TEX.concrete,4);TEX.ceramN=nrmMap(TEX.ceram,4);TEX.brickN=nrmMap(TEX.brick,5);
 {const N={[TEX.panel.uuid]:[TEX.panelN,.55],[TEX.concrete.uuid]:[TEX.concreteN,.45],[TEX.ceram.uuid]:[TEX.ceramN,.4],[TEX.brick.uuid]:[TEX.brickN,.6]};
   for(const m of [...Object.values(MT),...TD,...TM]){const n=m.map&&N[m.map.uuid];if(n){m.normalMap=n[0];m.normalScale=new THREE.Vector2(n[1],n[1])}}}
 for(const m of TM){m.map=TEX.panel;m.normalMap=TEX.panelN;m.normalScale=new THREE.Vector2(.35,.35)}
