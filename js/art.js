@@ -7,7 +7,7 @@
    Unit and building models are named TYPE_v, TYPE_s, TYPE_h (Vanguard, Syndicate, Helix) or TYPE_n (neutral). */
 const ART={m:{},asked:{},failed:{},mats:{}},ART_VER={};
 /* every model that exists (tools/build-web.mjs checks this list and publishes exactly these files) */
-const ART_LIST=('tank_v').split(/\s+/),ART_SET=new Set(ART_LIST);
+const ART_LIST=('arty_h arty_s arty_v bomber_v buggy_h buggy_s buggy_v gunship_v harv_h harv_s harv_v htank_h htank_s htank_v mcv_s mcv_v mlrs_h mlrs_s mlrs_v rifle_v rocket_v stank_s tank_h tank_s tank_v').split(/\s+/),ART_SET=new Set(ART_LIST);
 const ART_NEU={spike:1,radar:1},artName=(type,f)=>type+'_'+(f<0||ART_NEU[type]?'n':'vsh'[f>>4]);
 /* the model of a unit or building once it has loaded, else null (the caller then falls back to the older look) */
 const artKey=(type,f)=>{const k=artName(type,f);return ART.m[k]?k:null};
@@ -44,7 +44,7 @@ function artCompile(U){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
 /* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1 */
 function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,k=key+'|'+s+'|'+pw+'|'+dm;if(ART.mats[k])return ART.mats[k];
   const A=ART.m[key],C=COLORS[s]||null,U={tE:{value:A.e},uTeam:{value:new THREE.Color(C?C.dark:0x8a8576)},uGlow:{value:new THREE.Color(C?C.ge:0xffc878)},uPow:{value:pw},uDmg:{value:dm}};
-  const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:.9});
+  const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:.9,skinning:!!A.rig});
   m.onBeforeCompile=artCompile(U);m.customProgramCacheKey=()=>'art';m.userData.art={key,s,o:{pow:pw,dmg:dm},U};
   /* keep the shader hooks when the game clones materials (stealth fade, build ghost) */
   const ob=m.onBeforeCompile,ck=m.customProgramCacheKey;m.clone=function(){const c=THREE.MeshStandardMaterial.prototype.clone.call(this);c.onBeforeCompile=ob;c.customProgramCacheKey=ck;c.clone=this.clone;c.userData.art=null;return c};
@@ -57,9 +57,38 @@ function artLoad(key){
     for(const o of g.scene.children){const p=o.position;if(!o.isMesh){A.pts[o.name]=[p.x,p.y,p.z];continue}
       const q=o.geometry,P=q.attributes.position,h=new Float32Array(P.count);for(let i=0;i<P.count;i++)h[i]=P.getY(i)+p.y;
       q.setAttribute('hgt',new THREE.BufferAttribute(h,1));q.computeBoundingSphere();q.computeBoundingBox();A.parts.push({name:o.name,geo:q,at:p.clone()})}
+    if(A.parts.some(p=>p.name==='shinL'))artRig(A);
     ART.m[key]=A;return A}).catch(e=>{ART.failed[key]=1;console.warn('model failed to load: '+key,e);return null})}
+/* soldiers: all parts joined into one mesh (one draw call), each part stiffly bound to its own bone */
+const ART_BONES=['body','legL','shinL','legR','shinR','gun'],ART_BPAR=[-1,0,1,0,3,0];
+function artRig(A){
+  const P=ART_BONES.map(n=>A.parts.find(p=>p.name===n)).map((p,i)=>p||{name:ART_BONES[i],at:new THREE.Vector3(),geo:null}),L=P.filter(p=>p.geo);
+  const nv=L.reduce((a,p)=>a+p.geo.attributes.position.count,0),ni=L.reduce((a,p)=>a+p.geo.index.count,0);
+  const pos=new Float32Array(nv*3),nrm=new Int8Array(nv*4),uv=new Uint16Array(nv*2),hgt=new Float32Array(nv),si=new Uint8Array(nv*4),sw=new Uint8Array(nv*4),ix=new (nv>65535?Uint32Array:Uint16Array)(ni);let v=0,k=0;
+  for(const p of L){const q=p.geo.attributes,n=q.position.count,b=P.indexOf(p),I=p.geo.index;
+    for(let i=0;i<n;i++){const j=v+i;pos[j*3]=q.position.getX(i)+p.at.x;pos[j*3+1]=q.position.getY(i)+p.at.y;pos[j*3+2]=q.position.getZ(i)+p.at.z;
+      nrm[j*4]=q.normal.getX(i)*127;nrm[j*4+1]=q.normal.getY(i)*127;nrm[j*4+2]=q.normal.getZ(i)*127;uv[j*2]=q.uv.getX(i);uv[j*2+1]=q.uv.getY(i);hgt[j]=pos[j*3+1];si[j*4]=b;sw[j*4]=255}
+    for(let i=0;i<I.count;i++)ix[k++]=I.getX(i)+v;v+=n}
+  const g=new THREE.BufferGeometry(),uvN=L[0].geo.attributes.uv.normalized;
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nrm,4,true));g.setAttribute('uv',new THREE.BufferAttribute(uv,2,uvN));
+  g.setAttribute('hgt',new THREE.BufferAttribute(hgt,1));g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4,true));
+  g.setIndex(new THREE.BufferAttribute(ix,1));g.computeBoundingSphere();g.boundingSphere.radius*=1.15;g.computeBoundingBox();A.rig={geo:g,at:P.map(p=>p.at.clone())}}
+function artSoldier(g,A,m){
+  const B=A.rig.at.map((p,i)=>{const b=new THREE.Bone();b.name=ART_BONES[i];b.position.copy(p);if(ART_BPAR[i]>0)b.position.sub(A.rig.at[ART_BPAR[i]]);return b});
+  B.forEach((b,i)=>{if(i)B[ART_BPAR[i]].add(b)});
+  const me=new THREE.SkinnedMesh(A.rig.geo,m);me.castShadow=me.receiveShadow=true;me.userData.keep=true;me.userData.rig=true;g.add(B[0]);g.add(me);g.updateMatrixWorld(true);me.bind(new THREE.Skeleton(B));return A.pts}
+/* a copied soldier needs bones of its own, otherwise the whole army walks in step */
+function artOwnBones(g){g.traverse(o=>{if(!o.isSkinnedMesh)return;const by={};g.traverse(b=>{if(b.isBone)by[b.name]=b});o.skeleton=new THREE.Skeleton(ART_BONES.map(n=>by[n]),o.skeleton.boneInverses)});return g}
+function artFree(g){g.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.dispose)o.skeleton.dispose()})}
+/* walk cycle: thighs swing, the knee of the leg coming forward bends. m = 0 standing .. 1 running */
+function artWalk(r,ph,m,now){
+  const s=Math.sin(ph),c=Math.cos(ph);r.legL.rotation.z=s*.66*m+.03;r.legR.rotation.z=-s*.66*m+.03;
+  r.shinL.rotation.z=-(.10+1.05*Math.max(0,c))*m-.03;r.shinR.rotation.z=-(.10+1.05*Math.max(0,-c))*m-.03;
+  if(r.gun){r.gun.rotation.y=Math.sin(ph)*.07*m;r.gun.rotation.z=-.10*m+Math.sin(now*1.4+r.e.id)*.016*(1-m)}
+}
+
 /* put a loaded model into group g. Every part except 'body' becomes a named group at its pivot; returns the marked points */
-function artInto(g,key,s,o){const A=ART.m[key];if(!A)return null;const m=artMat(key,s,o);
+function artInto(g,key,s,o){const A=ART.m[key];if(!A)return null;const m=artMat(key,s,o);if(A.rig)return artSoldier(g,A,m);
   for(const p of A.parts){const me=new THREE.Mesh(p.geo,m);me.castShadow=me.receiveShadow=true;me.userData.keep=true;
     if(p.name==='body'){me.position.copy(p.at);g.add(me);continue}
     const gr=new THREE.Group();gr.name=p.name.split('.')[0].replace(/\d+$/,'');gr.position.copy(p.at);gr.add(me);g.add(gr)}

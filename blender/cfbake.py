@@ -144,7 +144,7 @@ def smart(name, fac, zdust):
     t.put(pr.inputs['Base Color'], g(t.mix(tm, t.mix(t.sub(1., t.mul(1., S['ao']) if isinstance(S['ao'], bpy.types.NodeSocket) else 1.), alb, (0, 0, 0)), t.mix(1., alb, teamc.outputs[0], 'MULTIPLY'))))
     t.put(pr.inputs['Metallic'], t.math('SUBTRACT', 1., t.mul(fin, 2.), clamp=True)); t.put(pr.inputs['Roughness'], S['rough']); t.put(pr.inputs['Normal'], S['nrm'])
     if S['emi'] is not None:
-        t.put(pr.inputs['Emission Color'], g(t.mix(tm, S['emi'], t.mix(1., S['emi'], teamc.outputs[0], 'MULTIPLY')))); t.put(pr.inputs['Emission Strength'], 4.)
+        t.put(pr.inputs['Emission Color'], g(t.mix(tm, S['emi'], t.mix(1., S['emi'], teamc.outputs[0], 'MULTIPLY')))); t.put(pr.inputs['Emission Strength'], 1.7)
     # pass outputs
     links = {'A': S['alb'], 'B': t.comb(S['fin'], S['rough'], S['ao']), 'E': S['emi'] if S['emi'] is not None else (0, 0, 0),
              'P': t.vec('MULTIPLY_ADD', P, (1 / 400,) * 3), 'T': t.vec('MULTIPLY_ADD', TN, (.5,) * 3)}
@@ -183,7 +183,10 @@ def _surface(t, d, P, N, TN, zdust):
         b = t.new('ShaderNodeTexBrick', {'Vector': uv, 'Scale': 1., 'Mortar Size': .10, 'Mortar Smooth': .2, 'Brick Width': 1.7, 'Row Height': 1.7, 'Color1': (*col, 1), 'Color2': (*[q * 1.35 for q in col], 1), 'Mortar': (.42, .44, .47, 1)}, offset=0.)
         c = b.outputs[0]
     elif kind == 'crys':
-        f = t.ramp(t.noise(P, .8, 3), .3, .7); c = t.mix(f, col, tuple(min(1, q * 1.5 + .12) for q in col)); emi = t.mix(f, tuple(q * .35 for q in d['emit']), d['emit'])
+        # every facet its own brightness, soft veins inside, light gathering along the edges
+        k = t.ramp(t.vec('DOT_PRODUCT', TN, (.446, -.495, .745)), -.55, .95); f = t.math('ADD', t.mul(k, .82), t.mul(t.ramp(t.noise(P, .55, 3), .3, .7), .18), clamp=True)
+        c = t.mix(f, tuple(q * .22 for q in col), tuple(min(1, q * 1.15 + .05) for q in col)); e = d['emit']
+        emi = t.mix(t.mul(convex, .7), t.mix(f, tuple(q * .16 for q in e), tuple(q * .92 for q in e)), tuple(min(1, q * 1.1 + .22) for q in e))
     elif kind == 'shell':
         # colour drifts with the direction a surface faces, like a beetle's back; fine growth lines run along it
         hue = t.math('ADD', t.mul(ny, .25), t.add(t.mul(nx, .2), t.ramp(n1, .3, .7)), clamp=True); c = t.mix(hue, col, c2)

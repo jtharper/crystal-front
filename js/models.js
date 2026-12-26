@@ -994,7 +994,8 @@ function modelUnit(u){
   const fu=skinOf(u.side),g=fromTmpl('u:'+u.type+':'+fu,()=>buildUnit(u.type,fu));g.userData.ent=u;
   const tu=g.getObjectByName('turret')||null;
   let cm=null;if(UDEF[u.type].stealth){cm=[];g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;cm.push(o.material)}})}
-  return {g,e:u,cm,turret:tu,tx0:tu?tu.position.x:0,air:g.getObjectByName('air')||null,rotL:g.getObjectByName('rotorL')||null,rotR:g.getObjectByName('rotorR')||null,bombs:g.getObjectByName('bombs')||null,gear:g.getObjectByName('gear')||null,bin:g.getObjectByName('bin')||null,legL:g.getObjectByName('legL'),legR:g.getObjectByName('legR'),gun:g.getObjectByName('gun'),top:UTOP[u.type]};
+  return {g,e:u,cm,turret:tu,tx0:tu?tu.position.x:0,air:g.getObjectByName('air')||null,rotL:g.getObjectByName('rotorL')||null,rotR:g.getObjectByName('rotorR')||null,bombs:g.getObjectByName('bombs')||null,gear:g.getObjectByName('gear')||null,bin:g.getObjectByName('bin')||null,legL:g.getObjectByName('legL'),legR:g.getObjectByName('legR'),shinL:g.getObjectByName('shinL')||null,shinR:g.getObjectByName('shinR')||null,gun:g.getObjectByName('gun'),gx0:0,roll:g.getObjectByName('roll')||null,
+    /* Helix vehicles float */hov:UDEF[u.type].armor!=='inf'&&!UDEF[u.type].air&&/_h$/.test(g.userData.art||''),top:UTOP[u.type]};
 }
 function modelBld(b){
   const fb=skinOf(b.side),g=fromTmpl('b:'+b.type+':'+fb,()=>buildBld(b.type,fb));g.userData.ent=b;

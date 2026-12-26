@@ -244,7 +244,7 @@ const tmpl={};
 function fromTmpl(key,build){
   if(!tmpl[key]){const g=build(),subs=[],f=+key.split(':')[2]||0;g.traverse(o=>{if(o.isGroup)subs.push(o)});
     subs.forEach(s=>{if(typeof uberize==='function')try{uberize(s,f)}catch(e){console.warn(e)}bake(s)});tmpl[key]=g}
-  return tmpl[key].clone();
+  const c=tmpl[key].clone();return typeof artOwnBones==='function'?artOwnBones(c):c;
 }
 function spikes(g,pts,r,h,tilt){for(const p of pts)P(g,G.cone(r,h,4),MT.spike,p[0],p[1],p[2],p[3]||0,0,p[4]||0)}
 function edgeGlow(g,w,h,y,s){
