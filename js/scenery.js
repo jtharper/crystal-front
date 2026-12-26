@@ -175,7 +175,7 @@ function buildWrecks(){
   /* one side of every road, facing it */
   {const k=curMap.dry||curMap.ice?'p_pole':'p_lamp',seen=[];for(const P of ROADS){let nx=90;for(let i=1;i<P.length;i++){if(P[i][2]<nx)continue;nx+=k==='p_lamp'?118:124;const dx=P[i][0]-P[i-1][0],dz=P[i][1]-P[i-1][1],l=Math.hypot(dx,dz)||1,x=P[i][0]-dz/l*29,z=P[i][1]+dx/l*29,j=ti(x,z);
      if(x<T||z<T||x>WW-T||z>WH-T||ter[j]||cry[j]>0||inPlaza(x/T,z/T)||BASES.some(b=>Math.hypot(x/T-b[0],z/T-b[1])<8)||seen.some(q=>Math.hypot(q[0]-x,q[1]-z)<70)||ROADS.some(Q=>Q!==P&&Q.some((p,a)=>a%3===0&&Math.hypot(p[0]-x,p[1]-z)<27)))continue;
-     seen.push([x,z]);add(k,scAt(x,hAt(x,z)-.3,z,Math.atan2(dx,dz)+(k==='p_lamp'?0:0),1,1,1,(sr()-.5)*.05,(sr()-.5)*.05))}}}
+     seen.push([x,z]);if(k==='p_lamp'){const l=Math.hypot(dx,dz)||1;groundGlow(x+dz/l*9,z-dx/l*9,58,1)}add(k,scAt(x,hAt(x,z)-.3,z,Math.atan2(dx,dz)+(k==='p_lamp'?0:0),1,1,1,(sr()-.5)*.05,(sr()-.5)*.05))}}}
   for(const k in by)artScatter(k,by[k]);buildCity()}
 function buildCity(){if(GFX==='low'||TOUCH)return;srSeed(11003+MW+curMap.key.length*13);const by={},P=[],N=Math.round((curMap.dry||curMap.ice?10:22)*MW/84);
   for(let k=0,t=0;k<N&&t<500;t++){const sd=(sr()*4)|0;if(sd===1&&sr()<.7)continue;const al=-120+sr()*(WW+240),d=95+sr()*sr()*330,[x,z]=sd===0?[al,-d]:sd===1?[al,WH+d]:sd===2?[-d,al]:[WW+d,al];if(P.some(q=>Math.hypot(q[0]-x,q[1]-z)<112))continue;let lo=1e9,hi=-1e9;for(let a=-1;a<=1;a+=.5)for(let b=-1;b<=1;b+=.5){const h=outH(x+a*46,z+b*38);lo=Math.min(lo,h);hi=Math.max(hi,h)}if(hi-lo>13)continue;

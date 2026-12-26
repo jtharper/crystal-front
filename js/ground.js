@@ -28,7 +28,7 @@ const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p
 const groundSet=M=>{const D=GMAPS[M.key]||GMAPS.valley,tn=G_TONE[M.key]||{};return G_SLOT.map(k=>{const d=D[k]||G_ALL[k],t=tn[k]||[1,1,1];return {n:d[0],t:[d[1]*t[0]*G_DIM,d[2]*t[1]*G_DIM,d[3]*t[2]*G_DIM,d[4]]}})};
 const G2=()=>!!renderer&&renderer.capabilities.isWebGL2;
 /* ---- the two texture arrays: colour + height, and slope ---- */
-const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0},uGCh:{value:0}};
+const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0},uGCh:{value:0},uGNi:{value:0}};
 /* finished sets of textures by map: the one in use and at most one being prepared for the next match */
 const GR={sets:new Map(),flat:null};
 const gArr=(d,w,h,n,rg)=>{const t=new THREE.DataTexture2DArray(d,w,h,n);t.format=rg?THREE.RGFormat:THREE.RGBAFormat;if(rg)t.internalFormat='RG8';t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;
@@ -119,14 +119,16 @@ function miniTerrain(D1){
     if(t===1||t===6)c=R.map(k=>k*(.8+NZN(X0/60,Z0/60)*.45));else if(t===2||t===5)c=w;else if(t===3)c=F.map(k=>k*(.7+NZN(X0/50,Z0/50)*.7));else if(t===4)c=X.map(k=>k*.8);else if(D1[((y+.5)*4/Q|0)*MW*4+((x+.5)*4/Q|0)]<20)c=X;
     let sh=t===2||t===5?1:1+(hAt(X0-12,Z0-12)-hAt(X0+12,Z0+12))*.026+Math.max(0,hAt(X0,Z0))*.004;sh=Math.max(.45,Math.min(1.5,sh));const o=(y*W+x)*4;D[o]=c[0]*sh;D[o+1]=c[1]*sh;D[o+2]=c[2]*sh;D[o+3]=255}
   g.putImageData(im,0,0)}
-/* what changes on the ground during a match, two points per tile: r = crystal glow (fades as a field is mined), g = slabs under buildings, b = burnt earth */
+/* what changes on the ground during a match, two points per tile: r = crystal glow (fades as a field is mined), g = slabs under buildings, b = burnt earth, a = lamp light at night */
 function gPut(x0,y0,x1,y1,c,f){const t=GU.uGTb.value;if(!t)return;const d=t.image.data,W=MW*2,H=MH*2;let ch=false;for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)for(let x=Math.max(0,x0);x<Math.min(W,x1);x++){const i=(y*W+x)*4+c,v=Math.max(0,Math.min(255,f(x,y,d[i])|0));if(d[i]!==v){d[i]=v;ch=true}}if(ch)t.needsUpdate=true}
 const groundTib=(i,a)=>{const x=i%MW*2,y=(i/MW|0)*2;gPut(x,y,x+2,y+2,0,()=>a*255)};
-const groundPad=e=>gPut(e.tx*2,e.ty*2,(e.tx+e.w)*2,(e.ty+e.h)*2,1,()=>255);
+const groundPad=e=>{gPut(e.tx*2,e.ty*2,(e.tx+e.w)*2,(e.ty+e.h)*2,1,()=>255);groundGlow(e.x,e.y+e.h*6,Math.max(e.w,e.h)*16+34,.62)};
 const groundBurn=(x,z,r,a)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,2,(i,j,o)=>Math.max(o,a*255*Math.min(1,1.6*(1-Math.hypot(i+.5-X,j+.5-Y)/q))))};
+/* light on the ground around a lamp or a building, seen at night; v = 0 takes it away */
+const groundGlow=(x,z,r,v)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,3,(i,j,o)=>{const k=Math.max(0,1-Math.hypot(i+.5-X,j+.5-Y)/q);return v?Math.max(o,v*255*k*k*(3-2*k)):k>0?0:o})};
 /* ---- the shader ---- */
 const G_PARS=`precision highp sampler2DArray;
-uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh;varying vec3 vGN;
+uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn,uGCh,uGNi;varying vec3 vGN;
 vec3 gC,gB,gE;float gH,gR;
 float gMix(float w,float hn){return smoothstep(-.28,.28,w*2.-1.+(hn-gH)*.72);}
 /* lay one more ground over what is there: its high parts come through first */
@@ -166,6 +168,7 @@ const G_MAIN=`
  {float fl=smoothstep(.965,.995,gn.y);cfPud=uCfWet*fl*smoothstep(.52,.62,nB.g*.55+nA.g*.25+(1.-gH)*.24);
   float bank=uGIn*(1.-uGCh)*smoothstep(1.2,-1.6,vCfW.y+(nB.g-.5)*2.)*step(.02,s1.b);cfSub=uGIn*(1.-uGCh)*step(vCfW.y,-2.6);gC*=mix(1.,.07,uGCh*smoothstep(-8.,-72.,vCfW.y));cfWt=max(uCfWet*(.55+cfPud*.45),bank*.8);gC*=1.-cfWt*.48;
   cfRgh=mix(clamp(gR+(gH-.5)*-.16+(nB.r-.5)*.1,.35,1.),mix(.42,.07,cfPud),cfWt);}
+ if(uGNi>0.)gE+=gC*vec3(1.,.70,.40)*texture2D(uGTb,gp/uCfSize).a*uGIn*uGNi*1.7;
  diffuseColor.rgb=gC;`;
 function groundCompile(inside){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,GU);sh.uniforms.uGIn={value:inside};
   sh.vertexShader='varying vec3 vGN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGN=normal;');

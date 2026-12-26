@@ -107,6 +107,8 @@ function updWeather(dt){
   if(wxFlash>0){wxFlash=Math.max(0,wxFlash-dt*2.6);const f=wxFlash*(wxFlash>.55||(wxFlash>.25&&wxFlash<.4)?1:.25);hemi.intensity=WXB.hemi*(1+f*2.6);sun.intensity=WXB.sun*(1+f*1.2)}
 }
 
+/* how much of the sky's light the models mirror: less at night and in a storm */
+let WXE=1;
 let envDone=false;
 function makeEnv(){
   if(envDone||!renderer)return;envDone=true;
@@ -122,9 +124,10 @@ function applyBiome(){
   const M=curMap,hz=new THREE.Color(M.ga[0]/255,M.ga[1]/255,M.ga[2]/255).lerp(new THREE.Color(M.hemi[0]),.38).multiplyScalar(.66);
   scene.background.copy(hz);scene.fog.color.copy(hz);if(outPlane)outPlane.material.color.copy(hz);
   hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2]*.42;sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1]*1.12;CFT.value.set(...M.fogT);
+  WXE=pickWx==='night'?.5:pickWx==='storm'?.8:1;if(typeof ART!=='undefined')for(const k in ART.mats){const m=ART.mats[k];m.envMapIntensity=artEnv(m.userData.art.s)}GU.uGNi.value=pickWx==='night'?1:pickWx==='storm'?.4:0;
   WXF=1;renderer.toneMappingExposure=1.18;if(crysM)crysM.material.emissiveIntensity=.62;
-  if(pickWx==='night'){hz.lerp(new THREE.Color(0x0e1a30),.72).multiplyScalar(.55);hemi.color.lerp(new THREE.Color(0x6f88c8),.75);hemi.groundColor.multiplyScalar(.4);hemi.intensity*=.5;
-    sun.color.setHex(0xa8bcff);sun.intensity*=.36;CFT.value.set(.82,.9,1.15,.34);renderer.toneMappingExposure=1.08;if(crysM)crysM.material.emissiveIntensity=1.25;WXF=.9}
+  if(pickWx==='night'){hz.lerp(new THREE.Color(0x0e1a30),.72).multiplyScalar(.55);hemi.color.lerp(new THREE.Color(0x6f88c8),.75);hemi.groundColor.multiplyScalar(.4);hemi.intensity*=.66;
+    sun.color.setHex(0xa8bcff);sun.intensity*=.50;CFT.value.set(.82,.9,1.15,.34);renderer.toneMappingExposure=1.08;if(crysM)crysM.material.emissiveIntensity=1.25;WXF=.9}
   else if(pickWx==='storm'){const k=wxKind(),tc=new THREE.Color(k==='snow'?0xc8d2dc:k==='sand'?0xb08a5c:0x6a7682);hz.lerp(tc,.62);
     hemi.intensity*=.85;sun.intensity*=k==='sand'?.62:.45;hemi.color.lerp(tc,.3);WXF=k==='rain'?.6:k==='sand'?.46:.52}
   {const v=document.getElementById('wxVeil');if(v)v.className=pickWx==='storm'?'wx-'+wxKind():pickWx==='night'?'wx-night':''}

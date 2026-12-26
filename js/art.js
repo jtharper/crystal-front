@@ -7,7 +7,7 @@
    Unit and building models are named TYPE_v, TYPE_s, TYPE_h (Vanguard, Syndicate, Helix) or TYPE_n (neutral). */
 const ART={m:{},asked:{},failed:{},mats:{}},ART_VER={};
 /* every model that exists (tools/build-web.mjs checks this list and publishes exactly these files) */
-const ART_LIST=('airfield_s airfield_v arty_h arty_s arty_v barracks_h barracks_s barracks_v bomber_h bomber_s bomber_v buggy_h buggy_s buggy_v c_flats c_ruin c_tower c_works eng_h eng_s eng_v factory_s factory_v gren_h gren_s gren_v guard_s guard_v gunship_h gunship_s gunship_v harv_h harv_s harv_v htank_h htank_s htank_v m_cliffs m_rocks mcv_h mcv_s mcv_v missile_s missile_v mlrs_h mlrs_s mlrs_v outpost_s outpost_v p_barrier p_bridge p_crates p_drums p_lamp p_pole p_ruin_block p_ruin_house p_ruin_shop p_wreck_cars p_wreck_tank p_wreck_truck power_h power_s power_v refinery_h refinery_s refinery_v rifle_h rifle_s rifle_v rift_h rocket_h rocket_s rocket_v shield_v shrine_s shrine_v sniper_h sniper_s sniper_v stank_s tank_h tank_s tank_v tech_s tech_v turret_h turret_s turret_v yard_h yard_s yard_v').split(/\s+/),ART_SET=new Set(ART_LIST);
+const ART_LIST=('airfield_s airfield_v arty_h arty_s arty_v barracks_h barracks_s barracks_v bomber_h bomber_s bomber_v buggy_h buggy_s buggy_v c_flats c_ruin c_tower c_works eng_h eng_s eng_v factory_h factory_s factory_v gren_h gren_s gren_v guard_h guard_s guard_v gunship_h gunship_s gunship_v harv_h harv_s harv_v htank_h htank_s htank_v m_cliffs m_rocks mcv_h mcv_s mcv_v missile_h missile_s missile_v mlrs_h mlrs_s mlrs_v outpost_s outpost_v p_barrier p_bridge p_crates p_drums p_lamp p_pole p_ruin_block p_ruin_house p_ruin_shop p_wreck_cars p_wreck_tank p_wreck_truck power_h power_s power_v refinery_h refinery_s refinery_v rifle_h rifle_s rifle_v rift_h rocket_h rocket_s rocket_v shield_v shrine_s shrine_v sniper_h sniper_s sniper_v stank_s tank_h tank_s tank_v tech_s tech_v turret_h turret_s turret_v yard_h yard_s yard_v').split(/\s+/),ART_SET=new Set(ART_LIST);
 const ART_NEU={spike:1,radar:1},artName=(type,f)=>type+'_'+(f<0||ART_NEU[type]?'n':'vsh'[f>>4]);
 /* the model of a unit or building once it has loaded, else null (the caller then falls back to the older look) */
 const artKey=(type,f)=>{const k=artName(type,f);return ART.m[k]?k:null};
@@ -42,9 +42,10 @@ function artCompile(U){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
     .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
     .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.7)*uPow;')}}
 /* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1 */
+const artEnv=s=>.9*(typeof WXE==='number'?s<0?WXE*WXE:WXE:1);
 function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,k=key+'|'+s+'|'+pw+'|'+dm;if(ART.mats[k])return ART.mats[k];
   const A=ART.m[key],C=COLORS[s]||null,U={tE:{value:A.e},uTeam:{value:new THREE.Color(C?C.dark:0x8a8576)},uGlow:{value:new THREE.Color(C?C.ge:0xffc878)},uPow:{value:pw},uDmg:{value:dm}};
-  const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:.9,skinning:!!A.rig});
+  const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:artEnv(s),skinning:!!A.rig});
   m.onBeforeCompile=artCompile(U);m.customProgramCacheKey=()=>'art';m.userData.art={key,s,o:{pow:pw,dmg:dm},U};
   /* keep the shader hooks when the game clones materials (stealth fade, build ghost) */
   const ob=m.onBeforeCompile,ck=m.customProgramCacheKey;m.clone=function(){const c=THREE.MeshStandardMaterial.prototype.clone.call(this);c.onBeforeCompile=ob;c.customProgramCacheKey=ck;c.clone=this.clone;c.userData.art=null;return c};
