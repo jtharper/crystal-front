@@ -15,7 +15,7 @@ function newWorld(sd0,facs,opt){SIMIN++;try{newWorld0(sd0,facs,opt)}finally{SIMI
 function newWorld0(sd0,facs,opt){
   opt=opt||{};
   seed(sd0>>>0);curMap=MAPS[pickMap];setMapSize(mapSize(curMap));
-  units=[];blds=[];projs=[];fxs=[];sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
+  units=[];blds=[];projs=[];fxs=[];fxClear();sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
   genMap();
   const pc=playerCol(),cols=opt.cols||[pc,...COL_ORDER.filter(c=>c!==pc)],cor=opt.corners||[0,1,2,3];
   sides=facs.map((fc,id)=>({id,fac:fc,col:cols[id],corner:cor[id],team:(opt.teams||[])[id]||0,ai:opt.ai&&opt.ai[id]!=null?!!opt.ai[id]:id!==0,diff:(opt.diffs||[])[id]||diffKey,credits:opt.credits||2500,q:{b:[],d:[],i:[],v:[]},up:{},rs:null,ready:null,readyD:null,pw:0,use:0,low:false}));
@@ -147,8 +147,8 @@ function update(dt){
         for(let i=0;i<2;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*20,y:t.y+(rng()-.5)*20,age:-rng()*.1,life:.35,r:11});fxs.push({t:'dust',x:t.x,y:t.y,h:2,age:0,life:.9,r:9})}
       if(p.wt==='shell'){for(const u of units)if(!u.dead&&u!==t&&enemy(u.side,p.side)&&!flying(u)&&Math.hypot(u.x-t.x,u.y-t.y)<T*1.4)hurt(u,p.dmg*.45*MUL.shell[armorOf(u)],p.src);
         for(let i=0;i<4;i++)fxs.push({t:'boom',x:t.x+(rng()-.5)*30,y:t.y+(rng()-.5)*30,age:-rng()*.15,life:.45,r:16});fxs.push({t:'smoke',x:t.x,y:t.y,age:0,life:1.4,r:12})}
-      if(p.laser)fxs.push({t:'flash',x:t.x,y:t.y,h:p.h1,col:p.col,age:0,life:.18,r:p.wt==='bullet'?4:9});
-      else fxs.push({t:'boom',x:p.x,y:p.y,age:0,life:.3,r:p.wt==='bullet'||p.wt==='snipe'?5:12});
+      if(p.laser)fxs.push({t:'flash',x:t.x,y:t.y,h:p.h1,col:p.col,age:0,life:.18,r:p.wt==='bullet'?4:9,hit:p});
+      else fxs.push({t:'boom',x:p.x,y:p.y,age:0,life:.3,r:p.wt==='bullet'||p.wt==='snipe'?5:12,hit:p});
     }else{p.x+=dx/dist*st;p.y+=dy/dist*st}
   }
   for(const b of blds)if(!b.dead&&b.hp<b.mhp*.5&&rng()<dt*5)fxs.push({t:'smoke',x:b.x+(rng()-.5)*b.w*T*.6,y:b.y+(rng()-.5)*b.h*T*.6,age:0,life:1.2,r:7});

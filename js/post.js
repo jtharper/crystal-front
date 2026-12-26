@@ -65,6 +65,8 @@ const AtmosShader={
       ao=1.-(1.-ao/ws)*uStrength;
       /* glowing and very bright pixels are light sources: they are not darkened */
       float m=max(col.r,max(col.g,col.b));ao=mix(ao,1.,smoothstep(1.,1.5,m));
+      /* smoke lowers the alpha channel by how much it covers (fx.js): no contact shadows on top of it */
+      ao=mix(1.,ao,clamp(col.a,0.,1.));
       col.rgb*=mix(1.,ao,smoothstep(uFar*.6,uFar*.3,d));
       if(uFogOn>.5){fg/=ws;col.rgb=col.rgb*fg.a+fg.rgb;}
       gl_FragColor=col;}`

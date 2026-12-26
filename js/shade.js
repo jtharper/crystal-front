@@ -21,15 +21,19 @@ const NZ_TEX=(()=>{
 /* uCfQ: 1 = these effects on (High, Medium), 0 = plain shading (Low). uCfHdr: extra brightness of glowing parts for bloom.
    uCfPen: how fast the sun's shadows soften with distance. uCfWet: rain-soaked ground. uCfCaus: caustics on river beds. */
 const CFX={uNz:{value:NZ_TEX},uCfQ:{value:0},uCfHdr:{value:0},uCfPen:{value:0},uCfWet:{value:0},uCfCaus:{value:0},uCfT:{value:0},
-  uCfDirt:{value:new THREE.Vector3(.4,.35,.26)},uCfCov:{value:new THREE.Vector4(.4,.4,.3,0)}};
-const SHADE_PARS=`uniform sampler2D uNz;uniform float uCfQ,uCfHdr,uCfWet,uCfCaus,uCfT;uniform vec3 uCfDirt;uniform vec4 uCfCov;
+  uCfDirt:{value:new THREE.Vector3(.4,.35,.26)},uCfCov:{value:new THREE.Vector4(.4,.4,.3,0)},
+  /* light thrown by explosions and shots (fx.js): place and reach, colour, how many */
+  uFxL:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uFxC:{value:[0,1,2,3].map(()=>new THREE.Vector3())},uFxN:{value:0}};
+const SHADE_PARS=`uniform sampler2D uNz;uniform float uCfQ,uCfHdr,uCfWet,uCfCaus,uCfT;uniform vec3 uCfDirt;uniform vec4 uCfCov,uFxL[4];uniform vec3 uFxC[4];uniform float uFxN;
 vec3 cfToView(vec3 d){return normalize((viewMatrix*vec4(d,0.)).xyz);}
+vec3 cfFlash(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<4;i++){if(float(i)>=uFxN)break;vec3 d=uFxL[i].xyz-p;float q=dot(d,d)/(uFxL[i].w*uFxL[i].w);if(q<1.){float a=1.-q;s+=uFxC[i]*a*a/(1.+9.*q)*(.3+.7*max(0.,dot(n,cfToView(normalize(d)))));}}return s;}
 /* light passing through thin material: soft wrap on the shaded side plus a glow when looking toward the sun */
 vec3 cfSSS(vec3 L,vec3 V,vec3 N,vec3 sun,vec3 tint){float d=dot(N,L),w=clamp((d+.6)/1.6,0.,1.)-clamp(d,0.,1.),b=pow(clamp(dot(V,-normalize(L+N*.35)),0.,1.),3.);return sun*tint*(w*.6+b*1.3);}
 `;
 /* runs after the lights are summed: a sky-coloured rim where a surface turns away from the camera (fresnel) */
 const SHADE_RIM=`
 #if NUM_HEMI_LIGHTS > 0
+ if(uFxN>.5)reflectedLight.directDiffuse+=diffuseColor.rgb*cfFlash(vCfW,geometry.normal);
  if(uCfQ>.5){float cfF=pow(1.-clamp(dot(geometry.normal,geometry.viewDir),0.,1.),3.);
   reflectedLight.indirectSpecular+=hemisphereLights[0].skyColor*cfF*(.5+.5*dot(geometry.normal,cfToView(vec3(0.,1.,0.))))*(1.-roughnessFactor*.55)*CF_RIM;}
 #endif`;

@@ -60,9 +60,9 @@ function kill(e){
   e.dead=true;if(e.q&&e.q.length)sides[e.side].credits+=e.q.reduce((a,i)=>a+i.paid,0);sfx(e.k==='b'?'boomBig':'boomSmall',e.x,e.y);
   if(e.k==='b'){
     for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)occ[y*MW+x]=0;
-    for(let i=0;i<5+e.w*e.h;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*e.w*T,y:e.y+(rng()-.5)*e.h*T,age:-rng()*.6,life:.7,r:18+rng()*18});
-  }else if(e.air&&e.alt>8){for(let i=0;i<3;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*20,y:e.y+(rng()-.5)*20,h:e.alt+(rng()-.5)*10,age:-rng()*.2,life:.6,r:20})}
-  else fxs.push({t:'boom',x:e.x,y:e.y,age:0,life:.5,r:e.air?24:e.type==='tank'||e.type==='harv'||e.type==='htank'||e.type==='mlrs'?(e.type==='htank'?32:26):14});
+    for(let i=0;i<5+e.w*e.h;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*e.w*T,y:e.y+(rng()-.5)*e.h*T,age:-rng()*.6,life:.7,r:18+rng()*18,src:e});
+  }else if(e.air&&e.alt>8){for(let i=0;i<3;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*20,y:e.y+(rng()-.5)*20,h:e.alt+(rng()-.5)*10,age:-rng()*.2,life:.6,r:20,src:e})}
+  else fxs.push({t:'boom',x:e.x,y:e.y,age:0,life:.5,r:e.air?24:e.type==='tank'||e.type==='harv'||e.type==='htank'||e.type==='mlrs'?(e.type==='htank'?32:26):14,src:e});
 }
 
 /* ---------- pathfinding ---------- */
@@ -225,8 +225,8 @@ function shoot(a,tg,d){
     projs.push({x:m.x,y:m.y,px:m.x,py:m.y,x0:m.x,y0:m.y,h0:m.h,h1:th,tgt:tg,dmg:two?d.dmg/2:d.dmg,wt,sp,side:a.side,src:a,n:0,laser,beam,col,loft:a.type==='mlrs',
       d0:Math.max(1,Math.hypot(tg.x-m.x,tg.y-m.y))});
     if(beam)fxs.push({t:'beam',x:m.x,y:m.y,h:m.h,x1:tg.x,y1:tg.y,h1:th,col,w:wt==='snipe'?1.1:a.type==='htank'?2.2:1.7,age:0,life:wt==='snipe'?.2:.24});
-    if((wt!=='bullet'&&wt!=='chain')||laser)fxs.push({t:'flash',x:m.x,y:m.y,h:m.h,col:laser?col:null,age:0,life:laser?.1:.12,r:a.type==='htank'||wt==='cannon'?9:wt==='bullet'?3:6});
-    else fxs.push({t:'flash',x:m.x,y:m.y,h:m.h,age:0,life:.06,r:3});
+    if((wt!=='bullet'&&wt!=='chain')||laser)fxs.push({t:'flash',x:m.x,y:m.y,h:m.h,col:laser?col:null,age:0,life:laser?.1:.12,r:a.type==='htank'||wt==='cannon'?9:wt==='bullet'?3:6,src:a});
+    else fxs.push({t:'flash',x:m.x,y:m.y,h:m.h,age:0,life:.06,r:3,src:a});
     if(!laser&&(wt==='cannon'||wt==='tcannon'||wt==='shell'))fxs.push({t:'puff',x:m.x,y:m.y,h:m.h,age:0,life:.7,r:wt==='shell'?9:7});
     if(!laser&&a.type==='mlrs')fxs.push({t:'puff',x:m.x,y:m.y,h:m.h-4,age:0,life:1,r:10});
   }

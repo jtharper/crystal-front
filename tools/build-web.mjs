@@ -65,6 +65,13 @@ fs.writeFileSync(path.join(OUT, 'js', 'art.js'), art.replace('ART_VER={}', 'ART_
   fs.writeFileSync(path.join(OUT, 'js', 'ground.js'), src.replace('GVER={}', 'GVER=' + JSON.stringify(gv)));
 }
 
+{ // films of explosions, fire and smoke (js/fx.js)
+  const fv = {}, src = fs.readFileSync(rel('js', 'fx.js'), 'utf8');
+  for (const f of fs.readdirSync(rel('tex', 'fx'))) fv[f.replace(/\.webp$/, '')] = mkHash('sha1').update(fs.readFileSync(rel('tex', 'fx', f))).digest('hex').slice(0, 8);
+  if (!src.includes('FXV={}')) throw new Error('FXV marker missing in fx.js');
+  fs.writeFileSync(path.join(OUT, 'js', 'fx.js'), src.replace('FXV={}', 'FXV=' + JSON.stringify(fv)));
+}
+
 // --- build id: both online players must run the same game code (a hash of every script) ---
 {
   const { createHash } = await import('node:crypto');

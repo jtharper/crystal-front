@@ -35,7 +35,7 @@ const gArr=(d,w,h,n,rg)=>{const t=new THREE.DataTexture2DArray(d,w,h,n);t.format
   t.anisotropy=ANISO;t.needsUpdate=true;return t};
 const gFlat=names=>{const c=new Uint8Array(names.length*4),n=new Uint8Array(names.length*2).fill(128);names.forEach((k,i)=>{const m=G_TEX[k][0];c.set([m[0]*255,m[1]*255,m[2]*255,128],i*4)});return [gArr(c,1,1,names.length),gArr(n,1,1,names.length,true)]};
 const GVER={};
-async function gPixels(f,R){const u='tex/ground/'+f+'.webp'+(GVER[f]?'?v='+GVER[f]:''),r=await fetch(u);if(!r.ok)throw new Error(f+' '+r.status);const b=await r.blob();let im;
+async function gPixels(f,R){const u='tex/ground/'+f+'.webp'+(GVER[f]?'?v='+GVER[f]:''),r=await artGet(u);const b=await r.blob();let im;
   if(typeof createImageBitmap==='function')im=await createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'});else im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(b)});
   const c=document.createElement('canvas');c.width=c.height=R;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,R,R);if(im.close)im.close();return x.getImageData(0,0,R,R).data}
 /* slopes from a height picture: how fast the surface climbs to the right and downwards */

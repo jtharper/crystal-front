@@ -15,7 +15,7 @@ const srWeigh=L=>{let r=sr()*L.reduce((a,b)=>a+b[1],0);for(const [k,w] of L)if((
 /* ---- plants: leaf cards cut out of a picture ---- */
 const PLANT={m:{},p:{}};
 function plantLoad(k){if(PLANT.p[k])return PLANT.p[k];
-  return PLANT.p[k]=Promise.all([fetch(artURL(k+'.glb')).then(r=>{if(!r.ok)throw new Error(k+' '+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no))),artTex(k+'_c.webp',TOUCH)]).then(([g,t])=>{
+  return PLANT.p[k]=Promise.all([artGet(artURL(k+'.glb')).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no))),artTex(k+'_c.webp',TOUCH)]).then(([g,t])=>{
     const V={};g.scene.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingSphere();V[o.name]=o.geometry}});t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return PLANT.m[k]={tex:t,V}}).catch(e=>{PLANT.m[k]={bad:1};console.warn('plants',k,e);return null})}
 const SCW={uWind:CFX.uCfT};
 const PLANT_CUT='#include <map_fragment>',PLANT_MAP=`
@@ -125,12 +125,21 @@ function buildTrees(){
 /* ---- crystals: slender six-sided columns with slanted points, smaller ones at their feet ----
    cr: distance to the left and right edge of the face and to the shoulder where the point begins, and a random number per face */
 const CPER=12;
-function crystalGeo(){return gk('shard',()=>{const pos=[],nor=[],cr=[],A=new THREE.Vector3(),B=new THREE.Vector3(),N=new THREE.Vector3();let sd=5;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
-    const tri=(P,C,r)=>{A.subVectors(P[1],P[0]);B.subVectors(P[2],P[0]);N.crossVectors(A,B).normalize();for(let k=0;k<3;k++){pos.push(P[k].x,P[k].y,P[k].z);nor.push(N.x,N.y,N.z);cr.push(C[k][0],C[k][1],C[k][2],r)}};
-    const shard=(ox,oz,r,h,lx,lz,n,ph,tx)=>{const at=(a,rr,y)=>new THREE.Vector3(ox+lx*y+Math.cos(a)*rr,y,oz+lz*y+Math.sin(a)*rr),an=[],top=[],bot=[];for(let i=0;i<n;i++){const a=ph+(i+(rn()-.5)*.45)/n*6.2832,w=r*(.86+rn()*.28);an.push(a);bot.push(at(a,w*.78,0));top.push(at(a,w,h*(.70+Math.cos(a-ph)*tx*.13)))}
-      const tip=at(ph,r*.42*tx,h);for(let i=0;i<n;i++){const j=(i+1)%n,q=rn();tri([bot[i],top[i],top[j]],[[0,1,1],[0,1,0],[1,0,0]],q);tri([bot[i],top[j],bot[j]],[[0,1,1],[1,0,0],[1,0,1]],q);tri([top[i],tip,top[j]],[[0,1,0],[0,0,1],[1,0,0]],rn())}};
-    shard(0,0,.36,1.62,.03,0,6,.3,1);shard(.40,.12,.20,.98,.26,.08,5,1,.9);shard(-.26,.34,.17,.74,-.26,.30,5,2,.8);shard(-.10,-.38,.13,.50,-.06,-.42,5,3,.8);
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('cr',new THREE.Float32BufferAttribute(cr,4));return g})}
+function shardMaker(sd){const pos=[],nor=[],cr=[],A=new THREE.Vector3(),B=new THREE.Vector3(),N=new THREE.Vector3(),rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  const tri=(P,C,r)=>{A.subVectors(P[1],P[0]);B.subVectors(P[2],P[0]);N.crossVectors(A,B).normalize();for(let k=0;k<3;k++){pos.push(P[k].x,P[k].y,P[k].z);nor.push(N.x,N.y,N.z);cr.push(C[k][0],C[k][1],C[k][2],r)}};
+  /* place, radius, height, lean, number of sides, turn, how slanted the point is */
+  const shard=(ox,oz,r,h,lx,lz,n,ph,tx)=>{const at=(a,rr,y)=>new THREE.Vector3(ox+lx*y+Math.cos(a)*rr,y,oz+lz*y+Math.sin(a)*rr),an=[],top=[],bot=[];for(let i=0;i<n;i++){const a=ph+(i+(rn()-.5)*.45)/n*6.2832,w=r*(.86+rn()*.28);an.push(a);bot.push(at(a,w*.78,0));top.push(at(a,w,h*(.70+Math.cos(a-ph)*tx*.13)))}
+    const tip=at(ph,r*.42*tx,h);for(let i=0;i<n;i++){const j=(i+1)%n,q=rn();tri([bot[i],top[i],top[j]],[[0,1,1],[0,1,0],[1,0,0]],q);tri([bot[i],top[j],bot[j]],[[0,1,1],[1,0,0],[1,0,1]],q);tri([top[i],tip,top[j]],[[0,1,0],[0,0,1],[1,0,0]],rn())}};
+  const geo=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('cr',new THREE.Float32BufferAttribute(cr,4));return g};
+  return {rn,tri,shard,geo}}
+function crystalGeo(){return gk('shard',()=>{const S=shardMaker(5);
+  S.shard(0,0,.36,1.62,.03,0,6,.3,1);S.shard(.40,.12,.20,.98,.26,.08,5,1,.9);S.shard(-.26,.34,.17,.74,-.26,.30,5,2,.8);S.shard(-.10,-.38,.13,.50,-.06,-.42,5,3,.8);return S.geo()})}
+const crysMt=()=>{const m=new THREE.MeshStandardMaterial({envMapIntensity:1.25,color:0xffffff,emissive:0x14b52c,emissiveIntensity:.5,roughness:.13,metalness:.02});m.onBeforeCompile=crystalCompile;m.customProgramCacheKey=()=>'crystal';return m};
+/* what a harvester carries: a heap of shards in its hopper. World.js raises it with the load */
+function addHeap(g,x){
+  const q=gk('heap',()=>{const S=shardMaker(77),L=[],v=(a,b,c)=>new THREE.Vector3(a,b,c),n=[[.5,.5,.5],[.5,.5,.5],[.5,.5,.5]];S.tri([v(-8,.5,-6.4),v(-8,.5,6.4),v(8,.5,6.4)],n,.3);S.tri([v(-8,.5,-6.4),v(8,.5,6.4),v(8,.5,-6.4)],n,.3);
+    for(let k=0;k<400&&L.length<34;k++){const a=(S.rn()-.5)*14.6,b=(S.rn()-.5)*11.4;if(L.some(p=>Math.hypot(p[0]-a,p[1]-b)<1.9))continue;L.push([a,b]);const c=1-Math.hypot(a/9,b/7)*.42,r=S.rn();S.shard(a,b,(1.0+r*1.1)*(.8+c*.3),(.85+S.rn()*.75)*c,(a/8+(S.rn()-.5)*1.4)*.8,(b/6.4+(S.rn()-.5)*1.4)*.8,5+(k&1),S.rn()*6.28,.9)}return S.geo()});
+  const m=part(q,MT.load||(MT.load=crysMt()),x,11.6,0);m.name='bin';m.userData.keep=m.userData.heap=true;m.scale.y=4.6;g.add(m)}
 let crysLast=null;
 function crysMat(i,k,a,out){
   const tx=i%MW,ty=(i/MW)|0,sc=.35+Math.min(1,a/(cryMax?cryMax[i]||700:700))*.65,h=((i*2654435761+k*40503+977)>>>0),r01=v=>((h>>v)%1000)/1000;
@@ -141,8 +150,7 @@ function crysMat(i,k,a,out){
 function buildCrystals(){
   crysList=[];for(let i=0;i<MW*MH;i++)if(cry[i]>0)crysList.push(i);crysLast=null;
   const list=[];for(const i of crysList)for(let k=0;k<CPER;k++){const h=((i*2654435761+k*40503+977)>>>0),t=((h>>6)%1000)/1000;list.push({m:crysMat(i,k,700,new THREE.Matrix4()),col:new THREE.Color(.78+t*.34,.86+t*.22,.80+(1-t)*.34),hide:true})}
-  const cm=new THREE.MeshStandardMaterial({envMapIntensity:1.25,color:0xffffff,emissive:0x14b52c,emissiveIntensity:.5,roughness:.13,metalness:.02});cm.onBeforeCompile=crystalCompile;cm.customProgramCacheKey=()=>'crystal';
-  crysM=chunkInst(crystalGeo(),cm,list,{cast:true,cell:'auto'})}
+  const cm=crysMt();crysM=chunkInst(crystalGeo(),cm,list,{cast:true,cell:'auto'})}
 /* ---- ground cover. noMirror: small things left out of the water reflection; clearDetail (world.js) removes what a building covers ---- */
 let scat=[],noMirror=[];
 /* on a bridge or the slab where it begins */

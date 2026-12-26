@@ -13,13 +13,15 @@ const ART_NEU={spike:1,radar:1},artName=(type,f)=>type+'_'+(f<0||ART_NEU[type]?'
 /* the model of a unit or building once it has loaded, else null (the caller then falls back to the older look) */
 const artKey=(type,f)=>{const k=artName(type,f);return ART.m[k]?k:null};
 const artURL=f=>'models/'+f+(ART_VER[f]?'?v='+ART_VER[f]:'');
+/* a download that tries again: one lost packet must not cost the player a model */
+async function artGet(u){for(let i=0;;i++){try{const r=await fetch(u);if(r.ok||r.status===404||i>1){if(!r.ok)throw Object.assign(new Error(u+' '+r.status),{end:true});return r}}catch(e){if(e.end||i>1)throw e}await new Promise(ok=>setTimeout(ok,500+i*1500))}}
 /* textures are decoded off the main thread and halved on phones and on Low graphics */
 const artHalf=()=>TOUCH||GFX==='low';
 function artTex(f,half){return new Promise((ok,no)=>{
   const done=(img)=>{const t=new THREE.Texture(img);t.flipY=false;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=ANISO;t.needsUpdate=true;ok(t)};
   const plain=()=>new THREE.ImageLoader().load(artURL(f),done,undefined,no);
   if(typeof createImageBitmap!=='function')return plain();
-  fetch(artURL(f)).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.blob()}).then(async b=>{
+  artGet(artURL(f)).then(r=>r.blob()).then(async b=>{
     const o={premultiplyAlpha:'none',colorSpaceConversion:'none'};let im=await createImageBitmap(b,o);
     if(half&&im.width>256){const h=await createImageBitmap(im,Object.assign({resizeWidth:im.width>>1,resizeHeight:im.height>>1,resizeQuality:'high'},o));im.close();im=h}
     done(im)}).catch(e=>{console.warn('texture fallback',f,e);plain()})})}
@@ -41,7 +43,7 @@ function artCompile(U){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg*roughness;')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=aMt*.92+metalness*(1.-aMt);')
     .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
-    .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.7)*uPow;')}}
+    .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);float aV=clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.55)*uPow*(.34+.76*aV*aV);')}}
 /* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1 */
 const artEnv=s=>.9*(typeof WXE==='number'?s<0?WXE*WXE:WXE:1);
 function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,k=key+'|'+s+'|'+pw+'|'+dm;if(ART.mats[k])return ART.mats[k];
@@ -53,7 +55,7 @@ function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,k=key+
   return ART.mats[k]=m}
 function artLoad(key){
   if(ART.asked[key])return ART.asked[key];const half=artHalf();
-  const geo=fetch(artURL(key+'.glb')).then(r=>{if(!r.ok)throw new Error(key+' '+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no)));
+  const geo=artGet(artURL(key+'.glb')).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no)));
   return ART.asked[key]=Promise.all([geo,artTex(key+(half?'_c2':'_c')+'.webp'),artTex(key+(half?'_n2':'_n')+'.jpg'),artTex(key+'_e.webp',half)]).then(([g,c,n,e])=>{
     const A={c,n,e,parts:[],pts:{}};
     for(const o of g.scene.children){const p=o.position;if(!o.isMesh){A.pts[o.name]=[p.x,p.y,p.z];continue}
@@ -99,7 +101,7 @@ function artInto(g,key,s,o){const A=ART.m[key];if(!A)return null;const m=artMat(
 const ART_BINX={harv_v:-5.6,harv_s:-5.6,harv_h:-5.6};
 function artUnit(type,key,f){
   const g=new THREE.Group();let to=g;if(UDEF[type].air){to=new THREE.Group();to.name='air';g.add(to)}
-  artInto(to,key,f&15);g.userData.art=key;if(type==='harv')addBin(g,ART_BINX[key]);return g}
+  artInto(to,key,f&15);g.userData.art=key;if(type==='harv')addHeap(g,ART_BINX[key]);return g}
 function artBld(type,key,f){
   const g=new THREE.Group(),p=artInto(g,key,f<0?-1:f&15);g.userData.art=key;
   g.userData.steam=['steam1','steam2','steam3','steam4'].filter(k=>p[k]).map(k=>p[k]);return g}

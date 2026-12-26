@@ -12,9 +12,10 @@ function matchNeeds(M,facs){
   const L=[],sf=[...new Set(facs)].map(f=>'_'+'vsh'[f]),model=k=>L.push(()=>!!(ART.m[k]||ART.failed[k]));
   for(const k of ART_LIST)if(k.endsWith('_n')||sf.some(s=>k.endsWith(s)))model(k);
   scnKeys(M).forEach(model);for(const k of scnPlants(M))L.push(()=>!!PLANT.m[k]);L.push(()=>!!(DCL.c||DCL.bad));
+  L.push(()=>!!FXT.t||FXT.bad);
   if(G2())gNames(M).forEach((n,i)=>L.push(()=>groundAt(M)>i));
   return L}
-function matchAsk(M,facs){for(const f of new Set(facs))artNeed(f);groundNeed(M);scnNeed(M)}
+function matchAsk(M,facs){for(const f of new Set(facs))artNeed(f);groundNeed(M);scnNeed(M);fxLoad()}
 /* M: the map; L: {facs,cols,corners,names,diffs} as in startGame; fn starts the match; o.online: no way back */
 function loadMatch(M,L,fn,o){
   o=o||{};const id=++LOADING.id,E=$('#loadScr'),bar=$('#ldBar'),need=matchNeeds(M,L.facs),W=WEATHER.find(w=>w[0]===(o.wx||pickWx)),N=mapSize(M),B=basesFor(N),esc=s=>String(s).replace(/[<&]/g,'');
