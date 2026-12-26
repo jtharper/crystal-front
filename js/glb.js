@@ -153,7 +153,7 @@ function thumbPrewarm(){clearTimeout(thPreT);if(typeof thumb!=='function'||typeo
   const step=()=>{if(state!=='menu'||!todo.length)return;try{thumb(todo.shift(),sk,180)}catch(e){}thPreT=setTimeout(step,60)};thPreT=setTimeout(step,300)}
 /* the start page waits for the building + own-faction models (or a few seconds at most) so it is built once, with the real models */
 function glbStartKeys(){const sf=GSUF[typeof pickFac==='number'?pickFac:0];return Object.keys(GLB.src).filter(k=>!GSUF.some(x=>k.endsWith(x))||k.endsWith(sf))}
-function glbStartCheck(){if(!glbStartCbs.length)return;if(glbStartKeys().every(k=>GLB.scene[k]||GLB.failed[k])){const cbs=glbStartCbs;glbStartCbs=[];cbs.forEach(f=>f())}}
+function glbStartCheck(){if(!glbStartCbs.length)return;if(typeof artStartOK==='function'&&!artStartOK())return;if(glbStartKeys().every(k=>GLB.scene[k]||GLB.failed[k])){const cbs=glbStartCbs;glbStartCbs=[];cbs.forEach(f=>f())}}
 function whenStartModels(fn,maxMs){let done=false;const go=()=>{if(done)return;done=true;fn()};glbStartCbs.push(go);setTimeout(go,maxMs||6000);glbStartCheck()}
 /* models load per faction: the buildings plus the player's own faction at start, the others only once a match needs them */
 const GSUF=['_v','_s','_h'],glbAsked={};let glbL=null,glbTL=null;
@@ -165,7 +165,7 @@ function glbLoad(k){
   Promise.all([geo,...Object.keys(GLB.ao).filter(a=>a.startsWith(k+'_')).map(a=>tex(a).then(t=>{if(!t)delete GLB.aoT[a]}))])
     .then(([scene])=>{GLB.scene[k]=scene;glbReady(k)}).catch(e=>{GLB.failed[k]=1;console.warn('model failed to load: '+k,e);glbStartCheck()});
 }
-function glbNeed(st){const sf=GSUF[st];if(sf)for(const k in GLB.src)if(k.endsWith(sf))glbLoad(k)}
+function glbNeed(st){const sf=GSUF[st];if(sf)for(const k in GLB.src)if(k.endsWith(sf))glbLoad(k);if(typeof artNeed==='function')artNeed(st)}
 function loadGLB(){
   if(!THREE.GLTFLoader)return;
   for(const k in GLB.src)if(!GSUF.some(sf=>k.endsWith(sf)))glbLoad(k);

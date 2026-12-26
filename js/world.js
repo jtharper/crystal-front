@@ -379,7 +379,7 @@ function updDebris(dt){
 /* burnt copy of a material: same shader (no new compile), darkened, lights out */
 const burntCache=new Map(),RUBBLE_T=40,_noE=[0,1,2,3,4,5].map(()=>new THREE.Color(0,0,0)),_ash=new THREE.Color(.16,.15,.14);
 function burnt(m){
-  if(!m)return MT.char;if(Array.isArray(m))return m.map(burnt);let b=burntCache.get(m);if(b)return b;
+  if(!m)return MT.char;if(Array.isArray(m))return m.map(burnt);{const a=m.userData&&m.userData.art;if(a)return artMat(a.key,a.s,{pow:0,dmg:1})}let b=burntCache.get(m);if(b)return b;
   b=m.clone();b.onBeforeCompile=m.onBeforeCompile;b.customProgramCacheKey=m.customProgramCacheKey;
   if(b.color)b.color.lerp(_ash,.55).multiplyScalar(.5);if(b.emissive)b.emissive.setRGB(0,0,0);if('emissiveIntensity' in b)b.emissiveIntensity=0;
   /* merged meshes carry team colour / glow per vertex: wash those out too (same shader, own uniforms) */
@@ -403,7 +403,7 @@ function startDeath(r){
   if(e.sold){dying.push({g:r.g,e,t:0,k:'b',sold:true,y0:r.g.position.y});return}
   {const dl=[];r.g.traverse(o=>{if(o.name==='dome')dl.push(o)});for(const o of dl)o.parent.remove(o)}
   const d={g:r.g,e,t:0,k:e.k,type:e.type,fall:vr()<.5?1:-1,tilt:(vr()-.5)*.35,tur:null,y0:r.g.position.y,x0:r.g.position.x,z0:r.g.position.z};
-  if(e.k==='b')bldRubble(r,d);else r.g.traverse(o=>{if(o.isMesh)o.material=MT.char});
+  if(e.k==='b')bldRubble(r,d);else r.g.traverse(o=>{if(o.isMesh)o.material=r.g.userData.art&&o.name!=='bin'?burnt(o.material):MT.char});
   if(e.air&&e.alt>8){d.air=true;const sp=(e.v||0)*.7;d.vx=Math.cos(e.ang)*sp;d.vz=Math.sin(e.ang)*sp;d.vy=0;d.spin=(vr()-.5)*5;d.roll=(vr()<.5?-1:1)*(1.5+vr());dying.push(d);return}
   if(e.k==='u'){
     if(e.type==='tank'||e.type==='harv'||e.type==='htank'||e.type==='mlrs'){
@@ -522,6 +522,7 @@ function syncEntities(){
     if(r.domes.length){const on=!(sides[e.side]||{}).low;e.sfl=Math.max(0,(e.sfl||0)-fdt);for(const d of r.domes){d.visible=on;if(d.geometry.type==='SphereGeometry')d.material.opacity=.11+e.sfl*.5+.03*Math.sin(performance.now()/500)}}
     if(r.dish&&e.side>=0)r.dish.rotation.y+=fdt*.7;if(r.spin)r.spin.rotation.y+=fdt*(e.side>=0?1.4:.4);
     for(const gm of r.glow){gm.color.setHex((sides[e.side]||{}).low?0x7a2a20:0xffc94a);gm.emissive.setHex((sides[e.side]||{}).low?0x301008:0xffa020)}
+    if(r.g.userData.art){const hp=e.hp/e.mhp;artState(r,0,(sides[e.side]||{}).low?.12:1,hp<.3?.9:hp<.6?.5:0)}
     const stm=r.g.userData.steam;
     if(state==='play'&&fdt>0&&stm&&stm.length&&vr()<fdt*1.6){const sp=stm[(vr()*stm.length)|0];_v3.set(sp[0],sp[1],sp[2]);r.g.localToWorld(_v3);fxs.push({t:'steam',x:_v3.x,y:_v3.z,h:_v3.y-hAt(_v3.x,_v3.z),age:0,life:2.4,r:6})}
   }

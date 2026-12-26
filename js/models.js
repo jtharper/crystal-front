@@ -262,6 +262,12 @@ function buildStank(g,s,f){
   for(const z of [-1.6,1.6]){P(t,G.cylx(.75,18),MT.steel,17,2.6,z);P(t,G.cylx(1,2.4),MT.dark,26,2.6,z)}
   P(t,G.sph(.6),TG[s],8.6,3.4,0);uEmblem(t,f,-3,5.25,0,1.9);g.add(t);
 }
+function shieldDome(g,s){
+  const dm=new THREE.Mesh(new THREE.SphereGeometry(SHIELD_R,40,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide}));
+  dm.name='dome';dm.userData.keep=true;dm.renderOrder=5;g.add(dm);
+  const rg=new THREE.Mesh(new THREE.TorusGeometry(SHIELD_R,1.2,6,96).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.45,depthWrite:false}));
+  rg.name='dome';rg.userData.keep=true;rg.position.y=1.5;g.add(rg);
+}
 function buildShieldGen(g,s,f,k,top){
   /* octagonal emitter plinth, coil column, three support pylons, and the dome it projects */
   P(g,G.cyl(7,8.5,6,24),MT.plate2,0,top+7,0);
@@ -271,10 +277,7 @@ function buildShieldGen(g,s,f,k,top){
     P(g,G.box(4,3,4),MT.gun,bx,top+5.5,bz);
     const v=new THREE.Vector3(-bx,26,-bz),L=v.length(),o=part(G.cyl(.8,1,+L.toFixed(1),8),MT.steel,bx/2,top+7+13,bz/2);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());g.add(o)}
   P(g,G.box(7,5,5),MT.plate2,14,top+4.5+2.5,12);P(g,new THREE.BoxGeometry(4,1,.3),TG[s],14,top+7,14.6);
-  const dm=new THREE.Mesh(new THREE.SphereGeometry(SHIELD_R,40,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide}));
-  dm.name='dome';dm.userData.keep=true;dm.renderOrder=5;g.add(dm);
-  const rg=new THREE.Mesh(new THREE.TorusGeometry(SHIELD_R,1.2,6,96).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:COLORS[s].gl,transparent:true,opacity:.45,depthWrite:false}));
-  rg.name='dome';rg.userData.keep=true;rg.position.y=1.5;g.add(rg);
+  shieldDome(g,s);
 }
 
 /* ---------- armour kit for vehicles ---------- */
@@ -379,6 +382,7 @@ const GEMB={tank_v:[1,-6.2,5.87,0,1.9],htank_v:[1,-8.5,7.27,0,2.4],mlrs_v:[0,11.
   harv_v:[0,8.6,20.62,6,2.1],tank_s:[1,1,8.45,3,2],tank_h:[1,-1,7.2,0,2.2]};
 const GER={htank_s:3,mlrs_s:1.8,buggy_s:1.6,arty_s:2.2,harv_s:2.2,stank_s:1.8,htank_h:2.6,mlrs_h:2.2,buggy_h:1.4,arty_h:2.2,harv_h:2.2};
 function buildUnit(type,f){
+  {const k=artKey(type,f);if(k)return artUnit(type,k,f)}
   if(UDEF[type].air)return buildAir(type,f);
   if(type==='mcv')return buildCrawler(f);
   const g=new THREE.Group(),st=f>>4,s=f&15;
@@ -540,6 +544,7 @@ function ladder(g,x,y,z,h,ry){const grp=new THREE.Group();grp.position.set(x,y,z
   grp.updateMatrix();for(const c of [...grp.children]){c.applyMatrix4(grp.matrix);g.add(c)}}
 const LAMPS={tech:[],guard:[],missile:[],power:[],refinery:[],barracks:[],factory:[],yard:[],turret:[]};
 function buildBld(type,f){
+  {const k=artKey(type,f);if(k){const g=artBld(type,k,f);if(type==='shield')shieldDome(g,f&15);return g}}
   const g=new THREE.Group(),d=BDEF[type],w=d.w*T,h=d.h*T,ty=3,k=kit(f),s=f&15,st=k.st,PT=ty+4;
   const gm=mat(0xffc94a,{emissive:0xffa020,emissiveIntensity:1.3});gm.userData.glow=true;
   const steam=[];
@@ -1006,6 +1011,7 @@ const zeroM=new THREE.Matrix4().makeScale(0,0,0),tmpC=new THREE.Color();
 function disposeWorld(w){
   const keepG=new Set(Object.values(gcache)),keepM=new Set([...Object.values(MT),...TD,...TM,...TG]),keepT=new Set(Object.values(TEX));
   for(const k in PG)keepG.add(PG[k]);for(const k in PM)keepM.add(PM[k]);for(const k in boltMats)keepM.add(boltMats[k]);keepG.add(DG);
+  for(const k in ART.m){const A=ART.m[k];for(const p of A.parts)keepG.add(p.geo);keepT.add(A.c).add(A.n).add(A.e)}for(const k in ART.mats)keepM.add(ART.mats[k]);
   for(const k in tmpl)tmpl[k].traverse(o=>{if(o.isMesh){keepG.add(o.geometry);keepM.add(o.material)}});
   const geos=new Set(),mats=new Set();
   w.traverse(o=>{if(o===entGroup)return;if(!(o.isMesh||o.isLine||o.isPoints))return;let p=o;while(p){if(p===entGroup)return;p=p.parent}

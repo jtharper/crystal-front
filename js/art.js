@@ -1,0 +1,98 @@
+'use strict';
+/* ---------- Blender-made models with baked textures (sources in /blender) ----------
+   models/NAME.glb     one mesh per moving part, plus empty nodes marking points (steam vents, crystal tanks...)
+   models/NAME_c.webp  colour with dirt, wear and soft shadowing painted in; alpha = finish: 0 bare metal, .5 paint, 1 team paint
+   models/NAME_n.jpg   red/green = normal, blue = roughness
+   models/NAME_e.webp  light: rgb = lamps in their own colour, alpha = lamps in the team colour
+   Unit and building models are named TYPE_v, TYPE_s, TYPE_h (Vanguard, Syndicate, Helix) or TYPE_n (neutral). */
+const ART={m:{},asked:{},failed:{},mats:{}},ART_VER={};
+/* every model that exists (tools/build-web.mjs checks this list and publishes exactly these files) */
+const ART_LIST=('tank_v').split(/\s+/),ART_SET=new Set(ART_LIST);
+const ART_NEU={spike:1,radar:1},artName=(type,f)=>type+'_'+(f<0||ART_NEU[type]?'n':'vsh'[f>>4]);
+/* the model of a unit or building once it has loaded, else null (the caller then falls back to the older look) */
+const artKey=(type,f)=>{const k=artName(type,f);return ART.m[k]?k:null};
+const artURL=f=>'models/'+f+(ART_VER[f]?'?v='+ART_VER[f]:'');
+/* textures are decoded off the main thread and halved on phones and on Low graphics */
+const artHalf=()=>TOUCH||GFX==='low';
+function artTex(f,half){return new Promise((ok,no)=>{
+  const done=(img)=>{const t=new THREE.Texture(img);t.flipY=false;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=ANISO;t.needsUpdate=true;ok(t)};
+  const plain=()=>new THREE.ImageLoader().load(artURL(f),done,undefined,no);
+  if(typeof createImageBitmap!=='function')return plain();
+  fetch(artURL(f)).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.blob()}).then(async b=>{
+    const o={premultiplyAlpha:'none',colorSpaceConversion:'none'};let im=await createImageBitmap(b,o);
+    if(half&&im.width>256){const h=await createImageBitmap(im,Object.assign({resizeWidth:im.width>>1,resizeHeight:im.height>>1,resizeQuality:'high'},o));im.close();im=h}
+    done(im)}).catch(e=>{console.warn('texture fallback',f,e);plain()})})}
+const ART_U={uTeamN:{value:0}};
+/* surface shader: team paint, bare metal and lamps from the baked maps, plus the dust, snow and wetness of the current map */
+const ART_MAP=`
+ vec4 aC=texture2D(map,vUv);float aTm=clamp(aC.a*2.-1.,0.,1.),aMt=clamp(1.-aC.a*2.,0.,1.);vec3 aNr=texture2D(normalMap,vUv).xyz;float aRg=aNr.b;
+ vec3 aB=mix(aC.rgb,aC.rgb*uTeam*1.25,aTm);
+ if(uCfQ>.5){vec4 n1=texture2D(uNz,(vObj.xz+vObj.yy*vec2(.7,.5))/64.),n2=texture2D(uNz,vObj.zy/23.+.3);
+  float du=smoothstep(.45,.8,n1.r*.65+n2.g*.35)*(.10+.42*(1.-smoothstep(1.,14.,vObj.y)))*(1.-uCfWet*.7);
+  aB=mix(aB,uCfDirt*(.75+dot(aB,vec3(.33))*.5),du);aRg=clamp(aRg+du*.3-uCfWet*.22,.05,1.);}
+ if(uDmg>0.){vec4 n1=texture2D(uNz,vObj.xz/41.+vObj.yy/57.),n2=texture2D(uNz,vObj.zy/17.+vObj.xx/29.);
+  float s=smoothstep(.95-uDmg*.75,1.05-uDmg*.5,n1.g*.6+n2.r*.5);aB=mix(aB,vec3(.045,.04,.036)*(.6+n2.g),s*.92);aRg=mix(aRg,.95,s);aMt*=1.-s*.8;}
+ diffuseColor.rgb*=aB;`;
+function artCompile(U){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
+  sh.vertexShader='attribute float hgt;\nvarying vec3 vObj;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vObj=vec3(position.x,hgt,position.z);');
+  sh.fragmentShader='varying vec3 vObj;\nuniform sampler2D tE;\nuniform vec3 uTeam,uGlow;\nuniform float uPow,uDmg;\n'+sh.fragmentShader
+    .replace('#include <map_fragment>',ART_MAP)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg*roughness;')
+    .replace('#include <metalnessmap_fragment>','float metalnessFactor=aMt*.92+metalness*(1.-aMt);')
+    .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
+    .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.7)*uPow;')}}
+/* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1 */
+function artMat(key,s,o){o=o||{};const pw=o.pow==null?1:o.pow,dm=o.dmg||0,k=key+'|'+s+'|'+pw+'|'+dm;if(ART.mats[k])return ART.mats[k];
+  const A=ART.m[key],C=COLORS[s]||null,U={tE:{value:A.e},uTeam:{value:new THREE.Color(C?C.dark:0x8a8576)},uGlow:{value:new THREE.Color(C?C.ge:0xffc878)},uPow:{value:pw},uDmg:{value:dm}};
+  const m=new THREE.MeshStandardMaterial({map:A.c,normalMap:A.n,roughness:1,metalness:.12,envMapIntensity:.9});
+  m.onBeforeCompile=artCompile(U);m.customProgramCacheKey=()=>'art';m.userData.art={key,s,o:{pow:pw,dmg:dm},U};
+  /* keep the shader hooks when the game clones materials (stealth fade, build ghost) */
+  const ob=m.onBeforeCompile,ck=m.customProgramCacheKey;m.clone=function(){const c=THREE.MeshStandardMaterial.prototype.clone.call(this);c.onBeforeCompile=ob;c.customProgramCacheKey=ck;c.clone=this.clone;c.userData.art=null;return c};
+  return ART.mats[k]=m}
+function artLoad(key){
+  if(ART.asked[key])return ART.asked[key];const half=artHalf();
+  const geo=fetch(artURL(key+'.glb')).then(r=>{if(!r.ok)throw new Error(key+' '+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(b,'',ok,no)));
+  return ART.asked[key]=Promise.all([geo,artTex(key+'_c.webp',half),artTex(key+'_n.jpg',half),artTex(key+'_e.webp',half)]).then(([g,c,n,e])=>{
+    const A={c,n,e,parts:[],pts:{}};
+    for(const o of g.scene.children){const p=o.position;if(!o.isMesh){A.pts[o.name]=[p.x,p.y,p.z];continue}
+      const q=o.geometry,P=q.attributes.position,h=new Float32Array(P.count);for(let i=0;i<P.count;i++)h[i]=P.getY(i)+p.y;
+      q.setAttribute('hgt',new THREE.BufferAttribute(h,1));q.computeBoundingSphere();q.computeBoundingBox();A.parts.push({name:o.name,geo:q,at:p.clone()})}
+    ART.m[key]=A;return A}).catch(e=>{ART.failed[key]=1;console.warn('model failed to load: '+key,e);return null})}
+/* put a loaded model into group g. Every part except 'body' becomes a named group at its pivot; returns the marked points */
+function artInto(g,key,s,o){const A=ART.m[key];if(!A)return null;const m=artMat(key,s,o);
+  for(const p of A.parts){const me=new THREE.Mesh(p.geo,m);me.castShadow=me.receiveShadow=true;me.userData.keep=true;
+    if(p.name==='body'){me.position.copy(p.at);g.add(me);continue}
+    const gr=new THREE.Group();gr.name=p.name.split('.')[0].replace(/\d+$/,'');gr.position.copy(p.at);gr.add(me);g.add(gr)}
+  return A.pts}
+
+const ART_BINX={harv_v:-5.6,harv_s:-5.6,harv_h:-5.6};
+function artUnit(type,key,f){
+  const g=new THREE.Group();let to=g;if(UDEF[type].air){to=new THREE.Group();to.name='air';g.add(to)}
+  artInto(to,key,f&15);g.userData.art=key;if(type==='harv')addBin(g,ART_BINX[key]);return g}
+function artBld(type,key,f){
+  const g=new THREE.Group(),p=artInto(g,key,f<0?-1:f&15);g.userData.art=key;
+  g.userData.steam=['steam1','steam2','steam3','steam4'].filter(k=>p[k]).map(k=>p[k]);return g}
+/* swap every baked material of a model for another state (lamps out, soot), only when the state changed */
+function artState(r,s,pow,dmg){
+  const k=pow+'|'+dmg;if(r.artSt===k)return;r.artSt=k;
+  r.g.traverse(o=>{const a=o.isMesh&&o.material.userData&&o.material.userData.art;if(a)o.material=artMat(a.key,a.s,{pow,dmg})})}
+
+/* a model arrived: forget the templates, icons and stand-ins made without it, so the real one is used from now on */
+let artSettleT=0;
+function artReady(key){
+  const type=key.replace(/_[vshn]$/,''),f=n=>artName(type,n)===key,side=k=>+k.split(':')[2];
+  for(const k of Object.keys(tmpl))if(k.split(':')[1]===type&&f(side(k)))delete tmpl[k];
+  if(typeof thCache!=='undefined')for(const k of Object.keys(thCache))if(k.split(':')[0]===type)delete thCache[k];
+  if(typeof ents!=='undefined'&&entGroup){
+    for(const [id,r] of ents)if(r.e.type===type&&!r.g.userData.art&&f(skinOf(r.e.side))){entGroup.remove(r.g);ents.delete(id)}
+    for(const [id,g] of memG){const m=memB.get(id);if(m&&m.type===type&&!g.userData.art){entGroup.remove(g);memG.delete(id)}}}
+  clearTimeout(artSettleT);artSettleT=setTimeout(()=>{try{
+    if(state==='play'&&typeof applyThumbs==='function')applyThumbs();
+    else if(state==='menu'&&glbMenuBuilt&&typeof menuDrop==='function')menuDrop(()=>true);
+    glbStartCheck();thumbPrewarm()}catch(e){console.warn(e)}},300);
+}
+function artAsk(key){if(ART.asked[key]||!ART_SET.has(key))return;artLoad(key).then(A=>{if(A)artReady(key);else glbStartCheck()})}
+/* models load per faction: neutral ones and the player's own at start, the others once a match needs them */
+function artNeed(st){const sf='_'+'vsh'[st];for(const k of ART_LIST)if(k.endsWith(sf))artAsk(k)}
+const artStartOK=()=>{const sf='_'+'vsh'[typeof pickFac==='number'?pickFac:0];return ART_LIST.every(k=>!(k.endsWith(sf)||k.endsWith('_n'))||ART.m[k]||ART.failed[k])};
+if(THREE.GLTFLoader){for(const k of ART_LIST)if(k.endsWith('_n'))artAsk(k);artNeed(typeof pickFac==='number'?pickFac:0)}

@@ -43,6 +43,19 @@ for (const f of refs) {
 glb = glb.replace(/'models\/([A-Za-z0-9_]+)\.(json|jpg)'/g, (m, n, e) => `'models/${n}.${e === 'json' ? 'glb' : 'jpg'}?v=${ver[n + '.' + e]}'`);
 fs.writeFileSync(path.join(OUT, 'js', 'glb.js'), glb);
 
+// --- baked models (js/art.js): every model in ART_LIST has four files, published with a content hash in their address ---
+let art = fs.readFileSync(rel('js', 'art.js'), 'utf8');
+const artList = art.match(/ART_LIST=\(([^)]*)\)/)[1].match(/[a-z0-9_]+/gi);
+const artVer = {};
+for (const k of artList) for (const f of [k + '.glb', k + '_c.webp', k + '_n.jpg', k + '_e.webp']) {
+  const src = rel('models', f);
+  if (!fs.existsSync(src)) throw new Error('missing model file ' + f);
+  const b = fs.readFileSync(src);
+  fs.writeFileSync(path.join(OUT, 'models', f), b); artVer[f] = mkHash('sha1').update(b).digest('hex').slice(0, 8);
+}
+if (!art.includes('ART_VER={}')) throw new Error('ART_VER marker missing in art.js');
+fs.writeFileSync(path.join(OUT, 'js', 'art.js'), art.replace('ART_VER={}', 'ART_VER=' + JSON.stringify(artVer)));
+
 // --- build id: both online players must run the same game code (a hash of every script) ---
 {
   const { createHash } = await import('node:crypto');
@@ -92,4 +105,4 @@ fs.writeFileSync(path.join(OUT, '_headers'), `/models/*
 let n = 0, total = 0;
 const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; total += fs.statSync(p).size; } } };
 walk(OUT);
-console.log(`built ${path.relative(ROOT, OUT)}: ${n} files, ${(total / 1048576).toFixed(1)} MB (${refs.filter(f => f.endsWith('.json')).length} models)`);
+console.log(`built ${path.relative(ROOT, OUT)}: ${n} files, ${(total / 1048576).toFixed(1)} MB (${refs.filter(f => f.endsWith('.json')).length + artList.length} models)`);
