@@ -7,7 +7,7 @@
    Unit and building models are named TYPE_v, TYPE_s, TYPE_h (Vanguard, Syndicate, Helix) or TYPE_n (neutral). */
 const ART={m:{},asked:{},failed:{},mats:{}},ART_VER={};
 /* every model that exists (tools/build-web.mjs checks this list and publishes exactly these files) */
-const ART_LIST=('arty_h arty_s arty_v bomber_v buggy_h buggy_s buggy_v gunship_v harv_h harv_s harv_v htank_h htank_s htank_v mcv_s mcv_v mlrs_h mlrs_s mlrs_v rifle_v rocket_v stank_s tank_h tank_s tank_v').split(/\s+/),ART_SET=new Set(ART_LIST);
+const ART_LIST=('airfield_v arty_h arty_s arty_v barracks_s barracks_v bomber_h bomber_s bomber_v buggy_h buggy_s buggy_v eng_h eng_s eng_v factory_v gren_h gren_s gren_v guard_v gunship_h gunship_s gunship_v harv_h harv_s harv_v htank_h htank_s htank_v m_cliffs m_rocks mcv_h mcv_s mcv_v missile_v mlrs_h mlrs_s mlrs_v outpost_v power_s power_v refinery_v rifle_h rifle_s rifle_v rift_h rocket_h rocket_s rocket_v shield_v sniper_h sniper_s sniper_v stank_s tank_h tank_s tank_v tech_v turret_v yard_s yard_v').split(/\s+/),ART_SET=new Set(ART_LIST);
 const ART_NEU={spike:1,radar:1},artName=(type,f)=>type+'_'+(f<0||ART_NEU[type]?'n':'vsh'[f>>4]);
 /* the model of a unit or building once it has loaded, else null (the caller then falls back to the older look) */
 const artKey=(type,f)=>{const k=artName(type,f);return ART.m[k]?k:null};

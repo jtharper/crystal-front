@@ -51,45 +51,18 @@ float cfSoft(sampler2D map,vec2 size,vec3 c){
 `;
   THREE.ShaderChunk[k]=(src.slice(0,at)+pcss+src.slice(at,m)+mark+'\n if(uCfPen>0.){shadow=cfSoft(shadowMap,shadowMapSize,shadowCoord.xyz);}else{'+src.slice(m+mark.length).replace(tail,'#endif\n}}\nreturn shadow;'))
     .replace('#ifdef USE_SHADOWMAP','#ifdef USE_SHADOWMAP\nuniform float uCfPen;')})();
-/* rocks: chipped relief from noise projected along all three axes, weathered bands, and sand, snow or moss settled on top */
-function rockCompile(sh){cfCompile(sh);
-  sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- vec3 cfWN=vec3(0.,1.,0.);float cfH=.5;
- if(uCfQ>.5){cfWN=normalize(cross(dFdx(vCfW),dFdy(vCfW)));vec3 bw=abs(cfWN);bw/=bw.x+bw.y+bw.z;vec3 q=vCfW/62.;
-  vec4 nx=texture2D(uNz,q.zy),ny=texture2D(uNz,q.xz),nz=texture2D(uNz,q.xy),n=nx*bw.x+ny*bw.y+nz*bw.z;
-  vec4 f=texture2D(uNz,q.zy*3.7)*bw.x+texture2D(uNz,q.xz*3.7)*bw.y+texture2D(uNz,q.xy*3.7)*bw.z;
-  cfH=n.r*.65+f.g*.35;
-  float band=texture2D(uNz,vec2(vCfW.y/70.+n.g*.12,.37)).r;
-  diffuseColor.rgb*=.86+cfH*.75+(band-.5)*.5;
-  float cov=smoothstep(.5,1.05,cfWN.y+(n.g-.5)*1.5+(f.r-.5)*.5)*uCfCov.a;
-  diffuseColor.rgb=mix(diffuseColor.rgb,uCfCov.rgb*(.75+f.r*.5),cov);diffuseColor.rgb*=1.-uCfWet*.3;}`)
-  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n if(uCfQ>.5)roughnessFactor=mix(clamp(1.12-cfH*.55,.45,1.),.3,uCfWet*.7);')
-  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- if(uCfQ>.5){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),tA=cross(sy,normal),tB=cross(normal,sx);float dt=dot(sx,tA);
-  float k=9.*min(1.,500./length(vViewPosition));normal=normalize(abs(dt)*normal-k*sign(dt)*(dFdx(cfH)*tA+dFdy(cfH)*tB));}`)}
-/* leaves: clumps of light and dark, ragged outlines, and sunlight shining through */
-function leafCompile(sh){cfCompile(sh);
-  sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float cfLf=.5;if(uCfQ>.5){vec2 q=vec2(vCfW.x+vCfW.y*.63,vCfW.z-vCfW.y*.58);cfLf=texture2D(uNz,q/74.).a*.7+texture2D(uNz,q.yx/31.).a*.3;diffuseColor.rgb*=.5+cfLf*1.05;}`)
-  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- if(uCfQ>.5){float nv=abs(dot(normalize(normal),normalize(vViewPosition)));if(cfLf<.62*(1.-smoothstep(.05,.6,nv)))discard;
-  normal=normalize(normal+cfToView(vec3(cfLf-.5,.25,.5-cfLf))*.55);}`)
-  .replace('#include <aomap_fragment>',`#include <aomap_fragment>
-#if NUM_DIR_LIGHTS > 0
- if(uCfQ>.5)reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.55),diffuseColor.rgb*vec3(1.5,1.35,.55)*(.5+cfLf*.7));
-#endif`)}
 /* crystal: dark, dense base and bright thin tips, light scattering inside, veins, and a glassy edge */
 function crystalCompile(sh){cfCompile(sh);
   sh.vertexShader='varying float vCy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vCy=position.y/1.6;');
   sh.fragmentShader='varying float vCy;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float cfVn=0.;if(uCfQ>.5){cfVn=texture2D(uNz,vec2(vCfW.x+vCfW.z,vCfW.y*.7-vCfW.x*.4)/38.).b;diffuseColor.rgb*=mix(vec3(.22,.14,.42),vec3(.95,.85,1.),smoothstep(-.05,1.05,vCy));}`)
+ float cfVn=0.;if(uCfQ>.5){cfVn=texture2D(uNz,vec2(vCfW.x+vCfW.z,vCfW.y*.7-vCfW.x*.4)/38.).b;diffuseColor.rgb*=mix(vec3(.10,.26,.16),vec3(1.05,.92,.80),smoothstep(-.05,1.0,vCy));}`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
- if(uCfQ>.5)totalEmissiveRadiance*=.12+pow(clamp(vCy,0.,1.),1.6)*.95+cfVn*.8;`)
+ if(uCfQ>.5)totalEmissiveRadiance*=.10+pow(clamp(vCy,0.,1.),1.7)*.95+cfVn*.9;`)
   .replace('#include <aomap_fragment>',`#include <aomap_fragment>
 #if NUM_DIR_LIGHTS > 0
  if(uCfQ>.5){float e=pow(1.-abs(dot(geometry.normal,geometry.viewDir)),2.5);
-  reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.4),vec3(.5,.13,.8)*(.15+vCy*.6));
-  reflectedLight.indirectSpecular+=vec3(.75,.55,1.)*e*.4;}
+  reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.4),vec3(.14,.72,.20)*(.15+vCy*.6));
+  reflectedLight.indirectSpecular+=vec3(.55,1.,.62)*e*.42;}
 #endif`)}
 /* which cover settles on rocks, dirt colour and wetness for the current map and weather (called from applyBiome) */
 function shadeBiome(){const M=curMap,k=pickWx==='storm'?wxKind():'';

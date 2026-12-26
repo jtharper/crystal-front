@@ -1,0 +1,179 @@
+'use strict';
+/* ---------- ground: textures modelled in Blender (blender/ground.py), laid in layers and blended by their height ----------
+   Purely cosmetic: nothing here is read by the simulation and nothing here draws from rng(). */
+const G_TILE=192,G_SL=1.5;
+/* average colour (used until the pictures have loaded) and height range in game units */
+const G_TEX={grass:[[.32,.38,.16],4.55],dry:[[.46,.42,.24],3.84],dirt:[[.48,.36,.24],3.35],gravel:[[.45,.43,.41],4.33],sand:[[.71,.58,.40],3.76],crack:[[.62,.47,.32],3.18],snow:[[.76,.79,.84],4.26],
+  mud:[[.32,.27,.20],2.23],forest:[[.32,.26,.14],3.47],conc:[[.49,.48,.45],2.6],rock:[[.45,.42,.38],17.5],infest:[[.17,.27,.17],4.69],asphalt:[[.36,.36,.35],1.6],roads:[[.38,.37,.34],2.91]};
+/* which ground lies where. a, b, c: the open country (b and c appear where the two numbers of mix are exceeded by slow noise: lower = more);
+   g around rocks, m river banks, f under trees, k steep slopes. Each: texture, tint r g b, roughness */
+const G_WET={g:['gravel',.9,.9,.88,.9],m:['mud',1.05,1.05,1,.7],f:['forest',1,1,.95,.95],k:['rock',.92,.90,.86,.93]};
+const GMAPS={
+  valley:Object.assign({a:['grass',1,.97,.86,.95],b:['dry',.98,.96,.88,.95],c:['dirt',.94,.95,.95,.95],mix:[.50,.60]},G_WET),
+  delta:Object.assign({a:['grass',.84,.95,.80,.95],b:['dry',.80,.90,.76,.95],c:['dirt',.76,.80,.82,.92],mix:[.56,.62]},G_WET),
+  cross:Object.assign({a:['dry',1,.96,.84,.95],b:['grass',1.02,.93,.80,.95],c:['dirt',.98,.96,.92,.95],mix:[.50,.58]},G_WET),
+  lake:Object.assign({a:['grass',.98,1,.80,.95],b:['dry',.95,.98,.82,.95],c:['dirt',.92,.93,.90,.95],mix:[.55,.63]},G_WET),
+  dunes:{a:['sand',.92,.88,.82,.94],b:['crack',.95,.92,.86,.95],c:['dirt',1.16,1.10,1,.95],mix:[.50,.62],g:['gravel',1.12,1.0,.84,.93],m:['dirt',.92,.86,.76,.9],f:['dirt',1,.95,.82,.95],k:['rock',1.22,1.04,.82,.95]},
+  bowl:{a:['crack',1.0,.90,.78,.95],b:['sand',.95,.86,.75,.94],c:['dirt',1.22,1.10,.95,.95],mix:[.50,.60],g:['gravel',1.15,.98,.80,.93],m:['dirt',.92,.86,.76,.9],f:['dirt',1,.95,.82,.95],k:['rock',1.25,1.02,.78,.95]},
+  sea:{a:['sand',.95,.88,.78,.94],b:['sand',.86,.78,.68,.94],c:['crack',.98,.90,.80,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.84,.93],m:['dirt',.95,.90,.80,.9],f:['dry',1,.95,.82,.95],k:['rock',1.25,1.05,.82,.95]},
+  frost:{a:['snow',.90,.92,.95,.82],b:['dirt',.98,1.12,1.36,.92],c:['dry',.84,.92,1.12,.95],mix:[.64,.66],g:['gravel',.96,1.02,1.10,.9],m:['gravel',.92,1.02,1.14,.8],f:['snow',.84,.87,.92,.85],k:['rock',.90,.95,1.02,.93]},
+  canyon:{a:['dirt',1.32,.90,.68,.95],b:['crack',1.02,.76,.60,.95],c:['gravel',1.15,.82,.66,.94],mix:[.50,.62],g:['gravel',1.12,.80,.64,.94],m:['dirt',1,.72,.55,.92],f:['dry',1.02,.84,.62,.95],k:['rock',1.38,.90,.66,.95]},
+  crater:{a:['crack',.98,.74,.60,.95],b:['dirt',1.18,.82,.64,.95],c:['gravel',1.05,.76,.64,.94],mix:[.50,.62],g:['gravel',1.02,.74,.62,.94],m:['dirt',.62,.46,.38,.95],f:['dirt',.95,.72,.55,.95],k:['rock',1.18,.80,.62,.95]},
+  oasis:{a:['sand',.94,.89,.79,.94],b:['dry',1.12,1.05,.82,.95],c:['crack',1.02,.95,.84,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.82,.93],m:['mud',1.35,1.25,1.0,.75],f:['grass',1.05,1.0,.78,.95],k:['rock',1.26,1.06,.82,.95]}
+};
+const G_DIM=.74;
+const G_SLOT=['a','b','c','g','m','f','i','p','k','r','x'];
+const G_ALL={i:['infest',1.05,.92,.72,.7],p:['conc',.96,.96,.95,.9],r:['roads',1,1,1,.93],x:['asphalt',1,1,1,.9]};
+const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p:[1.08,1,.88],r:[1.15,1.05,.90]},bowl:{p:[1.1,1,.86],r:[1.2,1.04,.84]},sea:{p:[1.08,1,.88],r:[1.2,1.06,.88]},oasis:{p:[1.06,1,.88],r:[1.2,1.06,.88]},canyon:{p:[1.08,.96,.86],r:[1.28,.90,.68]},crater:{p:[1.02,.92,.84],r:[1.12,.80,.62]}};
+const groundSet=M=>{const D=GMAPS[M.key]||GMAPS.valley,tn=G_TONE[M.key]||{};return G_SLOT.map(k=>{const d=D[k]||G_ALL[k],t=tn[k]||[1,1,1];return {n:d[0],t:[d[1]*t[0]*G_DIM,d[2]*t[1]*G_DIM,d[3]*t[2]*G_DIM,d[4]]}})};
+const G2=()=>!!renderer&&renderer.capabilities.isWebGL2;
+/* ---- the two texture arrays: colour + height, and slope ---- */
+const GU={uGC:{value:null},uGN:{value:null},uGS1:{value:null},uGS2:{value:null},uGRd:{value:null},uGTb:{value:null},uGT:{value:Array.from({length:11},()=>new THREE.Vector4(1,1,1,.95))},uGL:{value:new Array(11).fill(0)},uGMx:{value:new THREE.Vector4()},uGPv:{value:0},uGHi:{value:0}};
+/* finished sets of textures by map: the one in use and at most one being prepared for the next match */
+const GR={sets:new Map(),flat:null};
+const gArr=(d,w,h,n,rg)=>{const t=new THREE.DataTexture2DArray(d,w,h,n);t.format=rg?THREE.RGFormat:THREE.RGBAFormat;if(rg)t.internalFormat='RG8';t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;
+  t.anisotropy=ANISO;t.needsUpdate=true;return t};
+const gFlat=names=>{const c=new Uint8Array(names.length*4),n=new Uint8Array(names.length*2).fill(128);names.forEach((k,i)=>{const m=G_TEX[k][0];c.set([m[0]*255,m[1]*255,m[2]*255,128],i*4)});return [gArr(c,1,1,names.length),gArr(n,1,1,names.length,true)]};
+const GVER={};
+async function gPixels(f,R){const u='tex/ground/'+f+'.webp'+(GVER[f]?'?v='+GVER[f]:''),r=await fetch(u);if(!r.ok)throw new Error(f+' '+r.status);const b=await r.blob();let im;
+  if(typeof createImageBitmap==='function')im=await createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'});else im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(b)});
+  const c=document.createElement('canvas');c.width=c.height=R;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(im,0,0,R,R);if(im.close)im.close();return x.getImageData(0,0,R,R).data}
+/* slopes from a height picture: how fast the surface climbs to the right and downwards */
+function gSlope(h,R,rng_,out,o,A,ao){const k=rng_/255*R/G_TILE/8/G_SL*127;
+  for(let y=0;y<R;y++){const u=((y+R-1)%R)*R,d=((y+1)%R)*R,m=y*R;for(let x=0;x<R;x++){const l=(x+R-1)%R,r=(x+1)%R,i=o+(m+x)*2;
+    const a=h[(u+l)*4],b=h[(u+x)*4],c=h[(u+r)*4],e=h[(m+l)*4],g=h[(m+r)*4],p=h[(d+l)*4],q=h[(d+x)*4],s=h[(d+r)*4];
+    const dx=(c+2*g+s-a-2*e-p)*k,dy=(p+2*q+s-a-2*b-c)*k;out[i]=128-Math.max(-127,Math.min(127,dx));out[i+1]=128-Math.max(-127,Math.min(127,dy));if(A)A[ao+(m+x)*4+3]=h[(m+x)*4]}}}
+const gNames=M=>[...new Set(groundSet(M).map(s=>s.n))].sort(),gRes=()=>TOUCH||GFX!=='high'?512:1024,gKey=M=>gNames(M).join()+'|'+gRes();
+const groundReady=M=>{if(!G2())return true;const s=GR.sets.get(gKey(M||curMap));return !!s&&(!!s.c||s.bad)};
+/* fetch and assemble the grounds of a map; safe to call again and again. The promise ends with true once they are in place */
+function groundNeed(M){
+  if(!G2())return Promise.resolve(true);
+  const key=gKey(M),had=GR.sets.get(key);if(had&&!had.bad)return had.p;
+  const names=gNames(M),R=gRes(),n=names.length,S={c:null,n:null,bad:false,p:null};GR.sets.set(key,S);
+  return S.p=(async()=>{const C=new Uint8Array(R*R*4*n),N=new Uint8Array(R*R*2*n),px=names.map(f=>[gPixels(f+'_c',R),gPixels(f+'_h',R)]);px.forEach(p=>p.forEach(q=>q.catch(()=>{})));
+    for(let i=0;i<n;i++){C.set(await px[i][0],R*R*4*i);gSlope(await px[i][1],R,G_TEX[names[i]][1],N,R*R*2*i,C,R*R*4*i);px[i]=null;await new Promise(r=>setTimeout(r,0))}
+    S.c=gArr(C,R,R,n);S.n=gArr(N,R,R,n,true);S.c.onUpdate=()=>{S.c.image.data=null};S.n.onUpdate=()=>{S.n.image.data=null};
+    if(curMap)groundUse(curMap);if(typeof glbStartCheck==='function')glbStartCheck();return true})().catch(e=>{console.warn('ground textures',e);S.bad=true;if(typeof glbStartCheck==='function')glbStartCheck();return false})}
+/* point the shader at the layers of this map (flat colours until its textures are there) */
+function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),key=gKey(M),S=GR.sets.get(key),fk=names.join();
+  if(S&&S.c){GU.uGC.value=S.c;GU.uGN.value=S.n}else{if(!GR.flat||GR.flat.k!==fk){if(GR.flat)GR.flat.t.forEach(t=>t.dispose());GR.flat={k:fk,t:gFlat(names)}}GU.uGC.value=GR.flat.t[0];GU.uGN.value=GR.flat.t[1]}
+  if(only)for(const [k,s] of GR.sets)if(k!==key&&(s.c||s.bad)){if(s.c){s.c.dispose();s.n.dispose()}GR.sets.delete(k)}
+  L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?1:0}
+/* ---- where things lie: painted once per map from the tiles ---- */
+const gRound=(x,z,p,r)=>{const cx=(p[0]+p[2])/2*T,cz=(p[1]+p[3])/2*T,qx=Math.abs(x-cx)-(p[2]-p[0])/2*T+r,qz=Math.abs(z-cz)-(p[3]-p[1])/2*T+r;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r};
+let ROADS=[],ROAD_D=null;
+/* smooth road lines from every base to the middle: points every few units with the distance travelled */
+function roadLines(){
+  const L=[];for(let c=0;c<4;c++){const p=curLayout.road.map(([x,y])=>{const [a,b]=cornerXY(c,x,y);return [a*T,b*T]}),q=[],e=p[p.length-1];if(Math.hypot(e[0]-WW/2,e[1]-WH/2)<3*T)p[p.length-1]=[WW/2,WH/2];
+    const add=(x,z)=>{const l=q[q.length-1];if(!l){q.push([x,z,0]);return}const d=Math.hypot(x-l[0],z-l[1]);if(d>5)q.push([x,z,l[2]+d])};add(...p[0]);
+    let s=p[0];for(let i=1;i<p.length-1;i++){const e=i===p.length-2?p[i+1]:[(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2];for(let k=0;k<=50;k++){const t=k/50;add((1-t)*(1-t)*s[0]+2*t*(1-t)*p[i][0]+t*t*e[0],(1-t)*(1-t)*s[1]+2*t*(1-t)*p[i][1]+t*t*e[1])}s=e}
+    if(p.length===2)for(let k=0;k<=100;k++)add(p[0][0]+(p[1][0]-p[0][0])*k/100,p[0][1]+(p[1][1]-p[0][1])*k/100);L.push(q)}
+  return L}
+function renderTerrain(){
+  const M=curMap,K=4,W=MW*K,H=MH*K,N=W*H,S1=new Uint8Array(N*4),S2=new Uint8Array(N*4),RD=new Uint8Array(N*4),sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+  PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
+  const mask=f=>{const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=f((y/K|0)*MW+(x/K|0))?1:0;return a};
+  const blur=(a,r,n)=>{const b=new Float32Array(N);for(let k=0;k<n;k++){
+    for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=a[o+Math.max(0,Math.min(W-1,x))];for(let x=0;x<W;x++){b[o+x]=s/(2*r+1);s+=a[o+Math.min(W-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
+    for(let x=0;x<W;x++){let s=0;for(let y=-r;y<=r;y++)s+=b[Math.max(0,Math.min(H-1,y))*W+x];for(let y=0;y<H;y++){a[y*W+x]=s/(2*r+1);s+=b[Math.min(H-1,y+r+1)*W+x]-b[Math.max(0,y-r)*W+x]}}}return a};
+  const rk=blur(mask(i=>ter[i]===1||ter[i]===6),3,2),wt=blur(mask(i=>ter[i]===2||ter[i]===5),4,2),fo=blur(mask(i=>ter[i]===3),3,2),ru=blur(mask(i=>ter[i]===4),4,2),cr=blur(mask(i=>cry[i]>0),6,2),oc=blur(mask(i=>ter[i]===1||ter[i]===6||ter[i]===3||ter[i]===4),2,2);
+  /* roads: distance from the middle of the nearest one, and how far along it (as a point on a circle, one turn per texture length) */
+  ROADS=roadLines();const D1=new Float32Array(N).fill(1e3),D2=new Float32Array(N).fill(1e3),Us=new Float32Array(N),Vs=new Float32Array(N),q=T/K,rr=72;
+  ROADS.forEach(P=>{const d=new Float32Array(N).fill(1e3),u=new Float32Array(N),v=new Float32Array(N);
+    for(let i=1;i<P.length;i++){const [ax,az,s0]=P[i-1],[bx,bz]=P[i],l=Math.hypot(bx-ax,bz-az)||1,ex=(bx-ax)/l,ez=(bz-az)/l;
+      for(let y=Math.max(0,((Math.min(az,bz)-rr)/q)|0);y<Math.min(H,(Math.max(az,bz)+rr)/q);y++)for(let x=Math.max(0,((Math.min(ax,bx)-rr)/q)|0);x<Math.min(W,(Math.max(ax,bx)+rr)/q);x++){
+        const X=(x+.5)*q-ax,Z=(y+.5)*q-az,t=Math.max(0,Math.min(l,X*ex+Z*ez)),dd=Math.hypot(X-ex*t,Z-ez*t),o=y*W+x;if(dd<d[o]){d[o]=dd;u[o]=(X*ez-Z*ex)<0?-dd:dd;v[o]=s0+t}}}
+    for(let o=0;o<N;o++)if(d[o]<D1[o]){D2[o]=D1[o];D1[o]=d[o];Us[o]=u[o];Vs[o]=v[o]}else if(d[o]<D2[o])D2[o]=d[o]});
+  const by=v=>Math.max(0,Math.min(255,Math.round(v*255)));
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const o=y*W+x,i=o*4,X=(x+.5)*q,Z=(y+.5)*q,n=NZN(X/430,Z/430),n2=NZN(Z/170+.3,X/170);
+    let bd=1e9;for(const [bx,bz] of BASES)bd=Math.min(bd,Math.hypot(X/T-bx,Z/T-bz));let pl=0;for(const p of PLAZAS)pl=Math.max(pl,sm(6,-20,gRound(X,Z,p,34)));
+    const ds=D1[o],di=Math.max(sm(13,5,bd+(n-.5)*9)*.86,sm(64,26,ds+(n2-.5)*38)*.7,Math.min(1,cr[o]*1.9)*.85,Math.min(1,ru[o]*2.2)*.8);
+    S1[i]=by(di);S1[i+1]=by(Math.min(1,rk[o]*1.75)*(.62+n2*.6));S1[i+2]=by(sm(.06,.52,wt[o]));S1[i+3]=by(sm(.05,.6,fo[o]));
+    S2[i]=by(Math.min(1,cr[o]*1.4));S2[i+1]=by(pl);S2[i+2]=by(Math.min(1,oc[o]*1.25));S2[i+3]=by(sm(58,36,D2[o]));
+    const a=Vs[o]/G_TILE*Math.PI*2;RD[i]=Math.max(0,Math.min(255,Math.round(128+Us[o]*2)));RD[i+1]=by(Math.cos(a)*.5+.5);RD[i+2]=by(Math.sin(a)*.5+.5);RD[i+3]=Math.max(0,Math.min(255,Math.round(ds*2)))}
+  const tex=(d,w,h,f)=>{const t=new THREE.DataTexture(d,w,h,f||THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t};
+  if(renderer){for(const k of ['uGS1','uGS2','uGRd','uGTb'])if(GU[k].value)GU[k].value.dispose();GU.uGS1.value=tex(S1,W,H);GU.uGS2.value=tex(S2,W,H);GU.uGRd.value=tex(RD,W,H);
+    GU.uGTb.value=tex(new Uint8Array(MW*MH*16),MW*2,MH*2);for(let i=0;i<MW*MH;i++)if(cry[i]>0)groundTib(i,1)}
+  ROAD_D=D1;miniTerrain(D1)}
+/* height of the ground as drawn (the mesh is made of flat triangles between points 16 units apart) */
+function mH(x,z){x=Math.max(0,Math.min(WW-.01,x))/16;z=Math.max(0,Math.min(WH-.01,z))/16;const i=x|0,j=z|0,f=x-i,g=z-j,h=(a,b)=>hAt((i+a)*16,(j+b)*16),b=h(0,1),d=h(1,0);if(f+g<=1){const a=h(0,0);return a+(d-a)*f+(b-a)*g}const c=h(1,1);return c+(b-c)*(1-f)+(d-c)*(1-g)}
+/* the noise texture, read on the main thread */
+function NZN(x,y){const D=NZ_TEX.image.data;x=(x-Math.floor(x))*256;y=(y-Math.floor(y))*256;const a=x|0,b=y|0,f=x-a,g=y-b,p=(i,j)=>D[((j&255)*256+(i&255))*4];return ((p(a,b)*(1-f)+p(a+1,b)*f)*(1-g)+(p(a,b+1)*(1-f)+p(a+1,b+1)*f)*g)/255}
+/* small shaded relief map for the corner of the screen */
+function miniTerrain(D1){
+  const M=curMap,Q=3,W=MW*Q,H=MH*Q,S=groundSet(M),col=k=>{const s=S[G_SLOT.indexOf(k)],m=G_TEX[s.n][0];return m.map((v,i)=>v*s.t[i]*300)},A=col('a'),B=col('b'),C=col('c'),R=col('k'),F=M.ice?[92,112,104]:M.dry?col('f').map(v=>v*.7):[44,62,30],X=M.dry||M.ice?col('c').map(v=>v*.78):[92,92,90],WA=new THREE.Color(M.water),w=[WA.r*255,WA.g*255,WA.b*255];
+  mmTerrain=document.createElement('canvas');mmTerrain.width=W;mmTerrain.height=H;const g=mmTerrain.getContext('2d'),im=g.createImageData(W,H),D=im.data,D_=GMAPS[M.key]||GMAPS.valley;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const u=(x+.5)/Q,v=(y+.5)/Q,X0=u*T,Z0=v*T,t=ter[(v|0)*MW+(u|0)],n=NZN(X0/1500,Z0/1500)*.62+NZN(X0/430,Z0/430)*.38,n2=NZN(Z0/430+.4,X0/430);let c=n2>D_.mix[1]?C:n>D_.mix[0]?B:A;
+    if(t===1||t===6)c=R.map(k=>k*(.8+NZN(X0/60,Z0/60)*.45));else if(t===2||t===5)c=w;else if(t===3)c=F.map(k=>k*(.7+NZN(X0/50,Z0/50)*.7));else if(t===4)c=X.map(k=>k*.8);else if(D1[((y+.5)*4/Q|0)*MW*4+((x+.5)*4/Q|0)]<20)c=X;
+    let sh=t===2||t===5?1:1+(hAt(X0-12,Z0-12)-hAt(X0+12,Z0+12))*.026+Math.max(0,hAt(X0,Z0))*.004;sh=Math.max(.45,Math.min(1.5,sh));const o=(y*W+x)*4;D[o]=c[0]*sh;D[o+1]=c[1]*sh;D[o+2]=c[2]*sh;D[o+3]=255}
+  g.putImageData(im,0,0)}
+/* what changes on the ground during a match, two points per tile: r = crystal glow (fades as a field is mined), g = slabs under buildings, b = burnt earth */
+function gPut(x0,y0,x1,y1,c,f){const t=GU.uGTb.value;if(!t)return;const d=t.image.data,W=MW*2,H=MH*2;let ch=false;for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)for(let x=Math.max(0,x0);x<Math.min(W,x1);x++){const i=(y*W+x)*4+c,v=Math.max(0,Math.min(255,f(x,y,d[i])|0));if(d[i]!==v){d[i]=v;ch=true}}if(ch)t.needsUpdate=true}
+const groundTib=(i,a)=>{const x=i%MW*2,y=(i/MW|0)*2;gPut(x,y,x+2,y+2,0,()=>a*255)};
+const groundPad=e=>gPut(e.tx*2,e.ty*2,(e.tx+e.w)*2,(e.ty+e.h)*2,1,()=>255);
+const groundBurn=(x,z,r,a)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,2,(i,j,o)=>Math.max(o,a*255*Math.min(1,1.6*(1-Math.hypot(i+.5-X,j+.5-Y)/q))))};
+/* ---- the shader ---- */
+const G_PARS=`precision highp sampler2DArray;
+uniform sampler2DArray uGC,uGN;uniform sampler2D uGS1,uGS2,uGRd,uGTb;uniform vec4 uGT[11];uniform float uGL[11];uniform vec4 uGMx;uniform float uGPv,uGHi,uGIn;varying vec3 vGN;
+vec3 gC,gB,gE;float gH,gR;
+float gMix(float w,float hn){return smoothstep(-.28,.28,w*2.-1.+(hn-gH)*.72);}
+/* lay one more ground over what is there: its high parts come through first */
+void gLay(float w,float l,vec4 t,vec2 uv,vec2 dx,vec2 dy){if(w<.015)return;vec4 c=textureGrad(uGC,vec3(uv,l),dx,dy);float k=gMix(w,c.a);if(k<.004)return;vec2 n=textureGrad(uGN,vec3(uv,l),dx,dy).rg*2.-1.;
+  gC=mix(gC,c.rgb*t.rgb,k);gB=mix(gB,vec3(n.x,0.,n.y),k);gH=mix(gH,c.a,k);gR=mix(gR,t.a,k);}
+`;
+const G_MAIN=`
+ vec2 gp=vCfW.xz,gu=gp/192.,gx=dFdx(gu),gy=dFdy(gu);vec4 nA=texture2D(uNz,gp/1500.),nB=texture2D(uNz,gp.yx/430.+.21),nC=texture2D(uNz,gp/97.+.5);vec3 gn=normalize(vGN);
+ float cfWt=0.,cfPud=0.,cfRgh=roughness,cfSub=0.,od=length(max(vec2(0.),max(-gp,gp-uCfSize)));
+ vec2 su=(gp+(nC.rg-.5)*30.+(nB.rg-.5)*14.)/uCfSize;vec4 s1=texture2D(uGS1,su)*uGIn,s2=texture2D(uGS2,su)*uGIn;if(uGIn<.5)s1.g=smoothstep(150.,0.,od+(nB.g-.5)*160.)*.9;
+ /* open country: two grounds and bare earth, in patches set by slow noise */
+ float wb=smoothstep(uGMx.x-.09,uGMx.x+.09,nA.r*.6+nB.g*.32+nC.r*.08),wc=smoothstep(uGMx.y-.08,uGMx.y+.08,nB.r*.5+nA.g*.36+nC.g*.14);wc=max(wc,s1.r*(.55+nC.g*.9));
+ {vec4 c=textureGrad(uGC,vec3(gu,uGL[0]),gx,gy);vec2 n=textureGrad(uGN,vec3(gu,uGL[0]),gx,gy).rg*2.-1.;
+  if(uGHi>.5){mat2 r=mat2(.766,-.643,.643,.766);vec2 v=r*gu*.83+.37;vec4 c2=textureGrad(uGC,vec3(v,uGL[0]),r*gx*.83,r*gy*.83);vec2 n2=(textureGrad(uGN,vec3(v,uGL[0]),r*gx*.83,r*gy*.83).rg*2.-1.)*r;float k=smoothstep(-.2,.2,(nB.b*.5+nC.g+nA.g-1.25)*2.2+(c2.a-c.a)*.6);c=mix(c,c2,k);n=mix(n,n2,k);}
+  gC=c.rgb*uGT[0].rgb;gH=c.a;gB=vec3(n.x,0.,n.y);gR=uGT[0].a;}
+ gLay(wb,uGL[1],uGT[1],gu*.91+.13,gx*.91,gy*.91);gLay(min(wc,1.),uGL[2],uGT[2],gu.yx*1.07+.41,gx.yx*1.07,gy.yx*1.07);
+ gLay(s1.a*(.75+nC.r*.5),uGL[5],uGT[5],gu,gx,gy);gLay(min(1.,s1.g*(.7+nC.g*.7)),uGL[3],uGT[3],gu*1.1,gx*1.1,gy*1.1);gLay(s1.b,uGL[4],uGT[4],gu,gx,gy);
+ /* ground eaten by crystal, glowing while the crystal stands */
+ gE=vec3(0.);vec4 tb=texture2D(uGTb,(gp+(nC.rg-.5)*34.)/uCfSize)*uGIn;float tp=texture2D(uGTb,(gp+(nC.rg-.5)*15.+(nB.rg-.5)*9.)/uCfSize).g*uGIn;{float w=smoothstep(.16,.8,tb.r*(.62+nC.g*.8));if(w>.015){vec4 c=textureGrad(uGC,vec3(gu,uGL[6]),gx,gy);float k=gMix(w,c.a);gLay(w,uGL[6],uGT[6],gu,gx,gy);gE=vec3(.05,.72,.12)*max(0.,c.g-max(c.r,c.b)*1.35)*k*.75;}}
+ /* worn slabs under a base */
+ gLay(clamp(max(s2.g*1.5-(1.-nC.g)*.55*(1.-s2.g),smoothstep(.22,.72,tp)),0.,1.),uGL[7],uGT[7],gu,gx,gy);
+ /* bare rock on steep ground, laid on from the side */
+ {float st=smoothstep(.10,.24,1.-gn.y+(nB.g-.5)*.10)*(1.-.0*nA.r);if(st>.015){vec3 px=dFdx(vCfW)/192.,py=dFdy(vCfW)/192.,q=vCfW/192.;vec2 a=abs(gn.xz);a=pow(a,vec2(4.));a/=a.x+a.y+1e-4;
+   vec4 c=vec4(0.);vec3 b=vec3(0.);
+   if(a.x>.04){c+=textureGrad(uGC,vec3(q.z,-q.y,uGL[8]),vec2(px.z,-px.y),vec2(py.z,-py.y))*a.x;vec2 n=textureGrad(uGN,vec3(q.z,-q.y,uGL[8]),vec2(px.z,-px.y),vec2(py.z,-py.y)).rg*2.-1.;b+=vec3(0.,-n.y,n.x)*a.x;}
+   if(a.y>.04){c+=textureGrad(uGC,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y))*a.y;vec2 n=textureGrad(uGN,vec3(q.x,-q.y,uGL[8]),vec2(px.x,-px.y),vec2(py.x,-py.y)).rg*2.-1.;b+=vec3(n.x,-n.y,0.)*a.y;}
+   float k=gMix(st,c.a);gC=mix(gC,c.rgb*uGT[8].rgb,k);gB=mix(gB,b*.8,k);gH=mix(gH,c.a,k);gR=mix(gR,uGT[8].a,k);}}
+ /* roads: strips of the road sheet, plain asphalt where two meet */
+ {vec4 rd=texture2D(uGRd,gp/uCfSize)*uGIn+vec4(0.,0.,0.,1.-uGIn);float ad=rd.a*127.5;if(ad<40.){float ru=(rd.r*255.-128.)*.5,wob=(nC.r-.5)*9.+(nB.g-.5)*6.,w=smoothstep(31.,mix(15.,24.,uGPv),ad+wob)*smoothstep(-2.6,-.9,vCfW.y)*(1.-s2.g*.0);
+   if(w>.01){float an=atan(rd.b*2.-1.,rd.g*2.-1.)/6.2831853;vec2 v=vec2((clamp(ru,-31.2,31.2)+mix(96.,32.,uGPv))/192.,an);float dx=dFdx(ru)/192.,dy=dFdy(ru)/192.;vec2 gX=vec2(dx,sqrt(max(0.,dot(gx,gx)-dx*dx))),gY=vec2(dy,sqrt(max(0.,dot(gy,gy)-dy*dy)));gX=clamp(gX,-.06,.06);gY=clamp(gY,-.06,.06);
+    float jx=smoothstep(.25,.7,s2.a);vec4 c=textureGrad(uGC,vec3(v,uGL[9]),gX,gY);vec2 n=textureGrad(uGN,vec3(v,uGL[9]),gX,gY).rg*2.-1.;
+    if(jx>.01&&uGPv>.5){float j=jx*smoothstep(23.6,22.,ad+wob*.35);vec4 e=textureGrad(uGC,vec3(gu,uGL[10]),gx,gy);vec2 m=textureGrad(uGN,vec3(gu,uGL[10]),gx,gy).rg*2.-1.;c=mix(c,e,j);n=mix(n,m,j);}else if(uGPv<.5)w*=1.-jx*.5;
+    float k=gMix(w*(1.-.55*s2.g*(1.-uGPv)),c.a);gC=mix(gC,c.rgb*uGT[9].rgb,k);gB=mix(gB,vec3(n.x,0.,n.y)*.8,k);gH=mix(gH,c.a,k);gR=mix(gR,uGT[9].a,k);gE*=1.-k;}}}
+ /* slow changes of tone and colour over the land; darker, damper ground close to rocks and trees */
+ {float b=smoothstep(.12,.85,tb.b*(.55+nC.r*.5+nB.b*.35));gC*=mix(vec3(1.),vec3(.20,.185,.17)*(.7+nC.g*.7),b*.93);gR=mix(gR,.98,b);gE*=1.-b;}
+ gC*=1.+(nA.r-.5)*.30+(nB.g-.5)*.24;gC*=mix(vec3(1.05,1.,.92),vec3(.95,1.,1.05),nB.r);gC*=1.-s2.b*.26;gC*=.80+.32*smoothstep(.05,.62,gH);
+ {float fl=smoothstep(.965,.995,gn.y);cfPud=uCfWet*fl*smoothstep(.52,.62,nB.g*.55+nA.g*.25+(1.-gH)*.24);
+  float bank=uGIn*smoothstep(1.2,-1.6,vCfW.y+(nB.g-.5)*2.)*step(.02,s1.b);cfSub=uGIn*step(vCfW.y,-2.6);cfWt=max(uCfWet*(.55+cfPud*.45),bank*.8);gC*=1.-cfWt*.48;
+  cfRgh=mix(clamp(gR+(gH-.5)*-.16+(nB.r-.5)*.1,.35,1.),mix(.42,.07,cfPud),cfWt);}
+ diffuseColor.rgb=gC;`;
+function groundCompile(inside){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,GU);sh.uniforms.uGIn={value:inside};
+  sh.vertexShader='varying vec3 vGN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGN=normal;');
+  sh.fragmentShader=G_PARS+sh.fragmentShader.replace('#include <map_fragment>',G_MAIN)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=cfRgh;')
+    .replace('#include <normal_fragment_maps>','{vec3 b=gB*'+G_SL.toFixed(1)+'*(1.-cfPud*.92);normal=normalize(normal+(viewMatrix*vec4(b,0.)).xyz);}')
+    .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=gE;')
+    .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+ {float ao=(.62+.38*smoothstep(.0,.55,gH))*(1.-s2.b*.42);reflectedLight.indirectDiffuse*=ao;}
+#if NUM_DIR_LIGHTS > 0
+ if(cfPud>.01){vec3 up=cfToView(vec3(0.,1.,0.));float f=.06+.94*pow(1.-clamp(dot(up,geometry.viewDir),0.,1.),3.);reflectedLight.indirectSpecular+=irradiance*.32*(f*2.+.26)*cfPud;}
+ /* sunlight focused by the ripples above: two drifting webs, brightest where they cross, fading with depth */
+ if(cfSub>.5&&uCfCaus>0.){float dp=-2.6-vCfW.y;vec2 q=vCfW.xz/175.;float a=texture2D(uNz,q+vec2(uCfT*.011,uCfT*.007)).b,b=texture2D(uNz,q.yx*1.23-vec2(uCfT*.009,-uCfT*.012)+.4).b;
+  float w=pow(min(a,b)*1.6+a*b,1.2);reflectedLight.directDiffuse+=directLight.color*vec3(.75,1.,.9)*w*1.5*uCfCaus*smoothstep(0.,1.2,dp)*exp(-dp*.2);
+  reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.55,.85,.88),min(1.,dp*.16));}
+#endif`)}}
+/* inside: 1 = the battlefield, 0 = the country around it */
+function groundMat(inside){
+  const m=new THREE.MeshStandardMaterial({roughness:.95,metalness:0,envMapIntensity:.12,vertexColors:!G2()});
+  if(G2()){m.onBeforeCompile=groundCompile(inside);m.customProgramCacheKey=()=>'ground'}else m.onBeforeCompile=cfCompile;return m}
+/* old graphics cards without texture arrays: plain colours from the vertices */
+function groundPlain(geo){if(G2())return;const M=curMap,S=groundSet(M),c=S.map(s=>G_TEX[s.n][0].map((v,i)=>v*s.t[i])),p=geo.attributes.position,n=geo.attributes.normal,o=new Float32Array(p.count*3),D=GMAPS[M.key]||GMAPS.valley;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),k=n.getY(i)<.85?8:NZN(z/430,x/430)>D.mix[1]?2:NZN(x/1500,z/1500)*.6+NZN(x/430,z/430)*.4>D.mix[0]?1:0;for(let j=0;j<3;j++)o[i*3+j]=c[k][j]}geo.setAttribute('color',new THREE.BufferAttribute(o,3))}

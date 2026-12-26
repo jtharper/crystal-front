@@ -17,23 +17,23 @@ function waterMat(M){
  vec2 wUV=vCfW.xz/230.,wO1=vec2(uWTime*.010,uWTime*.004),wO2=vec2(-uWTime*.006,uWTime*.009),wUV2=mat2(.8,-.6,.6,.8)*wUV*1.37+vec2(.31,.67);
  vec4 wN1=vec4(.5),wN2=vec4(.5);
  if(uCfQ>.5){wN1=texture2D(uNz,vCfW.xz/900.+wO1*.6);wN2=texture2D(uNz,vCfW.zx/310.+wO2);}
- vec3 wC;
+ vec3 wC;float wE=wD;
  if(uIce>.5){wC=mix(texture2D(uIT,wUV*1.4).rgb,texture2D(uIT,wUV2*.9).rgb,.35)*vec3(1.02,1.05,1.1);
   if(uCfQ>.5){float sn=smoothstep(.42,.75,wN1.r*.65+wN2.g*.35+(1.-smoothstep(.1,.5,wD))*.3);wC=mix(vec3(dot(wC,vec3(.333)))*vec3(.62,.8,.9)*(.8+wN2.r*.3),vec3(.72,.77,.83),sn);}}
  else{wC=(texture2D(uWT,wUV+wO1).rgb+texture2D(uWT,wUV2+wO2).rgb)*.5;wC*=mix(vec3(1.),uWTint/vec3(.311,.423,.561),.45);
-   if(uCfQ>.5){vec3 dp=uWTint*(.62+wN1.r*.42);wC=mix(dp,wC,.2);wC=mix(wC*1.35+vec3(.02,.07,.06),wC*.72,smoothstep(.0,.75,wD));}
+   if(uCfQ>.5){wE=wD-wN2.g*.06-texture2D(uNz,vCfW.xz/97.+.5).r*.14;wC=mix(uWTint*vec3(.98,1.02,.86)*.62,uWTint*vec3(.62,.80,.92)*(.30+wN1.r*.22),smoothstep(.0,.62,wE))*(.86+wC.g*.32);}
    else wC=mix(wC*1.05+vec3(.02,.05,.04),wC*.62,smoothstep(.0,.6,wD));}
  float wF=uIce>.5?0.:smoothstep(.16,.02,wD)*smoothstep(.25,.6,dot(texture2D(uWT,wUV*2.3+wO2*1.5).rgb,vec3(.33)));
- if(uCfQ>.5&&uIce<.5)wF=smoothstep(.2,.0,wD+(wN2.g-.5)*.16)*smoothstep(.12,.5,texture2D(uNz,vCfW.xz/120.+wO2*2.).b+smoothstep(.07,.0,wD)*.35);
+ if(uCfQ>.5&&uIce<.5)wF=smoothstep(.0,.03,wE)*smoothstep(.13,.03,wE)*smoothstep(.30,.62,texture2D(uNz,vCfW.xz/74.+wO2*1.6).g*.6+texture2D(uNz,vCfW.xz/120.+wO2*2.).b*.55)*.75;
  diffuseColor.rgb=mix(diffuseColor.rgb*uWTint,mix(wC,vec3(.86,.9,.92),wF*.7),uWOn);
- diffuseColor.a=mix(diffuseColor.a,uIce>.5?.97:clamp(mix(uCfQ>.5?.2:.45,.94,smoothstep(.0,uCfQ>.5?.85:.45,wD))+wF*.5,0.,1.),uWOn);`)
+ diffuseColor.a=mix(diffuseColor.a,uIce>.5?.97:clamp(mix(uCfQ>.5?.52:.45,.95,smoothstep(.0,uCfQ>.5?.5:.45,wE))+wF*.4,0.,1.),uWOn);if(uCfQ>.5&&uIce<.5)diffuseColor.a*=smoothstep(.0,.045,wE);`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  vec3 wn=vec3(0.,0.,1.);
  if(uWOn>.5){vec3 n1,n2;
   if(uIce>.5){n1=texture2D(uIN,wUV*1.4).xyz*2.-1.;n2=n1;}
-  else{n1=texture2D(uWN,wUV+wO1).xyz*2.-1.;n2=texture2D(uWN,wUV2+wO2).xyz*2.-1.;n2.xy=n2.xy*mat2(.8,-.6,.6,.8);
-   if(uCfQ>.5){vec3 n3=texture2D(uWN,wUV*3.1-wO2*3.).xyz*2.-1.;n1+=n3*.7;}}
-  wn=normalize(n1+n2);wn.xy*=uIce>.5?.8:1.3;
+  else{n1=texture2D(uWN,wUV*2.3+wO1*2.2).xyz*2.-1.;n2=texture2D(uWN,wUV2*2.1+wO2*2.2).xyz*2.-1.;n2.xy=n2.xy*mat2(.8,-.6,.6,.8);
+   if(uCfQ>.5){vec3 n3=texture2D(uWN,wUV*5.3-wO2*5.).xyz*2.-1.;n1+=n3*.6;}}
+  wn=normalize(n1+n2);wn.xy*=uIce>.5?.8:.62+.5*smoothstep(.1,.8,wD);
   vec3 tx=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,tz=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;
   tx=normalize(tx-normal*dot(normal,tx));tz=normalize(tz-normal*dot(normal,tz));
   normal=normalize(tx*wn.x+tz*wn.y+normal*wn.z);}`)
@@ -50,7 +50,7 @@ function waterMat(M){
 function buildWater(){
   waterTex=null;waterMesh=null;waterBoxes=[];if(shoreTex){shoreTex.dispose();shoreTex=null}if(!ter.some(t=>t===2))return;const M=curMap;
   /* depth map: how far the river bed sits below the water line (shallows are lighter and see-through, foam at the shore) */
-  const R=256,c=document.createElement('canvas');c.width=c.height=R;const x=c.getContext('2d'),img=x.createImageData(R,R);
+  const R=TOUCH?256:512,c=document.createElement('canvas');c.width=c.height=R;const x=c.getContext('2d'),img=x.createImageData(R,R);
   for(let j=0;j<R;j++)for(let i=0;i<R;i++){const d=Math.max(0,Math.min(1,(WATER_Y-hAt((i+.5)/R*WW,(j+.5)/R*WH))/9)),o=(j*R+i)*4;img.data[o]=img.data[o+1]=img.data[o+2]=d*255;img.data[o+3]=255}
   x.putImageData(img,0,0);shoreTex=new THREE.CanvasTexture(c);shoreTex.flipY=false;shoreTex.minFilter=shoreTex.magFilter=THREE.LinearFilter;shoreTex.generateMipmaps=false;
   waterAnim=!M.ice;

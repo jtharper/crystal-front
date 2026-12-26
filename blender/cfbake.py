@@ -37,6 +37,11 @@ COMMON = {
     'asph': dict(kind='conc', col=(.215, .215, .215), col2=(.165, .165, .165), rough=.95, wear=0, edge=.15, streak=0, bump=.05, bs=5, var=.8),
     'dirt': dict(col=(.36, .30, .225), col2=(.26, .215, .16), rough=.98, wear=0, edge=.1, streak=0, bump=.12, bs=1.2, var=1),
     'cloth': dict(col=(.37, .35, .25), col2=(.29, .27, .19), rough=.95, wear=0, edge=.35, streak=.1, bump=.03, bs=6),
+    'brick': dict(col=(.43, .265, .195), col2=(.34, .20, .15), rough=.94, panel=(2.1, .85), groove=.6, tone=.22, wear=.35, wcol=(.62, .57, .50), wfin=.5, streak=.65, bump=.05, bs=3, edge=.3, grime=.85),
+    'plaster': dict(col=(.60, .55, .455), col2=(.49, .44, .36), rough=.95, wear=.6, wcol=(.41, .26, .195), wfin=.5, streak=.85, bump=.04, edge=.3, grime=.8, var=1),
+    'tile': dict(col=(.46, .25, .17), col2=(.35, .19, .135), rough=.9, panel=(1.1, 1.5), groove=.65, tone=.26, wear=.2, wcol=(.28, .22, .18), wfin=.5, streak=.35, bump=.05, grime=.8, edge=.4),
+    'char': dict(col=(.105, .095, .088), col2=(.17, .135, .11), rough=.95, wear=.45, wcol=(.38, .22, .14), wfin=.5, streak=.3, var=1, bump=.04, edge=.55, grime=.4),
+    'stone': dict(kind='stone', col=(.56, .53, .49), col2=(.40, .375, .345), rough=.93, fin=.5, wear=0, edge=.62, grime=.95, gcol=(.105, .092, .08), streak=.42, bump=.10, bs=1.2, var=1, br=.9),
     'wood': dict(col=(.42, .31, .20), col2=(.31, .22, .14), rough=.85, wear=.2, wcol=(.55, .44, .31), wfin=.5, streak=.3, bump=.03, bs=5),
     'skin': dict(col=(.62, .45, .34), col2=(.55, .38, .28), rough=.6, wear=0, edge=.2, grime=.5, gcol=(.2, .12, .08), streak=0, bump=0, tone=0),
     'crystal': dict(kind='crys', col=(.16, .62, .30), rough=.14, fin=.4, wear=0, edge=.9, grime=.2, streak=0, bump=0, emit=(.10, .62, .22)),
@@ -187,6 +192,10 @@ def _surface(t, d, P, N, TN, zdust):
         k = t.ramp(t.vec('DOT_PRODUCT', TN, (.446, -.495, .745)), -.55, .95); f = t.math('ADD', t.mul(k, .82), t.mul(t.ramp(t.noise(P, .55, 3), .3, .7), .18), clamp=True)
         c = t.mix(f, tuple(q * .22 for q in col), tuple(min(1, q * 1.15 + .05) for q in col)); e = d['emit']
         emi = t.mix(t.mul(convex, .7), t.mix(f, tuple(q * .16 for q in e), tuple(q * .92 for q in e)), tuple(min(1, q * 1.1 + .22) for q in e))
+    elif kind == 'stone':
+        # tilted beds of slightly different rock, stains, pale lichen on the upper faces
+        w = t.add(t.mul(z, .30), t.mul(t.sub(n1, .5), 5.)); sr = t.noise(t.comb(t.mul(x, .012), t.mul(y, .012), w), 1., 3, .6); c = t.mix(t.ramp(n1, .3, .72), col, c2); c = t.mix(t.mul(t.ramp(sr, .48, .66), .55), c, (.47, .395, .32)); c = t.mix(t.mul(t.ramp(sr, .40, .30), .5), c, (.30, .285, .275))
+        lk = t.mul(t.ramp(t.noise(P, .8, 4, .62), .56, .70), t.ramp(nz, -.1, .7)); c = t.mix(t.mul(lk, .42), c, (.60, .595, .50)); gb = t.mul(t.sub(sr, .5), 1.4)
     elif kind == 'shell':
         # colour drifts with the direction a surface faces, like a beetle's back; fine growth lines run along it
         hue = t.math('ADD', t.mul(ny, .25), t.add(t.mul(nx, .2), t.ramp(n1, .3, .7)), clamp=True); c = t.mix(hue, col, c2)

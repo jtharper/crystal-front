@@ -53,8 +53,17 @@ for (const k of artList) for (const f of [k + '.glb', k + '_c.webp', k + '_n.jpg
   const b = fs.readFileSync(src);
   fs.writeFileSync(path.join(OUT, 'models', f), b); artVer[f] = mkHash('sha1').update(b).digest('hex').slice(0, 8);
 }
+
+// --- plants (models/t_*) and ground textures: published with content hashes as well ---
+for (const f of fs.readdirSync(rel('models')).filter(f => /^t_[a-z]+(\.glb|_c\.webp)$/.test(f))) { const b = fs.readFileSync(rel('models', f)); fs.writeFileSync(path.join(OUT, 'models', f), b); artVer[f] = mkHash('sha1').update(b).digest('hex').slice(0, 8); }
 if (!art.includes('ART_VER={}')) throw new Error('ART_VER marker missing in art.js');
 fs.writeFileSync(path.join(OUT, 'js', 'art.js'), art.replace('ART_VER={}', 'ART_VER=' + JSON.stringify(artVer)));
+{
+  const gv = {}, src = fs.readFileSync(rel('js', 'ground.js'), 'utf8');
+  for (const f of fs.readdirSync(rel('tex', 'ground'))) gv[f.replace(/\.webp$/, '')] = mkHash('sha1').update(fs.readFileSync(rel('tex', 'ground', f))).digest('hex').slice(0, 8);
+  if (!src.includes('GVER={}')) throw new Error('GVER marker missing in ground.js');
+  fs.writeFileSync(path.join(OUT, 'js', 'ground.js'), src.replace('GVER={}', 'GVER=' + JSON.stringify(gv)));
+}
 
 // --- build id: both online players must run the same game code (a hash of every script) ---
 {

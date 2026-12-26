@@ -12,53 +12,23 @@ function outH(x,z){
   return base+ramp*(n2*22+n3*6-4)+Math.max(0,d-200)*(.16+n1*.34)+Math.pow(Math.max(0,d-560)/420,2)*110*n1;
 }
 function buildOutland(){
-  const M=curMap,N=Math.round((WW+2*OEXT)/T);
+  const N=Math.round((WW+2*OEXT)/T);
   const geo=new THREE.PlaneGeometry(WW+2*OEXT,WH+2*OEXT,N,N);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
   const p=geo.attributes.position,uv=geo.attributes.uv;
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),inside=x>1&&x<WW-1&&z>1&&z<WH-1;p.setY(i,inside?hAt(x,z)-10:outH(x,z));uv.setXY(i,uv.getX(i)*N/2,uv.getY(i)*N/2)}
-  geo.computeVertexNormals();
-  const nr=geo.attributes.normal,col=new Float32Array(p.count*3),ga=M.ga,gb=M.gb,rk=M.rock;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=p.getY(i),d=outDist(x,z),m=ovn(x+40,z-90,70),v=.92+ovn(x,z,23)*.2;
-    const steep=Math.max(0,Math.min(1,(.9-nr.getY(i))/.25)),high=Math.max(0,Math.min(1,(y-hAt(Math.max(0,Math.min(WW,x)),Math.max(0,Math.min(WH,z)))-60)/140));
-    const rr=Math.max(steep,high*.8);
-    for(let c=0;c<3;c++){const g=(ga[c]*(1-m)+gb[c]*m)/255*1.22*v;col[i*3+c]=g*(1-rr)+rk[c]*1.25*v*rr}
-    if(M.ice&&high>.6){const sn=(high-.6)/.4;for(let c=0;c<3;c++)col[i*3+c]=col[i*3+c]*(1-sn)+.95*sn}}
-  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-  const tex=mkTex(x=>{speck(x,'#cfcfcf',.16,7000);for(let i=0;i<40;i++){const px=Math.random()*256,py=Math.random()*256,r=8+Math.random()*30,g=x.createRadialGradient(px,py,0,px,py,r);
-    g.addColorStop(0,`rgba(${Math.random()<.5?'40,36,30':'255,255,240'},.12)`);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2)}});
-  const dryO=!!M.dry||M.ice,GPo=GPHOTO[M.key]||{};
-  const ground=new THREE.Mesh(geo,groundify(new THREE.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.96,metalness:0,envMapIntensity:.1}),{raw:0,crack:dryO?1:0,w:(GPo.w||1)*.85,ns:GPo.ns}));
-  ground.receiveShadow=true;world.add(ground);
-  const pick=(maxD,fall)=>{for(let k=0;k<40;k++){const x=-maxD+vr()*(WW+2*maxD),z=-maxD+vr()*(WH+2*maxD),d=outDist(x,z);if(d<=6||d>maxD)continue;if(vr()<Math.exp(-d/fall)+.12)return [x,z,d]}return null};
-  /* boulders: a dense ridge hugging the edge, scattered further out */
-  const RB=[],RC=[],m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),ps=new THREE.Vector3(),sc=new THREE.Vector3();
-  for(let i=0;i<400;i++){const r=pick(900,300);if(!r)continue;const [x,z,d]=r,near=d<110;
-    const sz=T*(near?.4+vr()*.5:.25+vr()*.55)*(1+Math.min(1,d/700)*.8),hh=sz*(.7+vr()*1.1);
-    ps.set(x,outH(x,z)+hh*.25,z);e.set((vr()-.5)*.5,vr()*6.28,(vr()-.5)*.5);q.setFromEuler(e);sc.set(sz,hh,sz*(.8+vr()*.4));
-    m4.compose(ps,q,sc);RB.push(m4.clone());const v=.75+vr()*.5;RC.push(new THREE.Color(rk[0]*v,rk[1]*v,rk[2]*v))}
-  chunkInst(rockGeo(),rockMat(),RB.map((m,j)=>({m,col:RC[j]})),{cast:true,cell:2000});
-  /* tree clusters */
-  const TC=treeCollector(),nC=M.tree==='dead'?22:50;
-  for(let c=0;c<nC;c++){const r=pick(800,420);if(!r)continue;const [cx,cz]=r,n=M.tree==='dead'?2+(vr()*3|0):6+(vr()*12|0);
-    for(let k=0;k<n;k++){const x=cx+(vr()-.5)*120,z=cz+(vr()-.5)*120;if(outDist(x,z)<14)continue;const s2=.8+vr()*.7;
-      _p.set(x,outH(x,z),z);_q.setFromEuler(_e.set(0,vr()*6.28,0));_s.set(s2,s2,s2);TC.B.compose(_p,_q,_s);treeParts(M,TC.B,TC.push,vr,true)}}
-  buildTreeSet(TC.out,{cast:true,cell:2000});
+  geo.computeVertexNormals();groundPlain(geo);
+  const ground=new THREE.Mesh(geo,groundMat(0));ground.receiveShadow=true;world.add(ground);
 }
-function terrainGeo(off,colored){
+function terrainGeo(){
   const geo=new THREE.PlaneGeometry(WW,WH,MW*2,MH*2);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
-  const p=geo.attributes.position,col=colored?new Float32Array(p.count*3):null;
-  for(let i=0;i<p.count;i++){const h=hAt(p.getX(i),p.getZ(i));p.setY(i,h+off)}
-  geo.computeVertexNormals();
-  if(col){const n=geo.attributes.normal;
-    for(let i=0;i<p.count;i++){const h=p.getY(i),ny=n.getY(i),st=Math.max(0,Math.min(1,(.93-ny)/.22)),c=.86+Math.min(h,45)/45*.24;
-      col[i*3]=c*(1-st)+.62*st;col[i*3+1]=c*(1-st)+.6*st;col[i*3+2]=c*(1-st)+.58*st}
-    geo.setAttribute('color',new THREE.BufferAttribute(col,3))}
-  return geo;
+  const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,hAt(p.getX(i),p.getZ(i)));
+  geo.computeVertexNormals();groundPlain(geo);return geo;
 }
 const inPlaza=(x,y)=>PLAZAS.some(p=>x>=p[0]&&x<=p[2]&&y>=p[1]&&y<=p[3]);
 /* ---------- instanced scenery, split into chunks so off-screen chunks are skipped (also in the shadow pass) ---------- */
 function chunkInst(geo,mat,list,o){
-  o=o||{};const C=o.cell||WW,cells=new Map();if(!geo.boundingSphere)geo.computeBoundingSphere();
+  /* cell: size of a block; 'auto' = as many blocks as the triangles are worth */
+  o=o||{};const C=o.cell==='auto'?WW/Math.max(1,Math.min(4,Math.round(Math.sqrt(list.length*(geo.index?geo.index.count:geo.attributes.position.count)/3/22000)))):o.cell||WW,cells=new Map();if(!geo.boundingSphere)geo.computeBoundingSphere();
   const gs=geo.boundingSphere,gr=gs.center.length()+gs.radius,loc=new Array(list.length),own=new Array(list.length),meshes=[];
   list.forEach((it,i)=>{_v3.setFromMatrixPosition(it.m);const k=Math.floor(_v3.x/C)*4096+Math.floor(_v3.z/C);let c=cells.get(k);if(!c)cells.set(k,c=[]);loc[i]=c.length;c.push(i)});
   for(const c of cells.values()){
@@ -74,168 +44,7 @@ function chunkInst(geo,mat,list,o){
     set(i,m){const im=own[i];if(!im)return;im.setMatrixAt(loc[i],m);im.instanceMatrix.needsUpdate=true},
     color(i,c){const im=own[i];if(!im)return;im.setColorAt(loc[i],c);im.instanceColor.needsUpdate=true}};
 }
-/* vertex-colour ambient occlusion: darker toward the bottom of a shape */
-function addAO(g,y0,y1,lo){const p=g.attributes.position,c=new Float32Array(p.count*3);
-  for(let i=0;i<p.count;i++){let t=Math.max(0,Math.min(1,(p.getY(i)-y0)/(y1-y0)));const a=lo+(1-lo)*t*t*(3-2*t);c[i*3]=c[i*3+1]=c[i*3+2]=a}
-  g.setAttribute('color',new THREE.BufferAttribute(c,3));return g}
-const _hsh=(x,y,z)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return n-Math.floor(n)};
-/* lumpy foliage: displaced icosphere with soft normals and a shaded underside */
-function foliageGeo(){return gk('foliage',()=>{const g=new THREE.IcosahedronGeometry(.5,1),p=g.attributes.position,v=new THREE.Vector3();
-  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(.8+_hsh(Math.round(v.x*90),Math.round(v.y*90),Math.round(v.z*90))*.4);p.setXYZ(i,v.x,v.y,v.z)}
-  const out=addAO(creased(g,75),-.45,.45,.4),c=out.attributes.color,q=out.attributes.position;
-  for(let i=0;i<c.count;i++){const t=.78+_hsh(Math.round(q.getX(i)*40),Math.round(q.getY(i)*40),Math.round(q.getZ(i)*40))*.42;c.setXYZ(i,c.getX(i)*t,c.getY(i)*t*1.02,c.getZ(i)*t)}
-  return out})}
-/* grass clump: a fan of thin blades, darker at the root */
-function tuftGeo(){return gk('tuft',()=>{const pos=[],col=[];
-  for(let b=0;b<6;b++){const a=b/6*Math.PI*2+_hsh(b,1,2),l=.25+_hsh(b,3,4)*.3,h=.7+_hsh(b,5,6)*.5,w=.09,cx=Math.cos(a),cz=Math.sin(a);
-    const bx=cx*.12,bz=cz*.12,tx=cx*l,tz=cz*l;pos.push(bx-cz*w,0,bz+cx*w, bx+cz*w,0,bz-cx*w, tx,h,tz, bx+cz*w,0,bz-cx*w, bx-cz*w,0,bz+cx*w, tx,h,tz);for(let k=0;k<2;k++)col.push(.72,.72,.72,.72,.72,.72,1.3,1.3,1.25)}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
-  const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,n.getX(i)*.3,1,n.getZ(i)*.3);g.normalizeNormals?0:0;return g})}
-const pineGeo=()=>gk('pine',()=>addAO(creased(new THREE.ConeGeometry(.5,1,9,2),60),-.5,.5,.5));
-const trunkGeo=()=>gk('trunk',()=>addAO(new THREE.CylinderGeometry(.42,.6,1,7),-.5,.5,.6));
-const fmat=()=>fogify(new THREE.MeshStandardMaterial({envMapIntensity:.25,color:0xffffff,roughness:.93,metalness:0,vertexColors:true})),
-  leafMat=()=>{const m=fmat();m.onBeforeCompile=leafCompile;return m};
-/* one tree, as instanced parts in tree-local space (B is the tree's world transform) */
-function treeParts(M,B,push,r,lite){
-  const C=(a,b,c)=>new THREE.Color(a,b,c),bark=C(.26+r()*.05,.19+r()*.04,.13);
-  if(M.tree==='pine'){push('trunk',0,4,0,1.4,8,1.4,bark);const v=r()*.04,gr=C(.075+v,.15+v+r()*.04,.11+v);
-    push('pine',0,9,0,13,12,13,gr);if(!lite)push('pine',0,14.5,0,10,10.5,10,gr.clone().multiplyScalar(1.06));push('pine',0,lite?16.5:19.5,0,lite?8.5:6.6,lite?12:8.5,lite?8.5:6.6,gr.clone().multiplyScalar(1.12));
-    if(M.ice){push('pine',0,21.5,0,4.2,5,4.2,C(.9,.93,.96))}}
-  else if(M.tree==='broad'){push('trunk',0,5,0,1.8,10,1.8,bark);const v=r(),gr=C(.12+v*.05,.2+v*.06+r()*.03,.07+r()*.03);
-    push('fol',0,16,0,16,12.5,16,gr);push('fol',4.5,13,3,11,9,11,gr.clone().multiplyScalar(.9));if(!lite)push('fol',-3,20,-1.5,10,8,10,gr.clone().multiplyScalar(1.14))}
-  else{const bc=C(.4,.33,.25);push('trunk',0,6,0,1.2,12,1.2,bc);push('trunk',2,10,0,.7,7,.7,bc,0,-.7);push('trunk',-1.4,9,1,.6,6,.6,bc,.6,.5);if(r()<.6)push('fol',4,1.6,4,7,3,7,C(.42,.37,.24))}
-}
-function buildTreeSet(list,o){
-  const G2={trunk:trunkGeo(),fol:foliageGeo(),pine:pineGeo()},by={trunk:[],fol:[],pine:[]};for(const it of list)by[it.k].push(it);
-  for(const k in by)if(by[k].length)chunkInst(G2[k],k==='trunk'?fmat():leafMat(),by[k],o);
-}
-function treeCollector(){
-  const out=[],B=new THREE.Matrix4(),L=new THREE.Matrix4();
-  const push=(k,lx,ly,lz,sx,sy,sz,col,rx,rz)=>{_q.setFromEuler(_e.set(rx||0,0,rz||0));L.compose(_v3.set(lx,ly,lz),_q,_s2.set(sx,sy,sz));out.push({k,m:B.clone().multiply(L),col})};
-  return {out,B,push};
-}
-/* jagged boulder: icosphere with deterministic per-vertex noise, flat bottom, darker underside */
-function rockGeo(){
-  return gk('rock',()=>{const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position,v=new THREE.Vector3();
-  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const hx=Math.round(v.x*100),hy=Math.round(v.y*100),hz=Math.round(v.z*100),k=.66+_hsh(hx,hy,hz)*.62;
-    v.multiplyScalar(k);v.x+=(_hsh(hy,hz,hx)-.5)*.18;v.z+=(_hsh(hz,hx,hy)-.5)*.18;if(v.y<-.35)v.y=-.35;p.setXYZ(i,v.x,v.y,v.z)}
-  g.computeVertexNormals();addAO(g,-.35,.9,.48);
-  const c=g.attributes.color;for(let i=0;i<c.count;i+=3){const t=.86+_hsh(i,7,3)*.24;for(let j=0;j<3;j++)c.setXYZ(i+j,c.getX(i+j)*t,c.getY(i+j)*t,c.getZ(i+j)*t)}
-  return g});
-}
-const pebbleGeo=()=>gk('pebble',()=>{const g=new THREE.IcosahedronGeometry(1,0),p=g.attributes.position,v=new THREE.Vector3();
-  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(.75+_hsh(Math.round(v.x*100),Math.round(v.y*100),Math.round(v.z*100))*.45);if(v.y<-.3)v.y=-.3;p.setXYZ(i,v.x,v.y,v.z)}
-  g.computeVertexNormals();return addAO(g,-.3,.8,.6)});
-const rockMat=()=>{const m=new THREE.MeshStandardMaterial({envMapIntensity:.35,color:0xffffff,roughness:.94,metalness:0,map:TEX.rock,normalMap:TEX.rockN,normalScale:new THREE.Vector2(.9,.9),vertexColors:true});m.onBeforeCompile=rockCompile;return m};
-function buildRocks(){
-  const list=[],m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),pos=new THREE.Vector3(),sc=new THREE.Vector3();
-  for(let i=0;i<MW*MH;i++){
-    if(ter[i]!==1&&ter[i]!==6)continue;const tx=i%MW,ty=(i/MW)|0,cf=ter[i]===6;if(cf&&vr()<.55)continue;
-    for(let k=0;k<(cf?1:2);k++){
-      if(k&&vr()<.4)continue;
-      const s=T*(.52+vr()*.3)*(cf?.55:1)*(k?1:1.08),h=s*(.8+vr()*1.1)*(k?1.15:.8);
-      const rx=(tx+.5)*T+(vr()-.5)*14,rz=(ty+.5)*T+(vr()-.5)*14;pos.set(rx,h*.3+hAt(rx,rz),rz);
-      e.set((vr()-.5)*.4,vr()*6.28,(vr()-.5)*.4);q.setFromEuler(e);sc.set(s,h,s*(.8+vr()*.3));
-      m4.compose(pos,q,sc);const v=.8+vr()*.45,RC=curMap.rock;list.push({m:m4.clone(),col:new THREE.Color(RC[0]*v,RC[1]*v,RC[2]*v)});
-    }
-  }
-  rocksM=chunkInst(rockGeo(),rockMat(),list,{cast:true});
-}
-const CPER=12;
-function crystalGeo(){const a=new THREE.Mesh(new THREE.CylinderGeometry(.42,.5,1,6,1,true).translate(0,.5,0)),b=new THREE.Mesh(new THREE.ConeGeometry(.42,.6,6,1,true).translate(0,1.3,0));
-  const g=mergeMeshes([a,b]);g.computeVertexNormals();return g}
-let crysLast=null;
-function crysMat(i,k,a,out){
-  const tx=i%MW,ty=(i/MW)|0,sc=.35+Math.min(1,a/(cryMax?cryMax[i]||700:700))*.65,h=((i*2654435761+k*40503+977)>>>0),r01=v=>((h>>v)%1000)/1000;
-  const an=k*2.4+r01(3)*.9,dist=k?(2+Math.sqrt(k/CPER)*10+r01(7)*2.5):0,tilt=k?.18+r01(11)*.5:r01(13)*.12,ht=(k?4.5+r01(5)*6:9+r01(9)*4)*sc,wd=(k?2.8+r01(15)*1.6:4.6+r01(4)*1.2)*sc;
-  const px=tx*T+16+Math.cos(an)*dist,pz=ty*T+16+Math.sin(an)*dist;
-  _v3.set(Math.sin(an),0,-Math.cos(an));_q.setFromAxisAngle(_v3,tilt);const qb=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),r01(2)*6.28);_q.multiply(qb);
-  _p.set(px,hAt(px,pz)-.8,pz);_s.set(wd,ht,wd);return out.compose(_p,_q,_s);
-}
-function buildCrystals(){
-  crysList=[];for(let i=0;i<MW*MH;i++)if(cry[i]>0)crysList.push(i);crysLast=null;
-  const list=[];for(const i of crysList)for(let k=0;k<CPER;k++){const h=((i*2654435761+k*40503+977)>>>0),tint=((h>>6)%1000)/1000;
-    list.push({m:crysMat(i,k,700,new THREE.Matrix4()),col:new THREE.Color(.72+tint*.22,.2+tint*.2,.92),hide:true})}
-  const cm=new THREE.MeshStandardMaterial({envMapIntensity:.9,color:0xffffff,emissive:0x6a18b8,emissiveIntensity:.62,roughness:.18,metalness:.1,flatShading:true,side:THREE.DoubleSide});cm.onBeforeCompile=crystalCompile;
-  crysM=chunkInst(crystalGeo(),cm,list,{cast:true});
-}
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_v3=new THREE.Vector3(),_s2=new THREE.Vector3();
-/* noMirror: small ground scatter left out of the water reflection */
-let scat=[],noMirror=[];
-function buildDetail(){
-  detTile=[];scat=[];const list=[];
-  for(let n=0,NA=4800*MW*MH/4096;n<NA;n++){
-    const x=vr()*WW,z=vr()*WH,i=ti(x,z);if(ter[i]||cry[i]>0||occ[i])continue;
-    if(inPlaza(x/T,z/T)&&vr()<.92)continue;
-    const peb=vr()<.25,s=peb?1.2+vr()*1.6:1.1+vr()*1.3;
-    _p.set(x,hAt(x,z)+(peb?.3:0),z);_e.set(peb?vr():(vr()-.5)*.5,vr()*6.28,peb?vr():(vr()-.5)*.5);_q.setFromEuler(_e);
-    _s.set(s*(peb?1.4:3.4),peb?s*.7:s*(1.9+vr()*1.5),s*(peb?1.1:3.4));_m.compose(_p,_q,_s);
-    const M=curMap,tb=M.tuft[0],tv=M.tuft[1];/* grass */
-    list.push({peb,m:_m.clone(),hide:!!occ[i],col:peb?new THREE.Color(M.rock[0]*1.2,M.rock[1]*1.2,M.rock[2]*1.2):new THREE.Color((tb[0]+vr()*tv[0])*.85,(tb[1]+vr()*tv[1])*.85,(tb[2]+vr()*tv[2])*.85)});detTile.push(i);
-  }
-  /* pebbles and grass clumps share one index space for clearDetail */
-  const pebI=[],grI=[];list.forEach((it,i)=>(it.peb?pebI:grI).push(i));
-  const pc=chunkInst(pebbleGeo(),rockMat(),pebI.map(i=>list[i]),{cell:WW}),gc=chunkInst(tuftGeo(),fogify(new THREE.MeshStandardMaterial({envMapIntensity:.2,color:0xffffff,roughness:1,vertexColors:true})),grI.map(i=>list[i]),{cell:WW});
-  noMirror=[...pc.meshes,...gc.meshes];
-  const where=[];pebI.forEach((i,j)=>where[i]=[pc,j]);grI.forEach((i,j)=>where[i]=[gc,j]);
-  detM={set(i,m){const w=where[i];if(w)w[0].set(w[1],m)}};
-  /* barrels and crates: small, non-blocking, cleared when a building goes on top */
-  const far=(x,y)=>BASES.every(b=>Math.hypot(x-b[0],y-b[1])>13);
-  const barrels=[],crates=[],BC=[[.5,.2,.14],[.32,.37,.22],[.62,.5,.16]];
-  for(let n=0;n<60*MW*MH/4096;n++){
-    const tx=1+(vr()*(MW-2)|0),ty=1+(vr()*(MH-2)|0),i=ty*MW+tx;if(ter[i]||occ[i]||cry[i]>0||!far(tx,ty))continue;
-    const cnt=2+(vr()*3|0),isB=vr()<.6;
-    for(let k=0;k<cnt;k++){const x=(tx+.2+vr()*.6)*T,z=(ty+.2+vr()*.6)*T;_p.set(x,hAt(x,z),z);
-      _e.set(isB&&vr()<.2?Math.PI/2:0,vr()*6.28,0);_q.setFromEuler(_e);_s.set(1,1,1);_m.compose(_p,_q,_s);
-      const c=isB?BC[(vr()*3)|0]:[.42,.31,.2];(isB?barrels:crates).push({m:_m.clone(),tile:i,col:new THREE.Color(c[0],c[1],c[2])})}
-  }
-  addScatter(new THREE.CylinderGeometry(2,2,5,12).translate(0,2.5,0),barrels,true,MT.plate2.map,MT.plate2.normalMap);
-  addScatter(new THREE.BoxGeometry(5,5,5).translate(0,2.5,0),crates,true,TEX.concrete,TEX.concreteN);
-  /* bushes and shrubs, thicker near forests */
-  const bush=[],M=curMap,BCOL=M.tree==='pine'?[[.62,.66,.68],[.12,.2,.15]]:M.tree==='dead'?[[.36,.33,.21],[.42,.37,.24]]:[[.13,.22,.08],[.18,.26,.1]];
-  for(let n=0,BA=MW*MH/4096;n<900*BA&&bush.length<420*BA;n++){
-    const tx=1+(vr()*(MW-2)|0),ty=1+(vr()*(MH-2)|0),i=ty*MW+tx;if(ter[i]||occ[i]||cry[i]>0||!far(tx,ty)||inPlaza(tx,ty))continue;
-    let nearF=false;for(let dy=-2;dy<=2&&!nearF;dy++)for(let dx=-2;dx<=2;dx++){const j=(ty+dy)*MW+tx+dx;if(j>=0&&j<ter.length&&ter[j]===3){nearF=true;break}}
-    if(!nearF&&vr()<.6)continue;
-    const x=(tx+vr())*T,z=(ty+vr())*T,sc=2.4+vr()*3.2;_p.set(x,hAt(x,z)+sc*.3,z);_q.setFromEuler(_e.set(0,vr()*6.28,0));_s.set(sc*2.6,sc*1.6,sc*2.2);_m.compose(_p,_q,_s);
-    const c=BCOL[(vr()*2)|0],v=.85+vr()*.3;bush.push({m:_m.clone(),tile:i,col:new THREE.Color(c[0]*v,c[1]*v,c[2]*v)});
-  }
-  const ci=chunkInst(foliageGeo(),leafMat(),bush,{cell:WW});scat.push({ci,tile:bush.map(b=>b.tile)});
-}
-function addScatter(geo,list,shadow,map,nmap){
-  const ci=chunkInst(geo,fogify(new THREE.MeshStandardMaterial({envMapIntensity:.4,color:0xffffff,roughness:.7,metalness:.25,map:map||null,normalMap:nmap||null})),list,{cast:!!shadow,cell:WW});
-  scat.push({ci,tile:list.map(i=>i.tile)});return ci;
-}
-function buildTrees(){
-  const M=curMap,TC=treeCollector();
-  for(let i=0;i<MW*MH;i++){
-    if(ter[i]!==3)continue;const tx=i%MW,ty=(i/MW)|0,n=1+(vr()*2|0);
-    for(let k=0;k<n;k++){
-      const x=(tx+.2+vr()*.6)*T,z=(ty+.2+vr()*.6)*T,sc=.8+vr()*.5;
-      _p.set(x,hAt(x,z),z);_q.setFromEuler(_e.set(0,vr()*6.28,0));_s.set(sc,sc,sc);TC.B.compose(_p,_q,_s);treeParts(M,TC.B,TC.push,vr);
-    }
-  }
-  buildTreeSet(TC.out,{cast:true});
-}
-/* Blender props (see /blender/props.py) once loaded: one instanced batch per prop type */
-const RUIN_P=['p_ruin_house','p_pillbox','p_traps','p_fuel_depot','p_water_tower'],RUIN_W=[.3,.2,.15,.15,.2];
-function propM(x,z,sink,s){const y=Math.min(hAt(x-12,z-12),hAt(x+12,z-12),hAt(x-12,z+12),hAt(x+12,z+12),hAt(x,z))-(sink||0);
-  _p.set(x,y,z);_q.setFromEuler(_e.set(0,vr()*6.28,0));_s.set(s||1,s||1,s||1);return {m:_m.compose(_p,_q,_s).clone()}}
-function buildRuins(){
-  const grp=new THREE.Group(),useP=RUIN_P.every(k=>GLB.scene[k]),lists=RUIN_P.map(()=>[]);
-  for(let i=0;i<MW*MH;i++){
-    if(ter[i]!==4)continue;const x=(i%MW+.5)*T,z=((i/MW|0)+.5)*T,kind=(vr()*3)|0;
-    if(useP){let r=vr(),k=0;while(k<RUIN_W.length-1&&(r-=RUIN_W[k])>0)k++;lists[k].push(propM(x,z,.3,.92+vr()*.16));continue}
-    const sub=new THREE.Group();sub.position.set(x,hAt(x,z),z);sub.rotation.y=vr()*6.28;
-    if(kind===0){P(sub,G.box(20,13,3),MT.concrete,-2,6.5,-6,0,0,(vr()-.5)*.1);P(sub,G.box(3,9,14),MT.concrete,8,4.5,0);P(sub,G.box(8,3,6),MT.concrete,-6,1.5,6,.3,.5,.2);P(sub,G.box(5,3,5),MT.concrete,2,1.5,4,.2,.9,.1)}
-    else if(kind===1){P(sub,G.box(22,7,14),MT.rust,0,4.5,0,0,0,.08);P(sub,G.dome(5),MT.rust,2,8,0,0,0,0,1.2,.6,1);P(sub,G.cylx(1,14),MT.rust,10,10,0,0,.3,-.3);
-      P(sub,G.whl(3,3),MT.dark,-7,2.6,-7.5);P(sub,G.whl(3,3),MT.dark,6,2.6,7.5,0,0,.4)}
-    else{for(let k=0;k<6;k++)P(sub,G.box(4+(vr()*5|0),3+(vr()*3|0),4+(vr()*5|0)),vr()<.5?MT.concrete:MT.plate2,(vr()-.5)*20,1.5,(vr()-.5)*20,vr(),vr()*3,vr()*.5)}
-    sub.updateMatrix();for(const c of [...sub.children]){c.applyMatrix4(sub.matrix);grp.add(c)}
-  }
-  bake(grp);grp.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});world.add(grp);
-  if(useP)RUIN_P.forEach((k,j)=>glbScatter(k,lists[j]));
-}
 /* ---------- bridges ---------- */
 function buildBridges(){
   if(!BRIDGES.length)return;
@@ -309,7 +118,7 @@ function applyBiome(){
   makeEnv();
   const M=curMap,hz=new THREE.Color(M.ga[0]/255,M.ga[1]/255,M.ga[2]/255).lerp(new THREE.Color(M.hemi[0]),.38).multiplyScalar(.66);
   scene.background.copy(hz);scene.fog.color.copy(hz);if(outPlane)outPlane.material.color.copy(hz);
-  hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2]*.7;sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1]*1.2;CFT.value.set(...M.fogT);
+  hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2]*.42;sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1]*1.12;CFT.value.set(...M.fogT);
   WXF=1;renderer.toneMappingExposure=1.18;if(crysM)crysM.material.emissiveIntensity=.62;
   if(pickWx==='night'){hz.lerp(new THREE.Color(0x0e1a30),.72).multiplyScalar(.55);hemi.color.lerp(new THREE.Color(0x6f88c8),.75);hemi.groundColor.multiplyScalar(.4);hemi.intensity*=.5;
     sun.color.setHex(0xa8bcff);sun.intensity*=.36;CFT.value.set(.82,.9,1.15,.34);renderer.toneMappingExposure=1.08;if(crysM)crysM.material.emissiveIntensity=1.25;WXF=.9}
@@ -333,7 +142,7 @@ function refreshInst(){
   let n=0;
   for(const i of crysList){
     const a=cryMem[i],q=a<=0?0:Math.ceil(a/20);
-    if(crysLast[i]===q){n+=CPER;continue}crysLast[i]=q;
+    if(crysLast[i]===q){n+=CPER;continue}crysLast[i]=q;groundTib(i,Math.min(1,a/(cryMax?cryMax[i]||700:700)*1.3));
     /* shards disappear one by one as the tile is mined, the big centre crystal last */
     const f=Math.min(1,a/(cryMax?cryMax[i]||700:700)),shown=a<=0?0:Math.max(1,Math.ceil(CPER*f));
     for(let k=0;k<CPER;k++,n++)crysM.set(n,k>=shown?zeroM:crysMat(i,k,a,_m));
@@ -387,14 +196,12 @@ function burnt(m){
     sh.uniforms.uFC={value:sh.uniforms.uFC.value.map(c=>c.clone().lerp(_ash,.7))}}}
   b.userData={...m.userData,burnt:true};burntCache.set(m,b);return b;
 }
-/* a destroyed building keeps its own model: burnt, sagging, a few pieces knocked askew. Its ground pad stays put. */
+/* a destroyed building keeps its own model: burnt, sagging, a few pieces knocked askew. */
 function bldRubble(r,d){
-  const g=r.g,pads=[];
-  g.traverse(o=>{if(!o.isMesh)return;if(o.userData.decal){pads.push(o);return}o.material=burnt(o.material)});
-  for(const o of pads)entGroup.attach(o);d.pads=pads;
+  const g=r.g;g.traverse(o=>{if(o.isMesh)o.material=burnt(o.material)});
   const h=(BTOP[d.type]||40);d.sink=h*.3;d.rx=(vr()<.5?-1:1)*(.05+vr()*.07);d.rz=(vr()-.5)*.16;
   /* knock some of the smaller parts (chimneys, dishes, tanks, cranes...) out of line */
-  const box=new THREE.Box3(),kids=g.children.filter(o=>!o.userData.decal),sz=kids.map(o=>box.setFromObject(o).getSize(new THREE.Vector3()).length()),big=Math.max(1,...sz);
+  const box=new THREE.Box3(),kids=[...g.children],sz=kids.map(o=>box.setFromObject(o).getSize(new THREE.Vector3()).length()),big=Math.max(1,...sz);
   d.parts=[];kids.forEach((o,i)=>{if(sz[i]>big*.6||vr()<.3)return;d.parts.push({o,r0x:o.rotation.x,r0z:o.rotation.z,y0:o.position.y,rx:(vr()<.5?-1:1)*(.25+vr()*.45),rz:(vr()-.5)*.6,dy:h*(.1+vr()*.25)})});
 }
 function startDeath(r){
@@ -403,11 +210,12 @@ function startDeath(r){
   if(e.sold){dying.push({g:r.g,e,t:0,k:'b',sold:true,y0:r.g.position.y});return}
   {const dl=[];r.g.traverse(o=>{if(o.name==='dome')dl.push(o)});for(const o of dl)o.parent.remove(o)}
   const d={g:r.g,e,t:0,k:e.k,type:e.type,fall:vr()<.5?1:-1,tilt:(vr()-.5)*.35,tur:null,y0:r.g.position.y,x0:r.g.position.x,z0:r.g.position.z};
-  if(e.k==='b')bldRubble(r,d);else r.g.traverse(o=>{if(!o.isMesh)return;const a=o.isSkinnedMesh&&o.material.userData.art;o.material=a?artMat(a.key,a.s,{pow:0,dmg:.4}):r.g.userData.art&&o.name!=='bin'?burnt(o.material):MT.char});
+  if(e.k==='b'){bldRubble(r,d);groundBurn(e.x,e.y,Math.max(e.w,e.h)*T*.78,.9)}else r.g.traverse(o=>{if(!o.isMesh)return;const a=o.isSkinnedMesh&&o.material.userData.art;o.material=a?artMat(a.key,a.s,{pow:0,dmg:.4}):r.g.userData.art&&o.name!=='bin'?burnt(o.material):MT.char});
   if(r.shinL)d.r=r;
   if(e.air&&e.alt>8){d.air=true;const sp=(e.v||0)*.7;d.vx=Math.cos(e.ang)*sp;d.vz=Math.sin(e.ang)*sp;d.vy=0;d.spin=(vr()-.5)*5;d.roll=(vr()<.5?-1:1)*(1.5+vr());dying.push(d);return}
   if(e.k==='u'){
     if(e.type==='tank'||e.type==='harv'||e.type==='htank'||e.type==='mlrs'){
+      if(!e.air)groundBurn(e.x,e.y,30,.6);
       if(r.turret){const t=r.turret;entGroup.attach(t);d.tur={m:t,vx:(vr()-.5)*50,vz:(vr()-.5)*50,vy:130+vr()*60,sp:(vr()-.5)*10}}
       spawnDebris(e.x,d.y0+8,e.y,7,120,5,[MT.char,MT.steel,TD[sides[e.side].col]]);
     }else spawnDebris(e.x,d.y0+6,e.y,3,60,2.4,[MT.char,MT.skin]);
@@ -419,7 +227,7 @@ function startDeath(r){
 function updDying(dt){
   for(let i=dying.length-1;i>=0;i--){
     const d=dying[i],g=d.g;d.t+=dt;
-    const rm=()=>{entGroup.remove(g);if(d.r)artFree(g);g.traverse(o=>{if(o.userData.decal)o.geometry.dispose()});for(const o of d.pads||[]){entGroup.remove(o);o.geometry.dispose()}if(d.tur)entGroup.remove(d.tur.m);dying.splice(i,1)};
+    const rm=()=>{entGroup.remove(g);if(d.r)artFree(g);if(d.tur)entGroup.remove(d.tur.m);dying.splice(i,1)};
     if(d.air){const gy=hAt(g.position.x,g.position.z);
       if(!d.down){d.vy-=260*dt;g.position.x+=d.vx*dt;g.position.y+=d.vy*dt;g.position.z+=d.vz*dt;g.rotation.y+=d.spin*dt;g.rotation.x+=d.roll*dt*.6;g.rotation.z-=dt*.5;
         if(vr()<dt*30)fxs.push({t:'smoke',x:g.position.x,y:g.position.z,h:g.position.y-gy,age:0,life:1.2,r:7});
@@ -512,8 +320,8 @@ function syncEntities(){
   }
   for(const e of blds){
     alive.add(e.id);let r=ents.get(e.id);
-    if(!r){r=modelBld(e);const fy=footY(e);r.g.position.set(e.x,fy,e.y);r.g.add(bldDecal(e,fy));r.g.rotation.y=-(e.rot||0)*Math.PI/2;ents.set(e.id,r);entGroup.add(r.g)}
-    const v=e.side===ME||visNow(e);r.g.visible=v;if(!v)continue;
+    if(!r){r=modelBld(e);const fy=footY(e);r.g.position.set(e.x,fy,e.y);r.g.rotation.y=-(e.rot||0)*Math.PI/2;ents.set(e.id,r);entGroup.add(r.g)}
+    const v=e.side===ME||visNow(e);r.g.visible=v;if(!v)continue;if(!r.pad){r.pad=1;groundPad(e)}
     aoAdd(e.x,footY(e)+.5,e.y,e.w*T*1.22,e.h*T*1.22,0);
     /* a freshly deployed Forward Base unfolds out of the crawler */
     if(e.born!=null){const a=Math.min(1,(time-e.born)/1.6),k=a*a*(3-2*a);r.g.scale.set(.55+.45*k,.25+.75*k,.55+.45*k);if(a>=1)e.born=null}
@@ -537,35 +345,6 @@ function syncEntities(){
     if(!g){g=fromTmpl('b:'+m.type+':'+skinOf(m.side),()=>buildBld(m.type,skinOf(m.side)));g.position.set(m.x,footY(m),m.y);g.rotation.y=-m.rot*Math.PI/2;memG.set(id,g);entGroup.add(g)}
     g.visible=!visNow(m);
   }
-}
-/* worn ground around each building: compacted gravel inside the footprint, scuffed earth fading out past the walls.
-   The patch follows the terrain, so the building reads as standing on the ground rather than on a platform. */
-const decalCache={};
-function decalMat(wu,hu,m){
-  const key=curMap.key+':'+wu+'x'+hu;if(decalCache[key])return decalCache[key];
-  const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),img=x.createImageData(S,S),D=img.data;
-  const d=curMap.dirt,gv=curMap.ice?[150,156,162]:[128,122,110],TW=wu+2*m,TH=hu+2*m;
-  const hs=(i,j)=>{const n=Math.sin(i*127.1+j*311.7)*43758.5453;return n-Math.floor(n)};
-  const vn=(u,v)=>{const i=Math.floor(u),j=Math.floor(v),fu=u-i,fv=v-j,a=hs(i,j),b=hs(i+1,j),cc=hs(i,j+1),dd=hs(i+1,j+1),su=fu*fu*(3-2*fu),sv=fv*fv*(3-2*fv);return a+(b-a)*su+(cc-a)*sv+(a-b-cc+dd)*su*sv};
-  for(let j=0;j<S;j++)for(let i=0;i<S;i++){
-    const lx=(i/S-.5)*TW,lz=(j/S-.5)*TH,ox=Math.max(0,Math.abs(lx)-wu/2),oz=Math.max(0,Math.abs(lz)-hu/2),out=Math.hypot(ox,oz)/m;
-    const n=vn(i/9,j/9)*.6+vn(i/3,j/3)*.4,edge=out+(n-.5)*.55;
-    const inside=1-Math.min(1,Math.max(0,(edge+.15)/.3));
-    let a=edge<1?Math.pow(1-Math.max(0,edge),1.4):0;a=Math.min(1,a*(.62+n*.5));
-    const sp=hs(i*3.1,j*7.3),dark=.62+n*.3+(sp>.93?.22:sp<.06?-.2:0),o=(j*S+i)*4;
-    for(let k=0;k<3;k++)D[o+k]=Math.max(0,Math.min(255,(d[k]*(1-inside*.6)+gv[k]*inside*.6)*dark));
-    D[o+3]=a*215;
-  }
-  x.putImageData(img,0,0);const t=new THREE.CanvasTexture(c);t.anisotropy=4;
-  return decalCache[key]=fogify(new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:1,metalness:0,envMapIntensity:.1,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
-}
-function bldDecal(e,y0){
-  const D=BDEF[e.type],wu=D.w*T,hu=D.h*T,m=Math.min(18,Math.max(10,wu*.2)),nx=Math.ceil((wu+2*m)/6),nz=Math.ceil((hu+2*m)/6);
-  const geo=new THREE.PlaneGeometry(wu+2*m,hu+2*m,nx,nz);geo.rotateX(-Math.PI/2);
-  const p=geo.attributes.position,th=-(e.rot||0)*Math.PI/2,c=Math.cos(th),sn=Math.sin(th);
-  for(let i=0;i<p.count;i++){const lx=p.getX(i),lz=p.getZ(i),wx=e.x+lx*c+lz*sn,wz=e.y-lx*sn+lz*c;p.setY(i,hAt(wx,wz)-y0+.35)}
-  geo.computeVertexNormals();
-  const o=new THREE.Mesh(geo,decalMat(wu,hu,m));o.receiveShadow=true;o.renderOrder=1;o.userData.decal=true;return o;
 }
 /* buildings settle into the ground: halfway between the lowest and highest point under them */
 function footY(e){const x0=e.tx*T,z0=e.ty*T,x1=(e.tx+e.w)*T,z1=(e.ty+e.h)*T,hs=[hAt(x0,z0),hAt(x1,z0),hAt(x0,z1),hAt(x1,z1),hAt(e.x,e.y)];return (Math.max(...hs)+Math.min(...hs))/2-.15}
@@ -888,63 +667,4 @@ function drawMini(){
     mx.fillStyle='#fff';mx.fillRect(ax-.8,ay-6,1.6,4);mx.fillRect(ax-.8,ay-1.2,1.6,1.6)}
   const cs=[[0,0],[W,0],[W,H],[0,H]].map(c=>screenToWorld(c[0],c[1])||{x:cam.x,y:cam.y});
   mx.strokeStyle='#fff';mx.lineWidth=1;mx.beginPath();cs.forEach((c,i)=>{const px=c.x/T*S,py=c.y/T*S;i?mx.lineTo(px,py):mx.moveTo(px,py)});mx.closePath();mx.stroke();
-}
-/* ---------- set dressing: a ruined city around the battlefield and burnt-out wrecks inside it ---------- */
-let FACADE=null;
-function facadeTex(){if(FACADE)return FACADE;
-  FACADE=mkTex(x=>{speck(x,'#cfccc4',.12,4000);
-    for(let f=0;f<4;f++){const y0=f*64;x.fillStyle='rgba(0,0,0,.22)';x.fillRect(0,y0+58,256,6);x.fillStyle='rgba(255,255,255,.12)';x.fillRect(0,y0+56,256,2);
-      for(let w=0;w<4;w++){const wx=12+w*62,wy=y0+14,r=Math.random();
-        x.fillStyle='rgba(60,58,52,.9)';x.fillRect(wx-3,wy-3,40,36);
-        x.fillStyle=r<.18?'#0b0c0d':r<.3?'rgba(70,64,48,1)':'#1d252c';x.fillRect(wx,wy,34,30);
-        if(r>=.3){x.fillStyle='rgba(150,180,200,.18)';x.fillRect(wx+2,wy+2,14,26);x.fillStyle='rgba(0,0,0,.5)';x.fillRect(wx+16,wy,2,30)}
-        if(r<.18){x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.moveTo(wx-6,wy-4);x.lineTo(wx+40,wy-4);x.lineTo(wx+30,wy-26);x.lineTo(wx+6,wy-20);x.fill()}}}
-    grime(x,.55)});
-  return FACADE}
-function buildCity(){
-  if(GFX==='low')return;
-  const M=curMap,grp=new THREE.Group(),tint=M.ice?0xd8dde2:!!M.dry?0xd2c2a4:0xc4c2b8;
-  const fac=fogify(new THREE.MeshStandardMaterial({color:tint,map:facadeTex(),normalMap:TEX.concreteN,normalScale:new THREE.Vector2(.4,.4),roughness:.9,metalness:0,envMapIntensity:.3}));
-  const roof=MT.plate,placed=[],N=Math.round(18*MW/64);
-  for(let k=0,tries=0;k<N&&tries<600;tries++){
-    const side=(vr()*4)|0,along=-160+vr()*(WW+320),d=55+vr()*230,w=70+vr()*90,dp=60+vr()*80;let h=50+vr()*110;
-    const [x,z,ry]=side===ME?[along,-d,0]:side===1?[along,WH+d,0]:side===2?[-d,along,Math.PI/2]:[WW+d,along,Math.PI/2];
-    const r=Math.hypot(w,dp)/2;if(placed.some(p=>Math.hypot(p[0]-x,p[1]-z)<p[2]+r+24))continue;placed.push([x,z,r]);k++;
-    /* sample the ground under the whole footprint: the block starts below its lowest point so no side hangs in the air */
-    let lo=1e9,hi=-1e9;for(let a=-1;a<=1;a+=.5)for(let b=-1;b<=1;b+=.5){const lx=a*w/2,lz=b*dp/2,cr=Math.cos(ry),sr=Math.sin(ry),gh=outH(x+lx*cr+lz*sr,z-lx*sr+lz*cr);lo=Math.min(lo,gh);hi=Math.max(hi,gh)}
-    if(hi-lo>40)continue;
-    const y=lo-6;h+=hi-lo;const geo=new THREE.BoxGeometry(w,h,dp),uv=geo.attributes.uv;
-    for(let f=0;f<6;f++){const sw=f<2?dp:w,sh=f===2||f===3?dp:h;for(let v=0;v<4;v++){const i=f*4+v;uv.setXY(i,uv.getX(i)*sw/64,uv.getY(i)*sh/64)}}
-    const b=new THREE.Mesh(geo,[fac,fac,roof,roof,fac,fac]);b.position.set(x,y+h/2,z);b.rotation.y=ry;b.castShadow=b.receiveShadow=true;grp.add(b);
-    const top=new THREE.Group();top.position.set(x,y+h,z);top.rotation.y=ry;grp.add(top);
-    if(vr()<.45){/* collapsed corner: a broken slab and rubble */
-      P(top,G.box(w*.4,8,dp*.5),MT.concrete,w*.25,-4,dp*.2,.25,0,.18);for(let q=0;q<4;q++)P(top,G.box(6+vr()*8,4+vr()*4,6+vr()*8),MT.concrete,(vr()-.5)*w*.6,1,(vr()-.5)*dp*.6,vr(),vr()*3,vr())}
-    else{P(top,G.box(w-6,2,dp-6),MT.plate2,0,1,0);P(top,G.box(10,6,8),MT.steel,-w*.25,4,-dp*.2);P(top,G.cyl(5,5,9,12),MT.rust,w*.25,6.5,dp*.15)}
-  }
-  bake(grp);world.add(grp);
-}
-function buildWrecks(){
-  const grp=new THREE.Group(),far=(x,y)=>BASES.every(b=>Math.hypot(x-b[0],y-b[1])>14),N=Math.round(7*MW*MH/4096);
-  const useW=GLB.scene.p_wreck_tank&&GLB.scene.p_wreck_truck,wl=[[],[]];
-  for(let n=0,tries=0;n<N&&tries<300;tries++){const tx=2+(vr()*(MW-4)|0),ty=2+(vr()*(MH-4)|0),i=ty*MW+tx;
-    if(ter[i]||occ[i]||cry[i]>0||!far(tx,ty)||inPlaza(tx,ty))continue;n++;
-    if(useW){wl[vr()<.6?0:1].push(propM((tx+.5)*T,(ty+.5)*T,.2,1));continue}
-    const x=(tx+.5)*T,z=(ty+.5)*T,w=new THREE.Group();w.position.set(x,hAt(x,z),z);w.rotation.y=vr()*6.28;
-    const tank=vr()<.65;
-    if(tank){for(const sd of [-1,1])P(w,G.box(30,6,6),MT.dark,0,3,sd*8,0,0,sd*.04);P(w,G.box(28,7,13),MT.char,0,7,0,.06,0,.03);
-      P(w,G.box(13,5,11),MT.char,-2,13,1,0,.6+vr(),0);P(w,G.cylx(1.2,16),MT.rust,8,13,2,0,.5,-.18);P(w,G.box(6,3,4),MT.rust,10,3,9,.4,.3,.6)}
-    else{P(w,G.box(20,6,10),MT.rust,0,4,0,.05,0,.1);P(w,G.box(9,5,9),MT.char,6,9,0,0,0,-.08);for(const [a,b] of [[-7,-5],[-7,5],[7,-5],[7,5]])P(w,G.whl(2.6,2),MT.dark,a,2.2,b)}
-    w.updateMatrix();for(const c of [...w.children]){c.applyMatrix4(w.matrix);grp.add(c)}
-  }
-  bake(grp);grp.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});world.add(grp);
-  if(useW){glbScatter('p_wreck_tank',wl[0]);glbScatter('p_wreck_truck',wl[1])}
-  /* telegraph poles alongside every road */
-  if(GLB.scene.p_pole&&curLayout){const L=[],seen=new Set();
-    for(let c=0;c<4;c++){const pts=curLayout.road.map(([x,y])=>cornerXY(c,x,y));let carry=0;
-      for(let k=1;k<pts.length;k++){const [ax,ay]=pts[k-1],[bx,by]=pts[k],l=Math.hypot(bx-ax,by-ay);if(l<.01)continue;const dx=(bx-ax)/l,dy=(by-ay)/l;
-        for(let d=carry;d<l;d+=3.8){const tx=ax+dx*d-dy*1.6,ty=ay+dy*d+dx*1.6,ix=tx|0,iy=ty|0,j=iy*MW+ix,key=Math.round(tx/2)+','+Math.round(ty/2);
-          if(ix<1||iy<1||ix>=MW-1||iy>=MH-1||ter[j]||cry[j]>0||inPlaza(tx,ty)||BASES.some(b=>Math.hypot(tx-b[0],ty-b[1])<8)||seen.has(key))continue;
-          seen.add(key);const x=tx*T,z=ty*T;_p.set(x,hAt(x,z)-.3,z);_q.setFromEuler(_e.set((vr()-.5)*.06,Math.atan2(-dy,dx)+Math.PI/2,(vr()-.5)*.06));_s.set(1,1,1);L.push({m:_m.compose(_p,_q,_s).clone()})}
-        carry=(carry-l)%3.8;if(carry<0)carry+=3.8}}
-    glbScatter('p_pole',L)}
 }

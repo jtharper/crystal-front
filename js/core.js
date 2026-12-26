@@ -178,7 +178,7 @@ const PLACE_R=6,SPIKE_INC=14,SHIELD_R=7*T,RIFT_R=13*T,RIFT_CD=40;
 const DIFF={easy:{wave:8,speed:.7,inc:.8,first:140},normal:{wave:6,speed:1,inc:1,first:100},hard:{wave:5,speed:1.25,inc:1.2,first:75}};
 
 /* ---------- state ---------- */
-let rng,ter,cry,occ,vis,terrain,mmTerrain,groundMask;
+let rng,ter,cry,occ,vis,mmTerrain;
 let alerts=[],units,blds,projs,fxs,sides,sel,groups,nid,time,paused,state='menu',lastAlert=-99,alertPos=null,diffKey='normal';
 let cam={x:0,y:0},W=800,H=600,dpr=1,mode=null,place=null,drag=null,mouse={x:0,y:0,in:false};
 let PLAZAS=[],ai,fogT=0,winT=0,fogC,fogX,fogImg,cryMem=null,cryMax=null,cryIdle=null,regT=0;

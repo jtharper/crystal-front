@@ -1004,7 +1004,7 @@ function modelBld(b){
   const dish=g.getObjectByName('dish')||null,spin=g.getObjectByName('spin')||null,domes=[];g.traverse(o=>{if(o.name==='dome')domes.push(o)});
   return {g,e:b,glow,turret:g.getObjectByName('turret')||null,crane:g.getObjectByName('crane')||null,fans,doors,dish,spin,domes,cph:0};
 }
-let outPlane=null,world=null,entGroup=null,rocksM=null,crysM=null,fogTex=null,groundTex=null,groundMaskTex=null,ghost=null,detM=null,detTile=[],detBase=[];
+let outPlane=null,world=null,entGroup=null,rocksM=null,crysM=null,fogTex=null,ghost=null,detM=null,detTile=[],detBase=[];
 let rockBase=[],rockTile=[],rockCol=[],crysList=[];
 const ents=new Map(),projM=new Map(),sprPool=[],ringPool=[],selRings=[],selBoxes=[];
 const zeroM=new THREE.Matrix4().makeScale(0,0,0),tmpC=new THREE.Color();
@@ -1012,7 +1012,7 @@ const zeroM=new THREE.Matrix4().makeScale(0,0,0),tmpC=new THREE.Color();
 function disposeWorld(w){
   const keepG=new Set(Object.values(gcache)),keepM=new Set([...Object.values(MT),...TD,...TM,...TG]),keepT=new Set(Object.values(TEX));
   for(const k in PG)keepG.add(PG[k]);for(const k in PM)keepM.add(PM[k]);for(const k in boltMats)keepM.add(boltMats[k]);keepG.add(DG);
-  for(const k in ART.m){const A=ART.m[k];for(const p of A.parts)keepG.add(p.geo);keepT.add(A.c).add(A.n).add(A.e)}for(const k in ART.mats)keepM.add(ART.mats[k]);
+  for(const k in ART.m){const A=ART.m[k];for(const p of A.parts)keepG.add(p.geo);keepT.add(A.c).add(A.n).add(A.e)}for(const k in ART.mats)keepM.add(ART.mats[k]);for(const k in PLANT.m)if(PLANT.m[k].tex)keepT.add(PLANT.m[k].tex);
   for(const k in tmpl)tmpl[k].traverse(o=>{if(o.isMesh){keepG.add(o.geometry);keepM.add(o.material)}});
   const geos=new Set(),mats=new Set();
   w.traverse(o=>{if(o===entGroup)return;if(!(o.isMesh||o.isLine||o.isPoints))return;let p=o;while(p){if(p===entGroup)return;p=p.parent}
@@ -1021,18 +1021,14 @@ function disposeWorld(w){
   for(const m of mats){for(const k of ['map','normalMap','emissiveMap'])if(m[k]&&!keepT.has(m[k])&&m[k]!==visTex)m[k].dispose();m.dispose()}
 }
 function build3D(){
-  if(world){scene.remove(world);try{disposeWorld(world)}catch(e){console.warn(e)}if(groundTex)groundTex.dispose();if(groundMaskTex)groundMaskTex.dispose()}
+  if(world){scene.remove(world);try{disposeWorld(world)}catch(e){console.warn(e)}}
   ents.clear();projM.clear();memG.clear();ghostCache={};
   world=new THREE.Group();scene.add(world);
-  groundTex=new THREE.CanvasTexture(terrain);groundTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-  groundTex.encoding=THREE.LinearEncoding;
-  groundMaskTex=new THREE.CanvasTexture(groundMask);groundMaskTex.flipY=false;groundMaskTex.generateMipmaps=false;groundMaskTex.minFilter=groundMaskTex.magFilter=THREE.LinearFilter;
-  const GP=Object.assign({},GPHOTO[curMap.key]||{raw:.4},{mask:groundMaskTex});
-  const ground=new THREE.Mesh(terrainGeo(0,true),groundify(new THREE.MeshStandardMaterial({map:groundTex,vertexColors:true,roughness:.95,metalness:0,envMapIntensity:.12}),GP));
-  ground.receiveShadow=true;world.add(ground);
+  groundNeed(curMap);groundUse(curMap,true);scnMiss=!scnReady(curMap);if(scnMiss)scnNeed(curMap);
+  const ground=new THREE.Mesh(terrainGeo(),groundMat(1));ground.receiveShadow=true;world.add(ground);
   outPlane=new THREE.Mesh(new THREE.PlaneGeometry(WW*9,WH*9),new THREE.MeshBasicMaterial({color:curMap.sky}));
   outPlane.rotation.x=-Math.PI/2;outPlane.position.set(WW/2,-60,WH/2);world.add(outPlane);buildOutland();
-  buildRocks();buildCrystals();buildDetail();buildTrees();buildRuins();buildWater();buildBridges();buildWrecks();applyBiome();buildWeather();
+  buildDecals();buildRocks();buildCrystals();buildDetail();buildTrees();buildRuins();buildWater();buildBridges();buildWrecks();applyBiome();buildWeather();
   entGroup=new THREE.Group();world.add(entGroup);
   ghost=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x5fd68a,transparent:true,opacity:.35,depthWrite:false}));
   ghost.visible=false;world.add(ghost);

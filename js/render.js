@@ -82,58 +82,6 @@ function cfCompile(sh){
     '{float sl=dot(gl_FragColor.rgb,vec3(.299,.587,.114));gl_FragColor.rgb=max(mix(vec3(sl),gl_FragColor.rgb,uSat),0.);}\n vec2 cfuv=vCfW.xz/uCfSize;float cfv=texture2D(uCfVis,cfuv).r;\n vec2 cfd=min(cfuv,1.-cfuv)*uCfSize/32.;cfv=mix(min(cfv,uCfEdge),cfv,clamp(min(cfd.x,cfd.y)+1.,0.,1.));\n float cfl=dot(gl_FragColor.rgb,vec3(.299,.587,.114));\n gl_FragColor.rgb=mix(vec3(pow(cfl,1.35))*uCfTint.rgb*uCfTint.a+.015,gl_FragColor.rgb,cfv);\n#include <dithering_fragment>');
 }
 function fogify(m){m.onBeforeCompile=cfCompile;return m}
-/* photo-scanned ground (CC0 texture sets from Poly Haven): leafy mud (A) and dry cracked mud (B), colour + normal maps */
-const GTU={uGA:{value:null},uGNA:{value:null},uGB:{value:null},uGNB:{value:null},uGOn:{value:0},
-  uGMeanA:{value:new THREE.Vector3(.395,.329,.2)},uGMeanB:{value:new THREE.Vector3(.812,.662,.506)}};
-(()=>{const L=new THREE.TextureLoader(),src={uGA:'tex/leaf_d.jpg',uGNA:'tex/leaf_n.jpg',uGB:'tex/crack_d.jpg',uGNB:'tex/crack_n.jpg'},keys=Object.keys(src);let n=0;
-  for(const k of keys){const t=L.load(src[k],()=>{if(++n===keys.length)GTU.uGOn.value=1},undefined,()=>console.warn('ground texture missing: '+src[k]));
-    t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;GTU[k].value=t}})();
-/* o.mask: per-map canvas texture (r = photo amount, g = cracked-mud share); o.raw: 0 = keep map colours, 1 = photo colours;
-   o.w: overall strength; o.crack: cracked-mud share when there is no mask; o.ns: bump strength */
-function groundify(m,o){o=o||{};
-  const gU={uGMask:{value:o.mask||TEX.gdet},uGCfg:{value:new THREE.Vector4(o.mask?1:0,o.raw||0,o.w==null?1:o.w,o.crack||0)},uGNs:{value:o.ns==null?1:o.ns}};m.userData.gU=gU;
-  m.onBeforeCompile=sh=>{cfCompile(sh);sh.uniforms.uDet={value:TEX.gdet};Object.assign(sh.uniforms,GTU,m.userData.gU);
-    sh.fragmentShader='uniform sampler2D uDet,uGA,uGNA,uGB,uGNB,uGMask;\nuniform float uGOn,uGNs;\nuniform vec3 uGMeanA,uGMeanB;\nuniform vec4 uGCfg;\n'+sh.fragmentShader
-    .replace('#include <map_fragment>',`#include <map_fragment>
- vec3 cfD1=texture2D(uDet,vCfW.xz/88.).rgb,cfD2=texture2D(uDet,vCfW.xz/330.+.37).rgb;
- vec4 cfGM=uGCfg.x>.5?texture2D(uGMask,vCfW.xz/uCfSize):vec4(1.,uGCfg.w,0.,1.);
- float cfGW=cfGM.r*uGCfg.z*uGOn,cfGC=uGCfg.x>.5?cfGM.g:uGCfg.w;
- float cfGB=smoothstep(-.25,.25,sin(vCfW.x/173.+1.3)*sin(vCfW.z/211.)+sin((vCfW.x+vCfW.z)/97.)*.5);
- mat2 cfR=mat2(.8,-.6,.6,.8);vec2 cfUA=vCfW.xz/118.,cfUB=vCfW.xz/150.,cfUA2=cfR*cfUA*.61+.37,cfUB2=cfR*cfUB*.61+.37;
- vec3 cfPh=mix(mix(texture2D(uGA,cfUA).rgb,texture2D(uGA,cfUA2).rgb,cfGB),mix(texture2D(uGB,cfUB).rgb,texture2D(uGB,cfUB2).rgb,cfGB),cfGC),cfMn=mix(uGMeanA,uGMeanB,cfGC);
- vec3 cfPt=diffuseColor.rgb*(.74+cfD2*.52);
- float cfPl=dot(cfPt,vec3(.299,.587,.114))/dot(cfMn,vec3(.299,.587,.114));
- vec3 cfPhoto=mix(cfPt*pow(cfPh/cfMn,vec3(.85)),cfPh*cfPl,uGCfg.y);
- diffuseColor.rgb=mix(cfPt*(.42+cfD1*1.16),cfPhoto*(.9+cfD1*.2),cfGW);
- /* large soft patches of tone and colour hide the repeating photo; damp banks, rain-soaked ground and puddles */
- float cfWt=0.,cfPud=0.,cfRgh=roughness,cfSub=0.;
- if(uCfQ>.5){vec4 nA=texture2D(uNz,vCfW.xz/1500.),nB=texture2D(uNz,vCfW.zx/430.+.21);
-  diffuseColor.rgb*=1.+(nA.r-.5)*.34+(nB.g-.5)*.3;diffuseColor.rgb*=mix(vec3(1.06,1.,.9),vec3(.94,1.01,1.05),nB.r)*(1.-.13*step(.9,uCfCov.a));
-  float in1=uGCfg.x,flatG=smoothstep(.965,.995,dot(normalize(vNormal),cfToView(vec3(0.,1.,0.))));
-  cfPud=uCfWet*flatG*smoothstep(.535,.61,nB.g*.6+nA.g*.22+cfD2.r*.2);
-  float bank=in1*smoothstep(.2,-2.,vCfW.y+(nB.g-.5)*2.);cfSub=in1*step(vCfW.y,-2.6);
-  cfWt=max(uCfWet*(.55+cfPud*.45),bank*.75);diffuseColor.rgb*=1.-cfWt*.5;
-  cfRgh=mix(clamp(1.02-.3*smoothstep(.45,.8,nB.r)-.25*(1.-smoothstep(.1,.45,dot(diffuseColor.rgb,vec3(.333)))),.55,1.),mix(.42,.07,cfPud),cfWt);}`)
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=cfRgh;')
-    .replace('#include <aomap_fragment>',`#include <aomap_fragment>
-#if NUM_DIR_LIGHTS > 0
- if(cfPud>.01){vec3 up=cfToView(vec3(0.,1.,0.));float f=.06+.94*pow(1.-clamp(dot(up,geometry.viewDir),0.,1.),3.);reflectedLight.indirectSpecular+=irradiance*.32*(f*2.+.26)*cfPud;}
- /* sunlight focused by the ripples above: two drifting webs, brightest where they cross, fading with depth */
- if(cfSub>.5&&uCfCaus>0.){float dp=-2.6-vCfW.y;vec2 q=vCfW.xz/175.;float a=texture2D(uNz,q+vec2(uCfT*.011,uCfT*.007)).b,b=texture2D(uNz,q.yx*1.23-vec2(uCfT*.009,-uCfT*.012)+.4).b;
-  float w=pow(min(a,b)*1.6+a*b,1.2);reflectedLight.directDiffuse+=directLight.color*vec3(.75,1.,.9)*w*1.5*uCfCaus*smoothstep(0.,1.2,dp)*exp(-dp*.2);
-  reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.55,.85,.88),min(1.,dp*.16));}
-#endif`)
-    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- if(cfGW>.002){
-  vec3 cfA1=texture2D(uGNA,cfUA).xyz*2.-1.,cfA2=texture2D(uGNA,cfUA2).xyz*2.-1.,cfB1=texture2D(uGNB,cfUB).xyz*2.-1.,cfB2=texture2D(uGNB,cfUB2).xyz*2.-1.;
-  cfA2.xy=cfA2.xy*cfR;cfB2.xy=cfB2.xy*cfR;
-  vec3 cfTn=mix(mix(cfA1,cfA2,cfGB),mix(cfB1,cfB2,cfGB),cfGC);cfTn.xy*=uGNs*cfGW*(1.-cfPud*.9);
-  vec3 cfTx=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,cfTz=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;
-  cfTx=normalize(cfTx-normal*dot(normal,cfTx));cfTz=normalize(cfTz-normal*dot(normal,cfTz));
-  normal=normalize(cfTx*cfTn.x+cfTz*cfTn.y+normal*max(cfTn.z,.05));
- }`)};return m}
-/* how each map uses the photo ground: raw = how much of the photo's own colour shows through */
-const GPHOTO={valley:{raw:.55},delta:{raw:.55},cross:{raw:.55},dunes:{raw:.5},bowl:{raw:.5},canyon:{raw:.25},frost:{raw:0,w:.5,ns:.7},oasis:{raw:.5},crater:{raw:.25},lake:{raw:.55},sea:{raw:.5}};
 const mat=(c,o)=>fogify(new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:.25,flatShading:false,envMapIntensity:.6},o||{})));
 /* procedural surface textures (greyscale, tinted by each material's colour) */
 const ANISO=renderer?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1;
