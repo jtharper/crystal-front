@@ -148,13 +148,13 @@ function moveAlong(u,dt){
   {const g=u.path[u.path.length-1];if(!u.docked&&Math.abs(g.x-u.x)<T*1.4&&Math.abs(g.y-u.y)<T*1.4){u.pt=(u.pt||0)+dt;if(u.pt>3.5){settle(u);return}}else u.pt=0}
   while(step>0&&u.path){
     const p=u.path[u.pi],dx=p.x-u.x,dy=p.y-u.y,dist=Math.hypot(dx,dy),q=u.path[u.pi+1];
-    /* a corner need not be touched if the way behind it is free */
-    if(q&&dist<10&&!u.docked&&los(u.x,u.y,q.x,q.y)){u.pi++;continue}
+    /* a corner need not be touched if the way behind it is free, or if somebody has been standing on it for a while (wt) */
+    if(q&&dist<10&&!u.docked&&(los(u.x,u.y,q.x,q.y)||(u.wt=(u.wt||0)+dt)>1)){u.pi++;u.wt=0;continue}
     const want=Math.atan2(dy,dx)+(u.rev?Math.PI:0);u.ang=turn(u.ang,want,dt*d.turn);
     /* vehicles turn on the spot before setting off on a new heading instead of sliding sideways */
     if(d.armor==='veh'&&dist>2){const off=Math.abs(angd(u.ang,want));if(off>.9)break;if(off>.25)step*=Math.max(.35,Math.cos(off))}
     u.md+=Math.min(dist,step);
-    if(dist<=step){u.x=p.x;u.y=p.y;step-=dist;u.pi++;if(u.pi>=u.path.length){u.path=null;u.hold=false;u.pt=0;break}}
+    if(dist<=step){u.x=p.x;u.y=p.y;step-=dist;u.pi++;u.wt=0;if(u.pi>=u.path.length){u.path=null;u.hold=false;u.pt=0;break}}
     else{u.x+=dx/dist*step;u.y+=dy/dist*step;step=0}
   }
 }

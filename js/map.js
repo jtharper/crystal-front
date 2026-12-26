@@ -86,6 +86,8 @@ const LAYOUTS={
    keeps its place (bases, their home crystal fields, the start yard) and the middle stretches, so the battlefield between
    the bases grows while every base keeps the spacing it was balanced for. */
 let curLayout=null,FIELDS=[],BLOCKS=[];
+/* what genMap() scatters over a map (towns, copses, rocks, ruins) follows from this number. After a change: node tools/map-photos.mjs */
+const MAP_SEED={valley:6,dunes:14,frost:2,canyon:7,delta:4,bowl:10,cross:6,oasis:15,crater:11,lake:4,sea:12};
 function layoutOf(M){
   const B=M.base||64,K0=B>=64?20:16,H=B/2,k=(MW/2-K0)/(H-K0);
   const c=v=>{const d=Math.min(v,B-v),dn=d<=K0?d:K0+(d-K0)*k;return v<=H?dn:MW-dn};
@@ -147,11 +149,11 @@ function genMap(noPaint){
   const inTown=(x,y,g)=>BLOCKS.some(([a,b,w,h])=>x>=a-g&&y>=b-g&&x<a+w+g&&y<b+h+g);
   /* filler for the stretched middle: mirrored copses and rock outcrops, kept off roads, fields, bases, hills and bridges */
   {const B=M.base||64,K0=B>=64?20:16,dry=!!M.dry,N=Math.round((B>=64?7:3)*(MW/B-1)/.25);
-   const busy=(x,y,r)=>BASES.some(b=>Math.hypot(x-b[0],y-b[1])<13+r)||L.fields.some(f=>Math.hypot(x-f[0],y-f[1])<f[2]+3+r)||HILLS.some(h=>Math.hypot(x-h[0],y-h[1])<h[2]+2+r)||
+   const busy=(x,y,r)=>BASES.some(b=>Math.hypot(x-b[0],y-b[1])<13+r)||fields.some(f=>Math.hypot(x-f[0],y-f[1])<f[2]+3+r)||HILLS.some(h=>Math.hypot(x-h[0],y-h[1])<h[2]+2+r)||
      pendB.some(p=>Math.hypot(x-p.mx,y-p.my)<6+r)||segD(x,y,L.road)<2.6+r||inTown(x,y,r+2)||Math.hypot(x-MW/2,y-MH/2)<5+r||openNot(x,y,r+2.5);
    const openNot=(x,y,R)=>{for(let j=Math.floor(y-R);j<=y+R;j++)for(let i=Math.floor(x-R);i<=x+R;i++){if(i<0||j<0||i>=MW||j>=MH)return true;if(ter[j*MW+i]&&Math.hypot(i+.5-x,j+.5-y)<=R)return true}return false};
    for(let n=0,t=0;n<N&&t<300;t++){const x=2+rng()*(MW/2-3),y=MH/2+1+rng()*(MH/2-3),r=1+rng()*1.4;
-     if(Math.min(x,MH-y)<K0-4||busy(x,y,r))continue;n++;const tp=dry?(rng()<.75?1:3):(rng()<.6?3:1);
+     if(Math.min(x,MH-y)<K0-4||[0,1,2,3].some(c=>busy(...cornerXY(c,x,y),r)))continue;n++;const tp=dry?(rng()<.75?1:3):(rng()<.6?3:1);
      for(let c=0;c<4;c++){const [a,b]=cornerXY(c,x,y);blob(a,b,r,tp)}}}
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(x<1||y<1||x>=MW-1||y>=MH-1){ter[y*MW+x]=1;occ[y*MW+x]=1}
   for(let i=0;i<MW*MH;i++){const x=i%MW,y=(i/MW)|0;if(!ter[i]&&rng()<.0035&&!inTown(x,y,2)){set(x,y,1)}}

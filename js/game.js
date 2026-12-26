@@ -14,9 +14,10 @@ function simHash(){let h=2166136261>>>0;const f=v=>{_hb[0]=v||0;h=Math.imul(h^_h
 function newWorld(sd0,facs,opt){SIMIN++;try{newWorld0(sd0,facs,opt)}finally{SIMIN--}}
 function newWorld0(sd0,facs,opt){
   opt=opt||{};
-  seed(sd0>>>0);curMap=MAPS[pickMap];setMapSize(mapSize(curMap));
+  curMap=MAPS[pickMap];setMapSize(mapSize(curMap));
   units=[];blds=[];projs=[];fxs=[];fxClear();sqClear();sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
-  genMap();
+  /* a map is the same in every match, just as its picture shows it */
+  seed(MAP_SEED[curMap.key]||1);genMap();seed(sd0>>>0);
   const pc=playerCol(),cols=opt.cols||[pc,...COL_ORDER.filter(c=>c!==pc)],cor=opt.corners||[0,1,2,3];
   sides=facs.map((fc,id)=>({id,fac:fc,col:cols[id],corner:cor[id],team:(opt.teams||[])[id]||0,ai:opt.ai&&opt.ai[id]!=null?!!opt.ai[id]:id!==0,diff:(opt.diffs||[])[id]||diffKey,credits:opt.credits||2500,q:{b:[],d:[],i:[],v:[]},up:{},rs:null,ready:null,readyD:null,pw:0,use:0,low:false}));
   for(const sd of sides)artNeed(sd.fac);

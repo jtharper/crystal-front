@@ -171,7 +171,7 @@ cvs.addEventListener('pointerup',e=>{
 });
 /* the minimap turns with the camera in quarter steps, so 'up' on the minimap is always 'up' on screen */
 let mmRot=0;
-function mmPos(e){const r=mm.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=(e.clientX-cx)/r.width,dy=(e.clientY-cy)/r.height,c=Math.cos(-mmRot),s=Math.sin(-mmRot);
+function mmPos(e){const r=mm.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=(e.clientX-cx)/r.width,dy=(e.clientY-cy)/r.height,a=mmRot||0,c=Math.cos(-a),s=Math.sin(-a);
   return {x:(dx*c-dy*s+.5)*WW,y:(dx*s+dy*c+.5)*WH}}
 let mmDrag=false;
 mm.addEventListener('pointerdown',e=>{

@@ -289,8 +289,8 @@ function groundCompile(inside){return sh=>{cfCompile(sh);Object.assign(sh.unifor
 #if NUM_DIR_LIGHTS > 0
  if(cfPud>.01){vec3 up=cfToView(vec3(0.,1.,0.));float f=.06+.94*pow(1.-clamp(dot(up,geometry.viewDir),0.,1.),3.);reflectedLight.indirectSpecular+=irradiance*.32*(f*2.+.26)*cfPud;}
  /* sunlight focused by the ripples above: two drifting webs, brightest where they cross, fading with depth */
- if(cfSub>.5&&uCfCaus>0.){float dp=-2.6-vCfW.y;vec2 q=vCfW.xz/175.;float a=texture2D(uNz,q+vec2(uCfT*.011,uCfT*.007)).b,b=texture2D(uNz,q.yx*1.23-vec2(uCfT*.009,-uCfT*.012)+.4).b;
-  float w=pow(min(a,b)*1.6+a*b,1.2);reflectedLight.directDiffuse+=directLight.color*vec3(.75,1.,.9)*w*1.5*uCfCaus*smoothstep(0.,1.2,dp)*exp(-dp*.2);
+ if(cfSub>.5&&uCfCaus>0.){float dp=-2.6-vCfW.y;vec2 q=vCfW.xz/112.;float a=texture2D(uNz,q+vec2(uCfT*.011,uCfT*.007)).b,b=texture2D(uNz,q.yx*1.23-vec2(uCfT*.009,-uCfT*.012)+.4).b;
+  float w=pow(min(a,b)*1.6+a*b,1.2);reflectedLight.directDiffuse+=directLight.color*vec3(.75,1.,.9)*w*1.15*uCfCaus*smoothstep(0.,2.6,dp)*exp(-dp*.2);
   reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.55,.85,.88),min(1.,dp*.16));}
 #endif`)}}
 /* inside: 1 = the battlefield, 0 = the country around it */
