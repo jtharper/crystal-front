@@ -530,27 +530,45 @@ function thShot(size){
 function applyThumbs(){for(const t in btn){const im=btn[t].querySelector('img');const u=thumb(t,skinOf(ME),180);if(u)im.src=u;
   btn[t].hidden=def(t).fac!=null&&sides[ME].fac!==def(t).fac;
   if(UDEF[t]){const n=nm(t,ME);btn[t].querySelector('.nm').textContent=n;btn[t].setAttribute('aria-label',(btn[t].getAttribute('aria-label')||'').replace(/^[^.]*\./,n+'.'))}}}
-const selMat=new THREE.MeshBasicMaterial({color:0x8dff9f,transparent:true,opacity:.95,depthTest:false,depthWrite:false});
-function getSelBox(i){
-  let b=selBoxes[i];
-  if(!b){b=new THREE.Group();for(let k=0;k<4;k++){const m=new THREE.Mesh(G.box(1,1,1),selMat);m.renderOrder=10;b.add(m)}fxGroup.add(b);selBoxes[i]=b}
-  return b;
+/* marks of the selection: a ring around every selected unit, brackets at the corners of a building. They lie on the ground and lean
+   with it, and whatever stands on the ground hides them. One draw call for all of them */
+const SEL_RGB={own:[.40,.98,.48],foe:[1,.36,.26],free:[1,.86,.42]};let selM=null,selA=null,selN=0;
+const SEL_VS=`attribute vec4 aP,aS;attribute vec3 aC;varying vec2 vQ,vS;varying vec3 vC;varying float vK;
+void main(){vQ=position.xz*(aS.xy+5.);vS=aS.xy;vK=aP.w;vC=aC;vec4 mv=viewMatrix*vec4(aP.x+vQ.x,aP.y+dot(vQ,aS.zw),aP.z+vQ.y,1.);gl_Position=projectionMatrix*mv;
+ /* a little closer to the camera than it is, so bumps in the ground do not cut it */
+ vec4 z=projectionMatrix*vec4(mv.xy,mv.z+2.2,1.);gl_Position.z=z.z/z.w*gl_Position.w;}`;
+const SEL_FS=`varying vec2 vQ,vS;varying vec3 vC;varying float vK;
+void main(){float r=vK<.5?vS.x:2.5;vec2 q=abs(vQ)-vS+r;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r,px=fwidth(d),b;
+ /* b: 1 on the four arcs of a ring and on the corners of a building, 0 on the thin line between them */
+ if(vK<.5){vec2 u=abs(normalize(vQ+1e-4));b=smoothstep(.50,.56,min(u.x,u.y));}
+ else{vec2 u=vS-abs(vQ);float L=min(min(vS.x,vS.y)*.42,15.);b=1.-smoothstep(L-px,L+px,max(u.x,u.y));}
+ float w=max(mix(.34,vK<.5?.62:.95,b),px*.6),l=1.-smoothstep(w,w+px*1.2,abs(d)),dark=1.-smoothstep(w+.2,w+1.1+px,abs(d)),g=d<0.?exp(d*.30)*.20:exp(-d*1.1)*.16;
+ float a=l*mix(.62,1.,b);vec3 c=vC*(l+g)/max(l+g+dark*.35,1e-3);gl_FragColor=vec4(c,max(a,max(g,dark*.35*mix(.6,1.,b))));}`;
+function selRoom(n){
+  if(selA&&selA.aP.count>=n)return;const N=Math.max(64,n*2),g=new THREE.InstancedBufferGeometry(),old=selM&&selM.geometry;
+  g.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,-1,1,0,-1,1,0,1,-1,0,1],3));g.setIndex([0,2,1,0,3,2]);
+  selA={};for(const [k,c] of [['aP',4],['aS',4],['aC',3]]){const a=selA[k]=new THREE.InstancedBufferAttribute(new Float32Array(N*c),c);a.setUsage(THREE.DynamicDrawUsage);g.setAttribute(k,a)}
+  if(selM){selM.geometry=g;old.dispose();return}
+  selM=new THREE.Mesh(g,new THREE.ShaderMaterial({vertexShader:SEL_VS,fragmentShader:SEL_FS,transparent:true,depthWrite:false,side:THREE.DoubleSide,extensions:{derivatives:true},
+    blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}));
+  selM.frustumCulled=false;selM.renderOrder=2;fxGroup.add(selM);
 }
+function selMark(kind,x,y,z,hw,hh,col){
+  const i=selN++,q=Math.min(hw,14)*.8;let a=0,b=0;
+  if(!kind){a=(gH(x+q,z)-gH(x-q,z))/(2*q);b=(gH(x,z+q)-gH(x,z-q))/(2*q);if(Math.abs(a)>.9)a=0;if(Math.abs(b)>.9)b=0}
+  selA.aP.setXYZW(i,x,y,z,kind);selA.aS.setXYZW(i,hw,hh,a,b);selA.aC.setXYZ(i,col[0],col[1],col[2]);
+}
+/* the ring is as wide as the hull is long; a squad stands inside it */
+const selR=e=>{const d=UDEF[e.type];return d.armor==='inf'?d.r+3.5:d.r*2.3};
 function syncSel(){
-  let ri=0,bi=0;
+  selN=0;selRoom(sel.length);
   for(const e of sel){
-    if(e.dead||!seenBy0(e))continue;
-    if(e.k==='u'){
-      const r=getRing(selRings,ri++);r.material.color.setHex(0x8dff9f);r.material.opacity=.95;r.visible=true;
-      const d=UDEF[e.type].r+3.5;r.scale.set(d,1,d);r.position.set(e.x,e.air?(ents.get(e.id)?ents.get(e.id).g.position.y:gH(e.x,e.y))+2:gH(e.x,e.y)+1.6,e.y);
-    }else{
-      const g=getSelBox(bi++),hw=e.w*T/2+3,hh=e.h*T/2+3,c=g.children;g.visible=true;g.position.set(e.x,(ents.get(e.id)?ents.get(e.id).g.position.y:0)+3,e.y);
-      c[0].scale.set(hw*2,1.2,2);c[0].position.set(0,0,-hh);c[1].scale.set(hw*2,1.2,2);c[1].position.set(0,0,hh);
-      c[2].scale.set(2,1.2,hh*2);c[2].position.set(-hw,0,0);c[3].scale.set(2,1.2,hh*2);c[3].position.set(hw,0,0);
-    }
+    if(e.dead||!seenBy0(e))continue;const r=ents.get(e.id);
+    if(e.k==='u'){const R=selR(e),gy=gH(e.x,e.y);selMark(0,e.x,e.air?(r?r.g.position.y:gy)+2:Math.max(gy,r&&!r.sq?r.g.position.y-.8:gy)+.7,e.y,R,R,SEL_RGB.own)}
+    else selMark(1,e.x,(r?r.g.position.y:0)+1.2,e.y,e.w*T/2+3,e.h*T/2+3,e.side<0?SEL_RGB.free:ally(ME,e.side)?SEL_RGB.own:SEL_RGB.foe);
   }
-  for(;ri<selRings.length;ri++)selRings[ri].visible=false;
-  for(;bi<selBoxes.length;bi++)selBoxes[bi].visible=false;
+  selM.material.blendDstAlpha=aoPass?THREE.OneMinusSrcAlphaFactor:THREE.OneFactor; /* like smoke in fx.js: no contact shadows on top of it */
+  selM.visible=selN>0;selM.geometry.instanceCount=selN;if(selN)for(const k in selA)selA[k].needsUpdate=true;
 }
 /* weapon range of selected defenses (and of a defense being placed): a soft disc plus a crisp edge that follows the ground */
 const rangeRings=[],RSEG=96;
@@ -586,7 +604,7 @@ function syncRange(){
 let ghostCache={},ghostShown=null;
 /* nothing from a match (selection, ranges, placement ghost, build zone) may linger over the menu backdrop */
 function hideGameFx(){
-  for(const r of selRings)r.visible=false;for(const b of selBoxes)b.visible=false;for(const r of rangeRings){r.g.visible=false;r.key=''}
+  if(selM)selM.visible=false;for(const r of rangeRings){r.g.visible=false;r.key=''}
   if(typeof ghost!=='undefined'&&ghost)ghost.visible=false;if(typeof ghostShown!=='undefined'&&ghostShown){ghostShown.g.visible=false;ghostShown=null}
   if(typeof exitMk!=='undefined'&&exitMk)exitMk.visible=false;if(typeof zoneG!=='undefined'&&zoneG)zoneG.visible=false;
 }

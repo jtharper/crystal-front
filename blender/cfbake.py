@@ -300,7 +300,7 @@ def world_mesh(A, part, lo, hidden=None):
 
 
 def cull(A, air):
-    """drop faces of the game mesh that no camera angle or sunbeam can reach"""
+    """drop faces of the game mesh that no camera angle or sunbeam can reach (see also missed)"""
     dirs = []
     for el in ((-15, 10, 35, 60, 90) if air else (18, 34, 50, 70, 90)):
         for k in range(12 if el < 90 else 1): a, e = 2 * math.pi * k / 12 + el, math.radians(el); dirs.append(Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))))
@@ -328,6 +328,85 @@ def cull(A, air):
                 if ok: ks.append(i)
             keep[id(p)] = ks; kept += len(ks)
     return keep, tot, kept
+
+
+def twin(p, V, F, uv=None, ch=None):
+    """another piece of the same kind that exists only in the game mesh"""
+    q = cfart.Piece(); q.v, q.f, q.uv, q.ch = V, F, uv, ch
+    q.mat, q.part, q.hi, q.lo, q.inst, q.dens, q.smooth, q.rnd, q.cull = p.mat, p.part, False, True, p.inst, p.dens * .6, p.smooth, p.rnd, True
+    return q
+
+
+def missed(A, keep, air):
+    """what cull() misses, because it tests only a few points of every face: large faces of which strips show between the things on top of
+    them, and faces seen from behind (cloth, bowls, shapes turned inside out). Parallel rays from every side the camera can take find them.
+    Small faces are added to the result whole, large ones as the few rectangles that can be seen, backs as faces that look the other way"""
+    more, new = {}, []
+    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for el in ((20, 33, 43, 53, 63, 74) if air else (33, 42, 51, 60, 71)) for e in [math.radians(el)] for a in [2 * math.pi * k / 14 + el for k in range(14)]]
+    for part in A.parts:
+        V, F, *_ = world_mesh(A, part, True)
+        if not len(F): continue
+        own = [(p, i, mi) for p in A.pieces if p.part == part and not p.hi for mi in [m.inverted() for m in p.inst] for i in range(len(p.f))]
+        bvh = BVHTree.FromPolygons([tuple(v) for v in V], F); lo, hi = V.min(0), V.max(0); mid = Vector((lo + hi) / 2); r = np.linalg.norm(hi - lo) / 2; st = max(.3, r / 110); n = int(r / st); at = {}
+        for d in dirs:
+            u = d.orthogonal().normalized(); w = d.cross(u); o = mid + d * r * 2
+            for i in range(-n, n + 1):
+                for j in range(-n, n + 1):
+                    if i * i + j * j > n * n: continue
+                    h = bvh.ray_cast(o + u * (i * st) + w * (j * st), -d)
+                    if h[0] is None: continue
+                    p, f, mi = own[h[2]]; back = h[1].dot(d) < 0
+                    if back or f not in keep.get(id(p), ()): at.setdefault((id(p), f, back), []).append(tuple(mi @ h[0]))
+        for p in [p for p in A.pieces if p.part == part and not p.hi]:
+            for back in (False, True):
+                L = [f for f in range(len(p.f)) if (id(p), f, back) in at]
+                if back and sum(len(at[id(p), f, True]) for f in L) * st * st < 6: L = []   # rays that slipped through an edge
+                v = np.asarray(p.v); large = [f for f in L if is_large(v[list(p.f[f])])]; small = [f for f in L if f not in large]
+                if small and not back: more[id(p)] = small
+                elif small: new.append(twin(p, p.v, [tuple(p.f[f])[::-1] for f in small], [p.uv[f][::-1] for f in small] if p.uv else None, [p.ch[f] for f in small] if p.ch else None))
+                for f in large: new += [twin(p, q[::-1] if back else q, [tuple(range(len(q)))]) for q in windows(v[list(p.f[f])], np.array(at[id(p), f, back]))]
+    A.pieces += new
+    for q in new: more[id(q)] = list(range(len(q.f)))
+    return more
+
+
+def face_axes(P):
+    """directions in the plane of a face (the first along its longest edge) and its normal"""
+    n = np.cross(P, np.roll(P, -1, 0)).sum(0); n /= np.linalg.norm(n) + 1e-12; e = np.roll(P, -1, 0) - P; e = e[np.argmax(np.linalg.norm(e, axis=1))]
+    u = e - n * (e @ n); u /= np.linalg.norm(u) + 1e-12; return u, np.cross(n, u), n
+
+
+def is_large(P): u, v, n = face_axes(P); e = sorted((np.ptp(P @ u), np.ptp(P @ v))); return e[1] > 7 and e[0] > 3.2 and np.abs((P - P.mean(0)) @ n).max() < .05
+
+
+def windows(P, H, g=3.4):
+    """the seen parts of the large flat face P as a few rectangles cut out of it. H: points where rays met it"""
+    u, v, n = face_axes(P); Q = np.stack([P @ u, P @ v], 1); lo, ext = Q.min(0), np.ptp(Q, 0); N = np.maximum(1, np.ceil(ext / g).astype(int)); c = ext / N; G = np.zeros(N, bool); h = (np.stack([H @ u, H @ v], 1) - lo) / c
+    for dx in (-.12, 0, .12):
+        for dy in (-.12, 0, .12): i = np.floor(h + [dx, dy]).astype(int); ok = ((i >= 0) & (i < N)).all(1); G[i[ok, 0], i[ok, 1]] = True
+    out = []
+    while G.any():
+        best = None
+        for i, j in np.argwhere(G):      # the largest full rectangle of seen cells
+            wide = N[1] - j
+            for a in range(i, N[0]):
+                r = 0
+                while r < wide and G[a, j + r]: r += 1
+                if not r: break
+                wide = r
+                if best is None or (a - i + 1) * r > best[0]: best = ((a - i + 1) * r, i, j, a + 1, j + r)
+        _, i, j, a, b = best; G[i:a, j:b] = False; (x0, y0), (x1, y1) = lo + c * [i, j], lo + c * [a, b]; poly = [tuple(q) for q in Q]
+        for ax, lim, sg in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
+            o = []
+            for p, q in zip(poly, poly[1:] + poly[:1]):
+                dp, dq = (p[ax] - lim) * sg, (q[ax] - lim) * sg
+                if dp >= -1e-9: o.append(p)
+                if (dp > 1e-9 and dq < -1e-9) or (dp < -1e-9 and dq > 1e-9): t = dp / (dp - dq); o.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+            poly = o
+            if len(poly) < 3: break
+        z = np.array([q for k, q in enumerate(poly) if math.dist(q, poly[k - 1]) > 1e-4])
+        if len(z) > 2 and abs(np.sum(z[:, 0] * np.roll(z[:, 1], -1) - np.roll(z[:, 0], -1) * z[:, 1])) > .04: out.append(z[:, :1] * u + z[:, 1:] * v + n * (P.mean(0) @ n))
+    return out
 
 
 def charts(A, keep, air):
@@ -465,7 +544,7 @@ def finish(A, bake=True, preview=None, only_preview=False, t0=None):
     if preview: render_preview(A, preview, H)
     if only_preview: print(f'{name}: {len(A.pieces)} pieces, detailed {th} triangles, {time.time() - t0:.1f}s'); return
     keep, tot, kept = cull(A, air)
-    cs = charts(A, keep, air); k = pack(cs, A.size, 5)
+    more = missed(A, keep, air) if name[:2] != 'm_' else {}; cs = charts(A, keep, air) + charts(A, more, air); k = pack(cs, A.size, 5)   # m_: rock walls, open at the back
     L = {}; info = {}
     for part in A.parts:
         V, F, U, src = low_mesh(A, cs, part)

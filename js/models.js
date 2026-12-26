@@ -958,7 +958,7 @@ function modelBld(b){
 }
 let outPlane=null,world=null,entGroup=null,crysM=null,fogTex=null,ghost=null;
 let crysList=[];
-const ents=new Map(),projM=new Map(),sprPool=[],ringPool=[],selRings=[],selBoxes=[];
+const ents=new Map(),projM=new Map(),sprPool=[],ringPool=[];
 const zeroM=new THREE.Matrix4().makeScale(0,0,0),tmpC=new THREE.Color();
 /* free the GPU memory of a finished world: its terrain, scenery and textures (shared model parts are kept) */
 function disposeWorld(w){

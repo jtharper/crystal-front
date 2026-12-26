@@ -39,7 +39,8 @@ function artRetex(all){return artRetexP=artRetexP.then(async()=>{await PACK.read
   for(const key of Object.keys(ART.m)){const A=ART.m[key],half=artHalf(key);if(!all&&A.half===half)continue;A.half=half;
     await Promise.all(artPics(key,half).map((p,i)=>artFill(A['cne'[i]],...p))).catch(e=>{A.half=null;console.warn('textures',key,e)});if(all)artReady(key)}})}
 {let t=0;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(()=>artRetex(),1500)})}
-/* surface shader: team paint, bare metal and lamps from the baked maps, plus the dust, snow and wetness of the current map */
+/* surface shader: team paint, bare metal and lamps from the baked maps, plus the dust, snow and wetness of the current map. Where the
+   normal map hardly differs from its blurred copy (nC) the copy is used: the squares left by the compression show in the glint of smooth shells */
 const ART_MAP=`
  vec4 aC=texture2D(map,vUv);float aTm=clamp(aC.a*2.-1.,0.,1.),aMt=clamp(1.-aC.a*2.,0.,1.);vec3 aNr=texture2D(normalMap,vUv).xyz;float aRg=aNr.b;
  vec3 aB=mix(aC.rgb,aC.rgb*uTeam*1.25,aTm);
@@ -55,7 +56,7 @@ function artCompile(U,sq){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U)
     .replace('#include <map_fragment>',ART_MAP)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=aRg*roughness;')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=aMt*.92+metalness*(1.-aMt);')
-    .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(aNr.xy*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
+    .replace('#include <normal_fragment_maps>','vec2 aNx=aNr.xy;if(uCfQ>.5){vec2 nC=texture2D(normalMap,vUv,2.2).xy;aNx=mix(nC,aNx,smoothstep(.015,.05,distance(nC,aNx)));}vec3 mapN;mapN.xy=(aNx*2.-1.)*normalScale;mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);')
     .replace('#include <emissivemap_fragment>','vec4 aE=texture2D(tE,vUv);float aV=clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.55)*uPow*(.34+.76*aV*aV);');
   if(sq){sh.vertexShader=sqVS(sh.vertexShader,1);sh.fragmentShader='varying float vDk;\n'+sh.fragmentShader.replace('diffuseColor.rgb*=aB;','diffuseColor.rgb*=aB*(1.-vDk);')}}}
 /* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1, o.sq: soldiers of a squad (squad.js) */

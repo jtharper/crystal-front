@@ -189,10 +189,14 @@ function buildSelBar(us){
     selRefs.push({e,bar:sp.querySelector('.hpm i'),txt:sp.querySelector('.ht'),cargo:e.type==='harv'?sp.querySelector('.hp.cargo i'):null,ctxt:sp.querySelector('.ct')});
   }else if(DESK){
     /* desktop: one entry per selected unit, never a scrollbar. A few units get full rows (picture, name, health);
-       a big army switches to compact tiles and the panel widens until every unit fits on screen. */
-    const head=78,avail=Math.max(200,H/UIS-16-16-head),rowH=58,tile=58,gap=6,rows=us.length*rowH<=avail;
-    let cols=1;if(!rows){const maxR=Math.max(1,Math.floor((avail+gap)/(tile+gap)));cols=Math.max(5,Math.ceil(us.length/maxR))}
-    sp.classList.toggle('sbTiles',!rows);sp.style.width=rows?'':(cols*(tile+gap)-gap+24)+'px';sp.style.setProperty('--cols',cols);
+       a big army switches to compact tiles and the panel widens until every unit fits on screen. The tiles get
+       smaller before the panel takes more than a quarter of the window from the battlefield. */
+    const head=78,avail=Math.max(200,H/UIS-16-16-head),rowH=58,rows=us.length*rowH<=avail;
+    let cols=1,tile=58,gap=6;
+    if(!rows)for(const [t,g] of [[58,6],[50,5],[42,4],[35,3]]){tile=t;gap=g;
+      const maxR=Math.max(1,Math.floor((avail+gap)/(tile+gap)));cols=Math.max(5,Math.ceil(us.length/maxR));if(cols*(tile+gap)+18<=W/UIS*.26)break}
+    sp.classList.toggle('sbTiles',!rows);sp.style.width=rows?'':(cols*(tile+gap)-gap+24)+'px';
+    sp.style.setProperty('--cols',cols);sp.style.setProperty('--tile',tile+'px');sp.style.setProperty('--tgap',gap+'px');
     sp.innerHTML=`<div class="sbArmy"><div class="sbAHead"><span class="sbN">${us.length}</span><span class="lbl">units selected</span></div>
       <div class="hp hpm sbAll"><i></i></div><div class="sbUnits"></div></div>`+desel;
     selRefs.push({all:us,bar:sp.querySelector('.sbAll i')});

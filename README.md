@@ -11,7 +11,8 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
   - `core.js` – constants, factions, maps, unit/building data, shared state
   - `terrain.js` – height map, bridge decks, high-ground rules
   - `audio.js` – synthesized sound effects and announcer
-  - `map.js` – map layouts and generation, terrain painting
+  - `map.js` – map layouts and generation, ruined towns, terrain painting. `MAP_SEED` fixes one layout per map, so every match looks like
+    the photo in the lobby; take new photos (`tools/map-photos.mjs`) after a change here
   - `sim.js` – entities, pathfinding, units, economy
   - `ai.js` – computer opponents
   - `game.js` – match setup and flow, fixed-step simulation (`simStep`, `TICK`), state fingerprint (`simHash`)
@@ -28,6 +29,7 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
   - `ground.js` – the ground: layered textures, roads, base slabs, craters, tracks
   - `pack.js` – packs textures on the graphics card (BC7) in the background, so full-size ones need a quarter of the memory
   - `art.js` – loads the Blender models (`models/`) and dresses them: team colour, lamps, damage, walking soldiers
+  - `squad.js` – infantry squads: places in the formation, marching, shooting and falling one by one
   - `scenery.js` – trees, grass, rocks, cliffs, ruins, crystals and marks on the ground
   - `fx.js` – fire, smoke, dust, sparks and the light of explosions
   - `loading.js` – loading screen
@@ -36,6 +38,16 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
   - `diag.js` – F3 performance overlay, GPU warning
 
 Top-level code in a file may only call functions from the same or earlier files.
+
+## Scale
+Everything has the proportions of Kane's Wrath: a tile (`T`) is 32 units, a Command Yard covers 3 × 3 tiles, the hull of a light tank is
+about 30 units long and a soldier stands 8 units tall.
+- `UDEF` in `js/core.js`: `sz` is the size of a unit relative to its Blender model, `n` the number of soldiers in a squad, `r` the room a
+  unit needs. Muzzle flashes, dust, wrecks, health bars, selection marks and clicking follow from these.
+- Camera: `zDef()` is the distance at the start of a match, `ZMIN` and `zMax()` are the limits of the zoom (`js/core.js`), `camPitch()` is
+  the viewing angle (`js/render.js`).
+- The desktop interface grows with the window: `uiSize()` in `js/main.js` sets `--ui` (sidebar and panels) and `--mui` (menus), and
+  `css/style.css` measures everything in them. Phones keep their own layout.
 
 ## Single-file build
 `npm run build && python3 tools/bundle.py` writes `dist/crystal-front.html` for the iOS wrapper or offline play: everything
@@ -50,7 +62,8 @@ Python 3.13). No Blender window is needed, and nothing is drawn by hand or downl
   - `blender/models/*.py` – one function per model. Contract: 1 unit = 1 game unit, front to +X, Z up; muzzle positions
     (`MUZ` in `js/sim.js`), roof heights (`BTOP`) and the refinery dock must stay where they are.
   - `cfart.py` – shapes (hulls, plates, tracks, pipes, lamps...); `cfbake.py` – paint, wear and dirt, the texture bake and the
-    `.glb` export; `pack.py` – picture compression and the half-size copies.
+    `.glb` export; `pack.py` – picture compression and the half-size copies;
+    `lod.py` – light copies of the soldiers for squads seen from far away.
 - `ground.py` – ground textures, roads, craters and tracks; `trees.py` – trees, bushes and grass.
 - `fx.py` – the films of fire, smoke and dirt, computed by a small gas simulation.
 - `node tools/map-photos.mjs` photographs the maps for the lobby and the loading screen (after `npm run build`).
