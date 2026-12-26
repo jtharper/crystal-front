@@ -51,18 +51,22 @@ float cfSoft(sampler2D map,vec2 size,vec3 c){
 `;
   THREE.ShaderChunk[k]=(src.slice(0,at)+pcss+src.slice(at,m)+mark+'\n if(uCfPen>0.){shadow=cfSoft(shadowMap,shadowMapSize,shadowCoord.xyz);}else{'+src.slice(m+mark.length).replace(tail,'#endif\n}}\nreturn shadow;'))
     .replace('#ifdef USE_SHADOWMAP','#ifdef USE_SHADOWMAP\nuniform float uCfPen;')})();
-/* crystal: dark, dense base and bright thin tips, light scattering inside, veins, and a glassy edge */
+/* crystal: every face its own shade as if light broke inside, dense dark feet, bright points, light edges and veins along the length */
 function crystalCompile(sh){cfCompile(sh);
-  sh.vertexShader='varying float vCy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vCy=position.y/1.6;');
-  sh.fragmentShader='varying float vCy;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float cfVn=0.;if(uCfQ>.5){cfVn=texture2D(uNz,vec2(vCfW.x+vCfW.z,vCfW.y*.7-vCfW.x*.4)/38.).b;diffuseColor.rgb*=mix(vec3(.10,.26,.16),vec3(1.05,.92,.80),smoothstep(-.05,1.0,vCy));}`)
+  sh.vertexShader='attribute vec4 cr;varying vec4 vCr;varying float vCy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vCy=position.y/1.62;vCr=cr;');
+  sh.fragmentShader='varying vec4 vCr;varying float vCy;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ float cfEd=min(min(vCr.x,vCr.y),vCr.z*1.7),cfLn=smoothstep(.13,.02,cfEd),cfHt=clamp(vCy,0.,1.),cfIn;
+ {float v=texture2D(uNz,vec2(vCr.x*.05+vCr.w*3.7,vCfW.y*.0045+vCr.w)).g,q=texture2D(uNz,vec2(vCr.w*7.3+vCfW.x*.004,vCfW.y*.016)).r;
+  vec3 c=mix(vec3(.010,.105,.045),vec3(.03,.42,.11),smoothstep(.0,.55,cfHt+(v-.5)*.5));c=mix(c,vec3(.24,.86,.32),smoothstep(.45,1.15,cfHt+(vCr.w-.5)*.45+(v-.5)*.5));
+  c*=.42+.95*vCr.w+(q-.5)*.7;cfIn=clamp(cfHt*.75+(v-.42)*1.1+(vCr.w-.5)*.35,0.,1.);diffuseColor.rgb*=mix(c,vec3(.50,1.,.58),cfLn*(.30+.45*cfHt));}`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
- if(uCfQ>.5)totalEmissiveRadiance*=.10+pow(clamp(vCy,0.,1.),1.7)*.95+cfVn*.9;`)
+ totalEmissiveRadiance*=.06+cfIn*cfIn*.85+cfLn*(.25+cfHt*.75);`)
   .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+ reflectedLight.indirectDiffuse*=.35+.65*smoothstep(-.05,.5,cfHt);
 #if NUM_DIR_LIGHTS > 0
- if(uCfQ>.5){float e=pow(1.-abs(dot(geometry.normal,geometry.viewDir)),2.5);
-  reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.4),vec3(.14,.72,.20)*(.15+vCy*.6));
-  reflectedLight.indirectSpecular+=vec3(.55,1.,.62)*e*.42;}
+ if(uCfQ>.5){float e=pow(1.-abs(dot(geometry.normal,geometry.viewDir)),3.);
+  reflectedLight.directDiffuse+=cfSSS(directionalLights[0].direction,geometry.viewDir,geometry.normal,mix(directionalLights[0].color,directLight.color,.4),vec3(.08,.55,.15)*(.10+cfHt*.6));
+  reflectedLight.indirectSpecular+=vec3(.45,1.,.55)*e*.40;}
 #endif`)}
 /* which cover settles on rocks, dirt colour and wetness for the current map and weather (called from applyBiome) */
 function shadeBiome(){const M=curMap,k=pickWx==='storm'?wxKind():'';

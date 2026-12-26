@@ -104,7 +104,7 @@ function startGame(dk,cfg){
   document.documentElement.style.setProperty('--tc',TCOL(ME));applyThumbs();
   {const im=$('#hudEmb');im.src=emblemURL(sides[ME].fac,sides[ME].col);im.alt=FACTIONS[sides[ME].fac].name;im.hidden=false}
   for(const b of blds)if(b.side!==ME)remember(b);showPanel(null);
-  SIMIN++;try{aiInit()}finally{SIMIN--}state='play';CFE.value=0;simTick=0;simAcc=0;
+  SIMIN++;try{aiInit()}finally{SIMIN--}state='play';CFE.value=.42;simTick=0;simAcc=0;
   {const c=sides[ME].corner,y=blds.find(b=>b.side===ME&&b.type==='yard');yaw=CYAW[c];lastRot=CROT[c];mmRot=NaN;
    const ux=-Math.sin(yaw),uy=-Math.cos(yaw),rx=Math.cos(yaw),ry=-Math.sin(yaw);cam.x=y.x+ux*T*1.5+rx*T*.5;cam.y=y.y+uy*T*1.5+ry*T*.5}
   camDist=zDef();camH=hAt(cam.x,cam.y);build3D();clampCam();updateCamera();updFog();if(typeof warmShaders==='function')warmShaders();
@@ -123,7 +123,7 @@ function update(dt){
   time+=dt;
   for(const s of sides){let pw=0,use=0;for(const b of blds){if(b.dead||b.side!==s.id)continue;const p=BDEF[b.type].power;if(p>0)pw+=p;else use-=p}s.pw=pw;s.use=use;s.low=use>pw}
   for(const sd of sides)tickProd(sd,dt);aiTick(dt);
-  for(const b of blds)if(b.type==='spike'&&b.side>=0&&!b.dead){sides[b.side].credits+=SPIKE_INC*dt;if(rng()<dt*1.2)fxs.push({t:'ping',x:b.x,y:b.y,age:0,life:.9,r:30,col:'#c46bff'})}
+  for(const b of blds)if(b.type==='spike'&&b.side>=0&&!b.dead){sides[b.side].credits+=SPIKE_INC*dt;if(rng()<dt*1.2)fxs.push({t:'ping',x:b.x,y:b.y,age:0,life:.9,r:30,col:'#5dff7a'})}
   for(const b of blds){if(!b.repairing||b.dead)continue;if(b.hp>=b.mhp){b.repairing=false;continue}
     const sd=sides[b.side],bd=BDEF[b.type],amt=Math.min(b.mhp-b.hp,b.mhp*.045*dt),cost=amt*((bd.cost||1500)/bd.hp)*.4;
     if(SANDBOX&&b.side===ME||sd.credits>=cost){if(!(SANDBOX&&b.side===ME))sd.credits-=cost;b.hp+=amt;if(rng()<dt*5)fxs.push({t:'flash',x:b.x+(rng()-.5)*b.w*T*.6,y:b.y+(rng()-.5)*b.h*T*.6,age:0,life:.15,r:3})}}

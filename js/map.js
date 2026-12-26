@@ -168,7 +168,7 @@ function mapPreview(mi,noBases){
   const keep=curMap,ks=MW,kl=curLayout;curMap=MAPS[mi];setMapSize(mapSize(curMap));seed(0x51ed+mi*977);genMap(true);
   const M=curMap,L=curLayout,S=3,N=MW*S,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),img=x.createImageData(N,N),D=img.data;
   const hx=h=>typeof h==='string'?[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]:[(h>>16)&255,(h>>8)&255,h&255];
-  const GR=M.ga.map((v,i)=>(v+M.gb[i])/2),RK=M.rock.map(v=>v*215),WA=hx(M.water),FO=hx(M.mm[3]).map(v=>v*1.25),RU=M.grav,BR=[150,132,100],CL=M.cliff||M.grav.map(v=>v*.72),CR=[214,112,244];
+  const GR=M.ga.map((v,i)=>(v+M.gb[i])/2),RK=M.rock.map(v=>v*215),WA=hx(M.water),FO=hx(M.mm[3]).map(v=>v*1.25),RU=M.grav,BR=[150,132,100],CL=M.cliff||M.grav.map(v=>v*.72),CR=[84,226,104];
   for(let py=0;py<N;py++)for(let px=0;px<N;px++){
     const u=(px+.5)/S,v=(py+.5)/S,i=(v|0)*MW+(u|0),t=ter[i],X=u*T,Z=v*T,h=hAt(X,Z);
     let C=t===1?RK:t===2?WA:t===3?FO:t===4?RU:t===5?BR:t===6?CL:GR;
@@ -178,7 +178,7 @@ function mapPreview(mi,noBases){
   }
   x.putImageData(img,0,0);
   const dot=(tx,ty,r,fill,stroke)=>{x.beginPath();x.arc(tx*S,ty*S,r,0,6.3);x.fillStyle=fill;x.fill();if(stroke){x.lineWidth=2;x.strokeStyle=stroke;x.stroke()}};
-  const SP=L.spike||[19,40];for(let k=0;k<4;k++){const [a,b]=cornerBox(k,SP[0],SP[1],2,2);x.save();x.translate((a+1)*S,(b+1)*S);x.rotate(Math.PI/4);x.fillStyle='#f3c8ff';x.strokeStyle='#5a1a78';x.lineWidth=1.5;x.fillRect(-3.5,-3.5,7,7);x.strokeRect(-3.5,-3.5,7,7);x.restore()}
+  const SP=L.spike||[19,40];for(let k=0;k<4;k++){const [a,b]=cornerBox(k,SP[0],SP[1],2,2);x.save();x.translate((a+1)*S,(b+1)*S);x.rotate(Math.PI/4);x.fillStyle='#c9ffd2';x.strokeStyle='#14602a';x.lineWidth=1.5;x.fillRect(-3.5,-3.5,7,7);x.strokeRect(-3.5,-3.5,7,7);x.restore()}
   for(const [a,b] of L.radars||[[MW/2-1,17]])for(const [p,q] of L.radarOnce?[[a,b]]:[[a,b],cornerBox(1,a,b,2,2)]){x.fillStyle='#e8f4ff';x.strokeStyle='#1a3550';x.lineWidth=1.5;x.fillRect((p+1)*S-3.5,(q+1)*S-3.5,7,7);x.strokeRect((p+1)*S-3.5,(q+1)*S-3.5,7,7)}
   if(!noBases)BASES.forEach(([bx,by],k)=>mapCorners(curMap).includes(k)&&dot(bx+.5,by+.5,6.5,k?'rgba(20,24,22,.75)':'#f0b44a',k?'#e8e8e0':'#2a1c05'));
   curMap=keep;setMapSize(ks);curLayout=kl;return c.toDataURL();

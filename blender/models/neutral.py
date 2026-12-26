@@ -258,6 +258,45 @@ def p_lamp():
     a.box(4.2, 1.7, .8, (7.6, 0, 23.6), 'gun', ch=.2, tp=(.8, .7)); a.box(3.2, 1.2, .16, (7.7, 0, 23.46), 'glowW'); [a.light((7.6 + d, 0, 22), 'glowW', 1.2, 1) for d in (-1, 1)]; a.box(.3, 2.2, 3, (.5, 0, 9), 'red', hi=False); return a
 
 
+def p_bridge():
+    """road bridge in pieces, laid along x, 72 wide, road surface at 0. seg: 32 long, with the steel side truss of the middle stretch; low: the same without truss; post: slanted truss end, reaching along +x; pier: hangs down to -26; end: abutment, x = 0 is the last joint, reaching to -16"""
+    a = Art('p_bridge', 1536, ex=.6, zdust=2.5); a.fac = 'n'; L = 32.
+    def deck():
+        a.box(L, 50.4, 1.4, (0, 0, -1.4), 'asph', dens=1.3); a.box(.9, 50, .16, (-15.55, 0, -.02), 'steel'); a.box(.9, 50, .16, (15.55, 0, -.02), 'steel')
+        for x in (-8, 8): a.stripe(8, .85, (x, 0, .02), mat='yellow'); a.box(1.3, 1., .3, (x + 8 - 16 * (x > 0) - 8 * 0, 0, 0), 'dark', ch=.1)
+        with a.sym():
+            a.stripe(L, .8, (0, 22.6, .02), mat='white'); a.box(L, 8.6, 2.6, (0, 29.2, -1.5), 'conc', ch=.35); a.box(L, .9, .5, (0, 25.2, 1.05), 'haz')
+            a.box(L, 3.2, 4.6, (0, 34.6, -2.2), 'conc', ch=.4); [a.box(1.6, .5, 3.4, (x, 36.2, -1.8), 'conc2', ch=.15) for x in (-12, -4, 4, 12)]
+            for x in (-14, -6, 2, 10): a.box(.7, 1.1, 4.2, (x, 34.6, 2.2), 'girder', ch=.1); a.box(1.8, 1.8, .3, (x, 34.6, 2.3), 'steel', hi=True)
+            a.box(L, .5, 1.5, (0, 33.8, 4.4), 'steel', ch=.12); a.cx(.34, L, (0, 34.6, 6.6), 'steel', seg=6); a.cx(.55, L, (0, 31, 1.4), 'rust', seg=6, hi=True)
+            a.box(L, 1.1, 6.4, (0, 27.5, -8.6), 'girder'); a.box(L, 4.2, .8, (0, 27.5, -9.2), 'girder', ch=.1); a.box(L, 4.2, .6, (0, 27.5, -2.9), 'girder'); [a.box(.5, 3.6, 5.4, (x, 27.5, -8.2), 'girder') for x in (-12, -4, 4, 12)]
+            a.boltline((-15, 25.7, -8.3), (15, 25.7, -8.3), 14, r=.22)
+        a.box(L, 2, 5, (0, 0, -7), 'girder'); [a.box(1.2, 52, 3.4, (x, 0, -6), 'girder') for x in (-8, 8)]
+        for x, y, w, l in ((-4, 13, 7, 9), (6, -11, 9, 6)): a.box(w, l, .05, (x, y, 0), 'conc2', ch=.0)
+        a.soot((-6, -10, 0), 9, .35); a.soot((9, 12, 0), 7, .3)
+    def beam(p, q, w, h, m='girder'):
+        p, q = Vector(p), Vector(q); d = q - p; a.box(d.length, w, h, ((p.x + q.x) / 2, p.y, (p.z + q.z) / 2 - h / 2 * math.cos(math.atan2(d.z, d.x))), m, ch=.12, rot=(0, -math.degrees(math.atan2(d.z, d.x)), 0))
+    H = 17.
+    with a.part('seg', 0, 0, 0):
+        deck()
+        with a.sym():
+            a.box(L, 2.2, 1.9, (0, 30.8, H - 1.9), 'girder', ch=.2); a.box(L, 2.8, .4, (0, 30.8, H), 'girder', ch=.1); a.box(L, 1.8, 1.6, (0, 30.8, 1.1), 'girder', ch=.15); a.box(1.7, 1.9, H - 2, (-15.1, 30.8, 1.2), 'girder', ch=.15); a.box(1.4, 1.6, H - 2, (.0, 30.8, 1.2), 'girder', ch=.12)
+            beam((-15, 30.8, H - 1.6), (0, 30.8, 1.8), 1.2, 1.5); beam((0, 30.8, 1.8), (16, 30.8, H - 1.6), 1.2, 1.5); [a.prism([(-3.2, -1.6), (3.2, -1.6), (3.2, .2), (1.6, 2.2), (-1.6, 2.2), (-3.2, .2)], .5, (x, 29.6, z), mat='girder', rot=(0, r, 0)) for x, z, r in ((0, 2.4, 0), (-13, H - 1.4, 180), (15, H - 1.4, 180))]; a.boltrect(5, 2.4, (0, 29.3, 2.9), 5, 2, r=.2) if False else None
+        a.lamp(.5, (-15.1, -30.8, H + .6), mat='glowO', body='dark'); a.lamp(.5, (-15.1, 30.8, H + .6), mat='glowO', body='dark')
+    with a.part('low', 0, 110, 0): deck()
+    with a.part('post', 70, 0, 0):
+        with a.sym(): beam((0, 30.8, 1.6), (15.4, 30.8, H - .6), 2.2, 1.9); a.prism([(-3, -1), (4, -1), (4, 1), (2.4, 3.4), (-1, 2.4)], 2.8, (0, 30.8, 1.2), mat='girder', ch=.1); a.box(16, 1.8, 1.6, (8, 30.8, 1.1), 'girder', ch=.15)
+    with a.part('pier', 70, 110, 0):
+        a.box(7.5, 60, 4.4, (0, 0, -13.6), 'conc', ch=.6); a.box(5, 44, 3, (0, 0, -16.4), 'conc2', ch=.4)
+        with a.sym(): a.box(7, 9, 16, (0, 19, -30), 'conc', ch=1.2, tp=(.8, .85)); a.box(4, 5, 1.2, (0, 27.5, -9.6), 'rubber', ch=.2); a.box(10, 13, 3, (0, 19, -30.5), 'conc2', ch=.8)
+    with a.part('end', 140, 0, 0):
+        a.box(16, 66, 2, (-8, 0, -2.02), 'conc', ch=.2); a.box(16, 50.4, .5, (-8, 0, -.42), 'asph'); a.box(1.2, 50, .16, (-.6, 0, .02), 'steel'); a.box(8, 70, 14, (-4, 0, -16), 'conc2', ch=.5)
+        with a.sym():
+            a.stripe(16, .8, (-8, 22.6, .10), mat='white'); a.box(17, 9.4, 3, (-8, 30.4, -1.6), 'conc', ch=.4); a.box(9, 8.4, 10, (-6, 31.4, 1), 'conc', ch=.7, tp=(.86, .86)); a.box(8.6, 8, 1, (-6, 31.4, 10.9), 'conc2', ch=.3); a.box(5.4, .4, 3, (-6, 27.0, 5), 'haz', rot=(4, 0, 0)); a.box(.4, 5.4, 3, (-10.2, 31.4, 5), 'haz')
+            a.cyl(.9, 1.2, (-6, 31.4, 11.9), 'dark', seg=8); a.lamp(.8, (-6, 31.4, 13.3), mat='glowO', body='dark'); a.light((-6, 31.4, 15), 'glowO', 1.2, 1); a.box(12, 2.4, 9, (-10, 35.4, -9), 'conc', ch=.3, tp=(1, .8))
+    return a
+
+
 def p_barrier():
     """three concrete road barriers, one knocked over"""
     a = Art('p_barrier', 512, ex=.4, zdust=3); a.fac = 'n'; prof = [(-1.5, -.6), (1.5, -.6), (1.5, .5), (.62, 1.6), (.42, 4), (-.42, 4), (-.62, 1.6), (-1.5, .5)]
@@ -351,4 +390,4 @@ def c_works():
     chimney(a, 4.4, 76, (-34, 32, -6), 'brick', 'white', 'char', bands=(.8, .9)); catwalk(a, [(28, -16, 37), (28, 20, 37)], 3); a.soot((-20, 0, 34), 18, .5); return a
 
 
-ALL = [spike_n, radar_n, p_ruin_house, p_ruin_block, p_ruin_shop, p_pillbox, p_traps, p_fuel_depot, p_water_tower, p_wreck_tank, p_wreck_truck, p_wreck_cars, p_pole, p_lamp, p_barrier, p_container, p_drums, p_crates, p_fence, c_tower, c_flats, c_ruin, c_works]
+ALL = [spike_n, radar_n, p_bridge, p_ruin_house, p_ruin_block, p_ruin_shop, p_pillbox, p_traps, p_fuel_depot, p_water_tower, p_wreck_tank, p_wreck_truck, p_wreck_cars, p_pole, p_lamp, p_barrier, p_container, p_drums, p_crates, p_fence, c_tower, c_flats, c_ruin, c_works]

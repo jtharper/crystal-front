@@ -200,10 +200,10 @@ def sand(g):
 
 
 def crack(g):
-    n1, n2, n3 = spec(2.4, 51, 1, 12), spec(1.2, 52, 8), spec(2., 53, 3, 30); W = ((n3 - .5) * 11, (spec(2., 54, 3, 30) - .5) * 11); a1, a2, i, ox, oy, k = cells(230, 55, W); b1, b2, j, px, py, m = cells(1500, 56, W); e, f = a2 - a1, b2 - b1; h = np.random.default_rng(57)
-    plate = step(.25, 1.5, e); curl = np.exp(-((e - 1.9) / 1.7) ** 2) * .65; ti, tj = h.uniform(-1, 1, (k, 3)), h.uniform(-1, 1, (m, 3)); fine = step(.1, .55, f); fm = step(.42, .62, n1)
+    n1, n2, n3 = spec(2.4, 51, 1, 12), spec(1.2, 52, 8), spec(2., 53, 3, 30); W = ((n3 - .5) * 11, (spec(2., 54, 3, 30) - .5) * 11); a1, a2, i, ox, oy, k = cells(420, 55, W); b1, b2, j, px, py, m = cells(2400, 56, W); e, f = a2 - a1, b2 - b1; h = np.random.default_rng(57)
+    w = .45 + .75 * n1; plate = step(.10 * w, .95 * w, e); curl = np.exp(-((e - 1.4) / 1.3) ** 2) * .55; ti, tj = h.uniform(-1, 1, (k, 3)), h.uniform(-1, 1, (m, 3)); fine = step(.1, .55, f); fm = step(.42, .62, n1)
     H = plate * 1.7 + curl * plate + (ox * ti[i, 0] + oy * ti[i, 1]) * .035 * plate + ti[i, 2] * .3 * plate - (1 - fine) * .5 * fm * plate + n2 * .22 + n1 * 1.2
-    C = mix((.50, .395, .28), (.655, .54, .40), np.clip(.5 + ti[i, 2] * .28 + (n2 - .5) * .8, 0, 1)); C = mix(C, (.70, .60, .465), curl * .5 * plate); C = mix(C, (.17, .125, .085), (1 - plate) * .92); C = mix(C, (.33, .25, .17), (1 - fine) * fm * .7); ground(H, C, 900)
+    C = mix((.50, .395, .28), (.655, .54, .40), np.clip(.5 + ti[i, 2] * .28 + (n2 - .5) * .8, 0, 1)); C = mix(C, (.70, .60, .465), curl * .5 * plate); C = mix(C, (.25, .19, .135), (1 - plate) * .80); C = mix(C, (.40, .31, .22), (1 - fine) * fm * .55); C = mix(C, (.60, .50, .37), step(.52, .80, n3 * .55 + n1 * .5) * .75 * plate); ground(H, C, 900)
     stones(g, 700, H, (.2, 1.4), ((.54, .45, .35), (.45, .37, .29)), pw=3.); return .50
 
 
@@ -227,9 +227,9 @@ def forest(g):
 def conc(g):
     """worn slabs, 32 units a side, weeds in the joints"""
     n1, n2, n3 = spec(2.2, 91, 1, 12), spec(1.1, 92, 8), spec(1.9, 93, 3, 40); x, y = grid(); q = 6; T = S / q; h = np.random.default_rng(94); i, j = (x // T).astype(int), (y // T).astype(int); u, v = x % T, y % T; e = np.minimum(np.minimum(u, T - u), np.minimum(v, T - v)) + (n2 - .5) * .9 + (n3 - .5) * .6
-    t = h.uniform(-1, 1, (q, q, 4)); W = ((n3 - .5) * 9, (n1 - .5) * 9); d1, d2, *_ = cells(120, 95, W); broken = (h.uniform(0, 1, (q, q)) < .34)[j, i]; ck = (1 - step(.05, .42, d2 - d1)) * np.where(broken, 1., (step(.62, .7, n1)) * .8); jo = 1 - step(.18, .62, e); chip = 1 - step(1., 3.4, e + (n2 - .5) * 5.4)
-    H = 3 + t[j, i, 0] * .28 + ((u / T - .5) * t[j, i, 1] + (v / T - .5) * t[j, i, 2]) * .5 - jo * 1.5 - chip * .4 - ck * .75 + n2 * .16; C = mix((.47, .455, .425), (.575, .56, .525), np.clip(.5 + t[j, i, 3] * .34 + (n2 - .5) * .9, 0, 1)); C = mix(C, (.36, .34, .305), step(.52, .85, n1) * .6)
-    C = mix(C, (.27, .255, .235), step(.60, .92, n3) * .45); C = mix(C, (.40, .375, .335), chip * .6); C = mix(C, (.17, .155, .13), np.maximum(jo * .72, ck * .85))
+    t = h.uniform(-1, 1, (q, q, 4)); W = ((n3 - .5) * 9, (n1 - .5) * 9); d1, d2, *_ = cells(120, 95, W); broken = (h.uniform(0, 1, (q, q)) < .34)[j, i]; ck = (1 - step(.05, .42, d2 - d1)) * np.where(broken, 1., (step(.62, .7, n1)) * .8); jo = 1 - step(.10, .46, e); chip = 1 - step(1., 3.4, e + (n2 - .5) * 5.4)
+    H = 3 + t[j, i, 0] * .28 + ((u / T - .5) * t[j, i, 1] + (v / T - .5) * t[j, i, 2]) * .5 - jo * .80 - chip * .25 - ck * .5 + n2 * .16; C = mix((.47, .455, .425), (.575, .56, .525), np.clip(.5 + t[j, i, 3] * .34 + (n2 - .5) * .9, 0, 1)); C = mix(C, (.36, .34, .305), step(.52, .85, n1) * .6)
+    C = mix(C, (.27, .255, .235), step(.60, .92, n3) * .45); C = mix(C, (.42, .395, .355), chip * .5); C = mix(C, (.24, .22, .19), np.maximum(jo * .62, ck * .70))
     for _ in range(9): a, b, r = h.uniform(0, S), h.uniform(0, S), h.uniform(3, 9); dx, dy = np.abs(x - a), np.abs(y - b); dd = np.hypot(np.minimum(dx, S - dx), np.minimum(dy, S - dy)); C = mix(C, (.15, .14, .13), (1 - step(r * .3, r, dd + (n3 - .5) * r)) * .55)
     ground(H, C, 900); grassy(g, 900, H, (.27, .30, .12), (.47, .44, .21), n3, np.maximum(jo, ck) * step(.35, .7, n1) + .0005, l=(1.4, 3.), size=(.5, 1.), blades=10); stones(g, 520, H, (.15, .8), ((.45, .43, .40), (.36, .34, .31)), np.maximum(chip, ck) + .03, .2, pw=2.6); return .475
 

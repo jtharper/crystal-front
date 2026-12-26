@@ -3,8 +3,8 @@
    Purely cosmetic: nothing here is read by the simulation and nothing here draws from rng(). */
 const G_TILE=192,G_SL=1.5;
 /* average colour (used until the pictures have loaded) and height range in game units */
-const G_TEX={grass:[[.32,.38,.16],4.55],dry:[[.46,.42,.24],3.84],dirt:[[.48,.36,.24],3.35],gravel:[[.45,.43,.41],4.33],sand:[[.71,.58,.40],3.76],crack:[[.62,.47,.32],3.18],snow:[[.76,.79,.84],4.26],
-  mud:[[.32,.27,.20],2.23],forest:[[.32,.26,.14],3.47],conc:[[.49,.48,.45],2.6],rock:[[.45,.42,.38],17.5],infest:[[.17,.27,.17],4.69],asphalt:[[.36,.36,.35],1.6],roads:[[.38,.37,.34],2.91]};
+const G_TEX={grass:[[.32,.38,.16],4.55],dry:[[.46,.42,.24],3.84],dirt:[[.48,.36,.24],3.35],gravel:[[.45,.43,.41],4.33],sand:[[.71,.58,.40],3.76],crack:[[.60,.47,.33],2.93],snow:[[.76,.79,.84],4.26],
+  mud:[[.32,.27,.20],2.23],forest:[[.32,.26,.14],3.47],conc:[[.50,.49,.46],1.7],rock:[[.45,.42,.38],17.5],infest:[[.17,.27,.17],4.69],asphalt:[[.36,.36,.35],1.6],roads:[[.38,.37,.34],2.91]};
 /* which ground lies where. a, b, c: the open country (b and c appear where the two numbers of mix are exceeded by slow noise: lower = more);
    g around rocks, m river banks, f under trees, k steep slopes. Each: texture, tint r g b, roughness */
 const G_WET={g:['gravel',.9,.9,.88,.9],m:['mud',1.05,1.05,1,.7],f:['forest',1,1,.95,.95],k:['rock',.92,.90,.86,.93]};
@@ -16,15 +16,15 @@ const GMAPS={
   dunes:{a:['sand',.92,.88,.82,.94],b:['crack',.95,.92,.86,.95],c:['dirt',1.16,1.10,1,.95],mix:[.50,.62],g:['gravel',1.12,1.0,.84,.93],m:['dirt',.92,.86,.76,.9],f:['dirt',1,.95,.82,.95],k:['rock',1.22,1.04,.82,.95]},
   bowl:{a:['crack',1.0,.90,.78,.95],b:['sand',.95,.86,.75,.94],c:['dirt',1.22,1.10,.95,.95],mix:[.50,.60],g:['gravel',1.15,.98,.80,.93],m:['dirt',.92,.86,.76,.9],f:['dirt',1,.95,.82,.95],k:['rock',1.25,1.02,.78,.95]},
   sea:{a:['sand',.95,.88,.78,.94],b:['sand',.86,.78,.68,.94],c:['crack',.98,.90,.80,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.84,.93],m:['dirt',.95,.90,.80,.9],f:['dry',1,.95,.82,.95],k:['rock',1.25,1.05,.82,.95]},
-  frost:{a:['snow',.90,.92,.95,.82],b:['dirt',.98,1.12,1.36,.92],c:['dry',.84,.92,1.12,.95],mix:[.64,.66],g:['gravel',.96,1.02,1.10,.9],m:['gravel',.92,1.02,1.14,.8],f:['snow',.84,.87,.92,.85],k:['rock',.90,.95,1.02,.93]},
-  canyon:{a:['dirt',1.32,.90,.68,.95],b:['crack',1.02,.76,.60,.95],c:['gravel',1.15,.82,.66,.94],mix:[.50,.62],g:['gravel',1.12,.80,.64,.94],m:['dirt',1,.72,.55,.92],f:['dry',1.02,.84,.62,.95],k:['rock',1.38,.90,.66,.95]},
-  crater:{a:['crack',.98,.74,.60,.95],b:['dirt',1.18,.82,.64,.95],c:['gravel',1.05,.76,.64,.94],mix:[.50,.62],g:['gravel',1.02,.74,.62,.94],m:['dirt',.62,.46,.38,.95],f:['dirt',.95,.72,.55,.95],k:['rock',1.18,.80,.62,.95]},
+  frost:{a:['snow',.90,.92,.95,.82],b:['dirt',.98,1.12,1.36,.92],c:['dry',.84,.92,1.12,.95],mix:[.80,.80],g:['gravel',.96,1.02,1.10,.9],m:['gravel',.92,1.02,1.14,.8],f:['snow',.84,.87,.92,.85],k:['rock',.90,.95,1.02,.93]},
+  canyon:{a:['dirt',1.05,.90,.79,.95],b:['crack',.86,.77,.69,.95],c:['gravel',.98,.84,.75,.94],mix:[.54,.60],g:['gravel',1.02,.81,.69,.94],m:['dirt',.92,.72,.58,.92],f:['dry',.98,.86,.68,.95],k:['rock',1.14,.91,.77,.95]},
+  crater:{a:['dirt',1.02,.80,.68,.95],b:['crack',.80,.66,.57,.95],c:['gravel',.94,.75,.66,.94],mix:[.50,.62],g:['gravel',1.02,.74,.62,.94],m:['dirt',.62,.46,.38,.95],f:['dirt',.95,.72,.55,.95],k:['rock',1.18,.80,.62,.95]},
   oasis:{a:['sand',.94,.89,.79,.94],b:['dry',1.12,1.05,.82,.95],c:['crack',1.02,.95,.84,.95],mix:[.54,.60],g:['gravel',1.12,1.0,.82,.93],m:['mud',1.35,1.25,1.0,.75],f:['grass',1.05,1.0,.78,.95],k:['rock',1.26,1.06,.82,.95]}
 };
 const G_DIM=.74;
 const G_SLOT=['a','b','c','g','m','f','i','p','k','r','x'];
 const G_ALL={i:['infest',1.05,.92,.72,.7],p:['conc',.96,.96,.95,.9],r:['roads',1,1,1,.93],x:['asphalt',1,1,1,.9]};
-const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p:[1.08,1,.88],r:[1.15,1.05,.90]},bowl:{p:[1.1,1,.86],r:[1.2,1.04,.84]},sea:{p:[1.08,1,.88],r:[1.2,1.06,.88]},oasis:{p:[1.06,1,.88],r:[1.2,1.06,.88]},canyon:{p:[1.08,.96,.86],r:[1.28,.90,.68]},crater:{p:[1.02,.92,.84],r:[1.12,.80,.62]}};
+const G_TONE={frost:{p:[.98,1.02,1.08],r:[.92,.98,1.08],x:[1,1.04,1.1]},dunes:{p:[1.08,1,.88],r:[1.15,1.05,.90]},bowl:{p:[1.1,1,.86],r:[1.2,1.04,.84]},sea:{p:[1.08,1,.88],r:[1.2,1.06,.88]},oasis:{p:[1.06,1,.88],r:[1.2,1.06,.88]},canyon:{p:[1.04,.96,.88],r:[1.16,.90,.74]},crater:{p:[1.02,.92,.84],r:[1.12,.80,.62]}};
 const groundSet=M=>{const D=GMAPS[M.key]||GMAPS.valley,tn=G_TONE[M.key]||{};return G_SLOT.map(k=>{const d=D[k]||G_ALL[k],t=tn[k]||[1,1,1];return {n:d[0],t:[d[1]*t[0]*G_DIM,d[2]*t[1]*G_DIM,d[3]*t[2]*G_DIM,d[4]]}})};
 const G2=()=>!!renderer&&renderer.capabilities.isWebGL2;
 /* ---- the two texture arrays: colour + height, and slope ---- */
@@ -42,13 +42,15 @@ async function gPixels(f,R){const u='tex/ground/'+f+'.webp'+(GVER[f]?'?v='+GVER[
 function gSlope(h,R,rng_,out,o,A,ao){const k=rng_/255*R/G_TILE/8/G_SL*127;
   for(let y=0;y<R;y++){const u=((y+R-1)%R)*R,d=((y+1)%R)*R,m=y*R;for(let x=0;x<R;x++){const l=(x+R-1)%R,r=(x+1)%R,i=o+(m+x)*2;
     const a=h[(u+l)*4],b=h[(u+x)*4],c=h[(u+r)*4],e=h[(m+l)*4],g=h[(m+r)*4],p=h[(d+l)*4],q=h[(d+x)*4],s=h[(d+r)*4];
-    const dx=(c+2*g+s-a-2*e-p)*k,dy=(p+2*q+s-a-2*b-c)*k;out[i]=128-Math.max(-127,Math.min(127,dx));out[i+1]=128-Math.max(-127,Math.min(127,dy));if(A)A[ao+(m+x)*4+3]=h[(m+x)*4]}}}
+    const dx=(c+2*g+s-a-2*e-p)*k,dy=(p+2*q+s-a-2*b-c)*k;out[i]=128-Math.max(-127,Math.min(127,dx));out[i+1]=128-Math.max(-127,Math.min(127,dy));if(A){const q=ao+(m+x)*4,v=A[q+3];if(v<255){if(v<90){const f=v/90,d=x*3>R&&x*3<R*2?GSOIL[1]:GSOIL[0];for(let j=0;j<3;j++)A[q+j]=d[j]+(A[q+j]-d[j])*f}A[q+3]=h[(m+x)*4]*v/255}else A[q+3]=h[(m+x)*4]}}}}
+const GSOIL=[[104,93,76],[118,100,74]]
 const gNames=M=>[...new Set(groundSet(M).map(s=>s.n))].sort(),gRes=()=>TOUCH||GFX!=='high'?512:1024,gKey=M=>gNames(M).join()+'|'+gRes();
 const groundReady=M=>{if(!G2())return true;const s=GR.sets.get(gKey(M||curMap));return !!s&&(!!s.c||s.bad)};
 /* fetch and assemble the grounds of a map; safe to call again and again. The promise ends with true once they are in place */
 function groundNeed(M){
   if(!G2())return Promise.resolve(true);
   const key=gKey(M),had=GR.sets.get(key);if(had&&!had.bad)return had.p;
+  for(const [k,s] of GR.sets)if(s.c&&k!==(curMap&&gKey(curMap))){s.c.dispose();s.n.dispose();GR.sets.delete(k)}
   const names=gNames(M),R=gRes(),n=names.length,S={c:null,n:null,bad:false,p:null};GR.sets.set(key,S);
   return S.p=(async()=>{const C=new Uint8Array(R*R*4*n),N=new Uint8Array(R*R*2*n),px=names.map(f=>[gPixels(f+'_c',R),gPixels(f+'_h',R)]);px.forEach(p=>p.forEach(q=>q.catch(()=>{})));
     for(let i=0;i<n;i++){C.set(await px[i][0],R*R*4*i);gSlope(await px[i][1],R,G_TEX[names[i]][1],N,R*R*2*i,C,R*R*4*i);px[i]=null;await new Promise(r=>setTimeout(r,0))}
@@ -72,11 +74,11 @@ function roadLines(){
 function renderTerrain(){
   const M=curMap,K=4,W=MW*K,H=MH*K,N=W*H,S1=new Uint8Array(N*4),S2=new Uint8Array(N*4),RD=new Uint8Array(N*4),sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
   PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
-  const mask=f=>{const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=f((y/K|0)*MW+(x/K|0))?1:0;return a};
+  const mask=f=>{const a=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++)a[y*W+x]=+f((y/K|0)*MW+(x/K|0));return a};
   const blur=(a,r,n)=>{const b=new Float32Array(N);for(let k=0;k<n;k++){
     for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=a[o+Math.max(0,Math.min(W-1,x))];for(let x=0;x<W;x++){b[o+x]=s/(2*r+1);s+=a[o+Math.min(W-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
     for(let x=0;x<W;x++){let s=0;for(let y=-r;y<=r;y++)s+=b[Math.max(0,Math.min(H-1,y))*W+x];for(let y=0;y<H;y++){a[y*W+x]=s/(2*r+1);s+=b[Math.min(H-1,y+r+1)*W+x]-b[Math.max(0,y-r)*W+x]}}}return a};
-  const rk=blur(mask(i=>ter[i]===1||ter[i]===6),3,2),wt=blur(mask(i=>ter[i]===2||ter[i]===5),4,2),fo=blur(mask(i=>ter[i]===3),3,2),ru=blur(mask(i=>ter[i]===4),4,2),cr=blur(mask(i=>cry[i]>0),6,2),oc=blur(mask(i=>ter[i]===1||ter[i]===6||ter[i]===3||ter[i]===4),2,2);
+  const rk=blur(mask(i=>ter[i]===1?1:ter[i]===6?.42:0),3,2),wt=blur(mask(i=>ter[i]===2||ter[i]===5),4,2),fo=blur(mask(i=>ter[i]===3),3,2),ru=blur(mask(i=>ter[i]===4),4,2),cr=blur(mask(i=>cry[i]>0),6,2),oc=blur(mask(i=>ter[i]===1||ter[i]===3||ter[i]===4?1:ter[i]===6?.35:0),2,2);
   /* roads: distance from the middle of the nearest one, and how far along it (as a point on a circle, one turn per texture length) */
   ROADS=roadLines();const D1=new Float32Array(N).fill(1e3),D2=new Float32Array(N).fill(1e3),Us=new Float32Array(N),Vs=new Float32Array(N),q=T/K,rr=72;
   ROADS.forEach(P=>{const d=new Float32Array(N).fill(1e3),u=new Float32Array(N),v=new Float32Array(N);
@@ -95,8 +97,12 @@ function renderTerrain(){
   if(renderer){for(const k of ['uGS1','uGS2','uGRd','uGTb'])if(GU[k].value)GU[k].value.dispose();GU.uGS1.value=tex(S1,W,H);GU.uGS2.value=tex(S2,W,H);GU.uGRd.value=tex(RD,W,H);
     GU.uGTb.value=tex(new Uint8Array(MW*MH*16),MW*2,MH*2);for(let i=0;i<MW*MH;i++)if(cry[i]>0)groundTib(i,1)}
   ROAD_D=D1;miniTerrain(D1)}
+/* true where the edge of plateau h is a cliff in direction a, false at its ramps */
+function hillWall(h,a){const c=Math.cos(a),s=Math.sin(a);for(const q of [.15,.5,-.2]){const t=ter[Math.max(0,Math.min(MH-1,Math.floor(h[1]+s*(h[2]+q))))*MW+Math.max(0,Math.min(MW-1,Math.floor(h[0]+c*(h[2]+q))))];if(t===6||t===1)return true}return false}
+/* the ground as drawn: a plateau ends in a sheer drop at its cliffs, where the simulation has a slope that nobody can enter */
+function cH(x,z){for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(d>R-20&&d<R+14&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-20:R+14)/d;return hAt(h[0]*T+dx*q,h[1]*T+dz*q)}}return hAt(x,z)}
 /* height of the ground as drawn (the mesh is made of flat triangles between points 16 units apart) */
-function mH(x,z){x=Math.max(0,Math.min(WW-.01,x))/16;z=Math.max(0,Math.min(WH-.01,z))/16;const i=x|0,j=z|0,f=x-i,g=z-j,h=(a,b)=>hAt((i+a)*16,(j+b)*16),b=h(0,1),d=h(1,0);if(f+g<=1){const a=h(0,0);return a+(d-a)*f+(b-a)*g}const c=h(1,1);return c+(b-c)*(1-f)+(d-c)*(1-g)}
+function mH(x,z){x=Math.max(0,Math.min(WW-.01,x))/16;z=Math.max(0,Math.min(WH-.01,z))/16;const i=x|0,j=z|0,f=x-i,g=z-j,h=(a,b)=>cH((i+a)*16,(j+b)*16),b=h(0,1),d=h(1,0);if(f+g<=1){const a=h(0,0);return a+(d-a)*f+(b-a)*g}const c=h(1,1);return c+(b-c)*(1-f)+(d-c)*(1-g)}
 /* the noise texture, read on the main thread */
 function NZN(x,y){const D=NZ_TEX.image.data;x=(x-Math.floor(x))*256;y=(y-Math.floor(y))*256;const a=x|0,b=y|0,f=x-a,g=y-b,p=(i,j)=>D[((j&255)*256+(i&255))*4];return ((p(a,b)*(1-f)+p(a+1,b)*f)*(1-g)+(p(a,b+1)*(1-f)+p(a+1,b+1)*f)*g)/255}
 /* small shaded relief map for the corner of the screen */
@@ -147,7 +153,7 @@ const G_MAIN=`
    if(w>.01){float an=atan(rd.b*2.-1.,rd.g*2.-1.)/6.2831853;vec2 v=vec2((clamp(ru,-31.2,31.2)+mix(96.,32.,uGPv))/192.,an);float dx=dFdx(ru)/192.,dy=dFdy(ru)/192.;vec2 gX=vec2(dx,sqrt(max(0.,dot(gx,gx)-dx*dx))),gY=vec2(dy,sqrt(max(0.,dot(gy,gy)-dy*dy)));gX=clamp(gX,-.06,.06);gY=clamp(gY,-.06,.06);
     float jx=smoothstep(.25,.7,s2.a);vec4 c=textureGrad(uGC,vec3(v,uGL[9]),gX,gY);vec2 n=textureGrad(uGN,vec3(v,uGL[9]),gX,gY).rg*2.-1.;
     if(jx>.01&&uGPv>.5){float j=jx*smoothstep(23.6,22.,ad+wob*.35);vec4 e=textureGrad(uGC,vec3(gu,uGL[10]),gx,gy);vec2 m=textureGrad(uGN,vec3(gu,uGL[10]),gx,gy).rg*2.-1.;c=mix(c,e,j);n=mix(n,m,j);}else if(uGPv<.5)w*=1.-jx*.5;
-    float k=gMix(w*(1.-.55*s2.g*(1.-uGPv)),c.a);gC=mix(gC,c.rgb*uGT[9].rgb,k);gB=mix(gB,vec3(n.x,0.,n.y)*.8,k);gH=mix(gH,c.a,k);gR=mix(gR,uGT[9].a,k);gE*=1.-k;}}}
+    w*=smoothstep(.03,.30,c.a)*(1.-smoothstep(.35,.75,s2.g+(nC.g-.5)*.3));float k=gMix(w,c.a);gC=mix(gC,c.rgb*uGT[9].rgb,k);gB=mix(gB,vec3(n.x,0.,n.y)*.8,k);gH=mix(gH,c.a,k);gR=mix(gR,uGT[9].a,k);gE*=1.-k;}}}
  /* slow changes of tone and colour over the land; darker, damper ground close to rocks and trees */
  {float b=smoothstep(.12,.85,tb.b*(.55+nC.r*.5+nB.b*.35));gC*=mix(vec3(1.),vec3(.20,.185,.17)*(.7+nC.g*.7),b*.93);gR=mix(gR,.98,b);gE*=1.-b;}
  gC*=1.+(nA.r-.5)*.30+(nB.g-.5)*.24;gC*=mix(vec3(1.05,1.,.92),vec3(.95,1.,1.05),nB.r);gC*=1.-s2.b*.26;gC*=.80+.32*smoothstep(.05,.62,gH);

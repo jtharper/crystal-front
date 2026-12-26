@@ -139,10 +139,10 @@ const MT={
   char:mat(0x1b1d1a,{roughness:1,metalness:0}),steel:mat(0x6a736f,{metalness:.6,roughness:.4}),gun:mat(0x2a2f31,{metalness:.55,roughness:.45}),
   dark:mat(0x141718,{metalness:.3,roughness:.7}),plate:mat(0x2b302e,{roughness:.85}),plate2:mat(0x3d4542,{metalness:.4,roughness:.55}),
   yellow:mat(0xc99a2a),skin:mat(0xc9b08a),door:mat(0x0b0d0e),orange:mat(0xff8a3d,{emissive:0xff5a00,emissiveIntensity:1.1}),
-  crys:mat(0xb45cf0,{emissive:0x7a2bd0,emissiveIntensity:.8,flatShading:true,roughness:.25}),spike:mat(0x9aa29e,{metalness:.85,roughness:.25})
+  crys:mat(0x2fc552,{emissive:0x14a432,emissiveIntensity:.8,flatShading:true,roughness:.25}),spike:mat(0x9aa29e,{metalness:.85,roughness:.25})
 };
 Object.assign(MT,{lamp:mat(0xfff2c8,{emissive:0xffd890,emissiveIntensity:1.6}),concrete:mat(0x8e8f88,{roughness:.92,metalness:0,side:THREE.DoubleSide}),rust:mat(0x6e4430,{roughness:.9,metalness:.3}),
-  ceram:mat(0x7d8986,{roughness:.38,metalness:.2}),sand:mat(0x8b7b57,{roughness:1,metalness:0}),olive:mat(0x4d5636,{roughness:.8,metalness:.05}),brass:mat(0xc8a048,{roughness:.35,metalness:.8}),gold:mat(0xa88444,{roughness:.35,metalness:.7}),osuit:mat(0xd8641e,{roughness:.7,metalness:.05}),visor:mat(0x6cff6a,{emissive:0x1f8a24,emissiveIntensity:.8,roughness:.1,metalness:.3}),blackpad:mat(0x26292b,{roughness:.75,metalness:.35}),brick:mat(0x8a4a38,{roughness:.95,metalness:0}),pool:mat(0x8a34d8,{emissive:0x4a0ea0,emissiveIntensity:.75,roughness:.12,metalness:.15}),canopy:mat(0x16242e,{metalness:.9,roughness:.08,envMapIntensity:1.3}),
+  ceram:mat(0x7d8986,{roughness:.38,metalness:.2}),sand:mat(0x8b7b57,{roughness:1,metalness:0}),olive:mat(0x4d5636,{roughness:.8,metalness:.05}),brass:mat(0xc8a048,{roughness:.35,metalness:.8}),gold:mat(0xa88444,{roughness:.35,metalness:.7}),osuit:mat(0xd8641e,{roughness:.7,metalness:.05}),visor:mat(0x6cff6a,{emissive:0x1f8a24,emissiveIntensity:.8,roughness:.1,metalness:.3}),blackpad:mat(0x26292b,{roughness:.75,metalness:.35}),brick:mat(0x8a4a38,{roughness:.95,metalness:0}),pool:mat(0x1f8f3a,{emissive:0x0c7a22,emissiveIntensity:.75,roughness:.12,metalness:.15}),canopy:mat(0x16242e,{metalness:.9,roughness:.08,envMapIntensity:1.3}),
   haz:mat(0xffffff,{map:TEX.haz,roughness:.55,metalness:.2}),win:mat(0xffffff,{map:TEX.grid,emissive:0x5aa0e0,emissiveMap:TEX.grid,emissiveIntensity:.55,roughness:.25,metalness:.1}),
   pad:mat(0x979891,{roughness:.85,metalness:.05}),crane:mat(0xf0b419,{roughness:.42,metalness:.3})});
 MT.found=mat(0x5e4e3c,{roughness:1,metalness:0});

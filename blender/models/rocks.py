@@ -1,6 +1,6 @@
 """Rocks and cliffs, carved from noise at high detail and baked onto light game meshes. Neutral stone colour: the game tints it per map.
 m_rocks:  r1..r3 one tile, b1 b2 two tiles across, m1 m2 three tiles across, s1..s3 loose stones
-m_cliffs: h1..h3 wall pieces 30 high, l1 l2 wall pieces 17 high; +x faces downhill, the wall runs along y, 54 long"""
+m_cliffs: h1..h3 wall pieces 30 high, l1 l2 wall pieces 17 high; +x faces downhill, the wall runs along y, 66 long, the plateau begins at x = 0"""
 import numpy as np
 import bpy, bmesh
 from cfart import *
@@ -12,6 +12,9 @@ def ico(lvl):
     if lvl not in _ICO:
         bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=lvl, radius=1.); _ICO[lvl] = np.array([v.co[:] for v in bm.verts]), [tuple(v.index for v in f.verts) for f in bm.faces], np.array([[v.index for v in e.verts] for e in bm.edges]); bm.free()
     return _ICO[lvl]
+
+
+def step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
 def pn(P, seed=0):
@@ -82,9 +85,20 @@ def outcrop(a, k):
 
 
 def wallpiece(a, i):
-    H, n = ((30, 4), (30, 3), (30, 5), (17, 4), (17, 5))[i]; g = np.random.default_rng(980 + i); W = 54; e = [0] + sorted(g.uniform(.12, .88, n - 1)) + [1]; e = [lerp(e[k], k / n, .55) for k in range(n + 1)]; k = H / 30
-    for j in range(n): y0, y1 = (e[j] - .5) * W, (e[j + 1] - .5) * W; w = y1 - y0 + 9; f = g.uniform(-3.5, 4.5) * (.5 + .5 * k); rock(a, g, 38 * (.62 + .38 * k), w, H * g.uniform(.88, 1.10), (-4 * k + f, (y0 + y1) / 2, 0), g.uniform(-9, 9), (0, g.uniform(-3, 1)), tris=int(170 if H > 20 else 110), lean=(0, 13), n=(5, 8), foot=7)
-    for j in range(3): s = g.uniform(7, 13) * (.6 + .4 * k); rock(a, g, s, s * g.uniform(.7, 1), s * g.uniform(.55, .9), (15 * (.62 + .38 * k) + g.uniform(-1, 5), (j - 1) * W * .34 + g.uniform(-5, 5), -1), g.uniform(0, 360), tris=48, lvl=4)
+    """one stretch of a cliff: a sheet from the scree at the foot up the broken face and back over the rim, where the plateau begins (x = 0). Both ends turn back so that neighbours close up"""
+    H = (30, 30, 30, 17, 17)[i]; k = H / 30; g = np.random.default_rng(1180 + i); L = 66.; sd = 40 + 7 * i; nu, nv = 300, 210
+    pr = np.array([(15 * k + 2, -8), (11 * k + 1, 1.5), (8.5 * k, H * .22), (6. * k, H * .62), (4.2 * k, H - 2.2), (1.6, H - .1), (-3, H + .8), (-8, H - .5), (-12, H - 4), (-13, H - 9)], float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(pr, axis=0).T))]; q = np.linspace(0, s[-1], nv); X, Z = np.interp(q, s, pr[:, 0]), np.interp(q, s, pr[:, 1])
+    ker = np.exp(-np.linspace(-2, 2, 25) ** 2); ker /= ker.sum(); sm = lambda v: np.convolve(np.pad(v, 12, 'edge'), ker, 'valid'); X, Z = sm(X), sm(Z); tx, tz = np.gradient(X), np.gradient(Z); m = np.hypot(tx, tz); nx, nz = sm(tz / m), sm(-tx / m); y = np.linspace(-L / 2, L / 2, nu)
+    x, yy, z = np.repeat(X, nu), np.tile(y, nv), np.repeat(Z, nu); N = np.stack([np.repeat(nx, nu), np.zeros(nu * nv), np.repeat(nz, nu)], 1); up = np.clip(N[:, 2], 0, 1); fa = 1 - step(.55, .95, up); P0 = np.stack([x, yy, z], 1)
+    sway = (pn(np.stack([yy * .042, z * .012, yy * 0], 1), sd) * 5.2 + pn(np.stack([yy * .11, z * .02, yy * 0], 1), sd + 1) * 2.) * (.55 + .45 * k); end = np.clip((np.abs(yy) - L * .33) / (L * .17), 0, 1) ** 2 * 8 * k; x = x + (sway - end) * step(-14, -6, x)
+    W = np.stack([x * .6, yy + fbm(P0, .05, sd + 2, 2) * 3.4, z + fbm(P0, .05, sd + 3, 2) * 3.], 1); o = np.zeros(len(x))
+    for kk, amp, tl in (((.03, .070, .027), 4.4 * (.5 + .5 * k), .24), ((.06, .15, .085), 1.45, .20), ((.2, .42, .30), .42, .14)):
+        e, r, off = cells(W, np.array(kk), sd + int(amp * 100)); j = np.clip(e / .06, 0, 1); o += (amp * r[:, 0] + tl / kk[1] * (off * r[:, 1:4]).sum(1) * .5) * j - (1 - j) * amp * .40
+    b = W[:, 2] * .13 + sd + W[:, 1] * .006; l = b - np.floor(b); h = (np.sin(np.floor(b) * 12.9898) * 43758.5453) % 1.; o += (np.where(l < .10, l / .10, 1 - (l - .10) / .90 * .75) - .5) * (.4 + 2.4 * h)
+    o += fbm(P0, .13, sd + 9, 3) * .9 - np.clip(.15 - np.abs(pn(W * (.10, .13, .035), sd + 5)), 0, 1) / .15 * 1.3 + np.abs(pn(P0 * .5, sd + 12)) * .25; o = o * (.16 + .84 * fa)
+    o = o.reshape(nv, nu); o[1:-1, 1:-1] = o[1:-1, 1:-1] * .6 + .1 * (o[:-2, 1:-1] + o[2:, 1:-1] + o[1:-1, :-2] + o[1:-1, 2:]); o = o.ravel(); V = np.stack([x, yy, z], 1) + N * o[:, None]; F = [(r * nu + c, r * nu + c + 1, (r + 1) * nu + c + 1, (r + 1) * nu + c) for r in range(nv - 1) for c in range(nu - 1)]
+    v, f = decimate(V, F, 460 if H > 20 else 340); a.add([Vector(t) for t in V], F, 'stone', hi=True, smooth=60); a.add([Vector(t) for t in v], f, 'stone', lo=True, smooth=50)
+    for j in range(4): t = g.uniform(6, 12) * (.6 + .4 * k); rock(a, g, t, t * g.uniform(.7, 1), t * g.uniform(.5, .85), (13 * k + g.uniform(0, 7), (j - 1.5) * L * .23 + g.uniform(-5, 5), -1), g.uniform(0, 360), tris=44, lvl=4)
 
 
 def m_rocks():

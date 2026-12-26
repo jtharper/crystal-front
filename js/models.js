@@ -1010,7 +1010,7 @@ const ents=new Map(),projM=new Map(),sprPool=[],ringPool=[],selRings=[],selBoxes
 const zeroM=new THREE.Matrix4().makeScale(0,0,0),tmpC=new THREE.Color();
 /* free the GPU memory of a finished world: its terrain, scenery and textures (shared model parts are kept) */
 function disposeWorld(w){
-  const keepG=new Set(Object.values(gcache)),keepM=new Set([...Object.values(MT),...TD,...TM,...TG]),keepT=new Set(Object.values(TEX));
+  const keepG=new Set(Object.values(gcache)),keepM=new Set([...Object.values(MT),...TD,...TM,...TG]),keepT=new Set([...Object.values(TEX),DCL.c]);
   for(const k in PG)keepG.add(PG[k]);for(const k in PM)keepM.add(PM[k]);for(const k in boltMats)keepM.add(boltMats[k]);keepG.add(DG);
   for(const k in ART.m){const A=ART.m[k];for(const p of A.parts)keepG.add(p.geo);keepT.add(A.c).add(A.n).add(A.e)}for(const k in ART.mats)keepM.add(ART.mats[k]);for(const k in PLANT.m)if(PLANT.m[k].tex)keepT.add(PLANT.m[k].tex);
   for(const k in tmpl)tmpl[k].traverse(o=>{if(o.isMesh){keepG.add(o.geometry);keepM.add(o.material)}});

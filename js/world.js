@@ -21,7 +21,9 @@ function buildOutland(){
 }
 function terrainGeo(){
   const geo=new THREE.PlaneGeometry(WW,WH,MW*2,MH*2);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
-  const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,hAt(p.getX(i),p.getZ(i)));
+  /* points close to the rim of a plateau move onto it, so that the ground drops sharply behind the cliff pieces */
+  const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i);for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(Math.abs(d-R)<23&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-1:R+3)/d;x=h[0]*T+dx*q;z=h[1]*T+dz*q;break}}
+    p.setXYZ(i,x,cH(x,z),z)}
   geo.computeVertexNormals();groundPlain(geo);return geo;
 }
 const inPlaza=(x,y)=>PLAZAS.some(p=>x>=p[0]&&x<=p[2]&&y>=p[1]&&y<=p[3]);
@@ -47,7 +49,7 @@ function chunkInst(geo,mat,list,o){
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_v3=new THREE.Vector3(),_s2=new THREE.Vector3();
 /* ---------- bridges ---------- */
 function buildBridges(){
-  if(!BRIDGES.length)return;
+  if(!BRIDGES.length||artBridges())return;
   const grp=new THREE.Group(),bx=new THREE.BoxGeometry(1,1,1),cy=new THREE.CylinderGeometry(1,1.15,1,10);
   const add=(geo,m,x,y,z,sx,sy,sz,ry,rz)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.order='YZX';o.rotation.y=ry||0;o.rotation.z=rz||0;grp.add(o);return o};
   for(const b of BRIDGES){
@@ -655,7 +657,7 @@ function drawMini(){
     return;
   }
   mx.imageSmoothingEnabled=false;mx.drawImage(mmTerrain,0,0,mm.width,mm.height);
-  for(let i=0;i<MW*MH;i++)if(cryMem[i]>0){mx.fillStyle='#c46bff';mx.fillRect((i%MW)*S,((i/MW)|0)*S,S,S)}
+  for(let i=0;i<MW*MH;i++)if(cryMem[i]>0){mx.fillStyle='#46e064';mx.fillRect((i%MW)*S,((i/MW)|0)*S,S,S)}
   for(const b of blds)if(b.side===ME){mx.fillStyle=TCOL(ME);mx.fillRect(b.tx*S,b.ty*S,b.w*S,b.h*S)}
   for(const m of memB.values()){mx.fillStyle=TCOL(m.side);mx.fillRect(m.tx*S,m.ty*S,m.w*S,m.h*S)}
   for(const u of units)if(seenBy0(u)){mx.fillStyle=TCOL(u.side);mx.fillRect(u.x/T*S-1,u.y/T*S-1,3,3)}

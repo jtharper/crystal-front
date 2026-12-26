@@ -30,6 +30,7 @@ COMMON = {
     'stencil': dict(col=(.10, .10, .10), rough=.6, wear=.55, edge=0, wcol=(.4, .38, .34), wfin=.5, bump=0),
     'red': dict(col=(.62, .11, .08), rough=.5, wear=.5),
     'rust': dict(col=(.31, .185, .125), col2=(.20, .12, .085), rough=.85, fin=.42, wear=.25, edge=.3, streak=.5, bump=.05, var=1),
+    'girder': dict(col=(.285, .30, .285), col2=(.215, .23, .22), rough=.62, wear=.85, wcol=(.33, .185, .115), wfin=.45, streak=.8, edge=.55, grime=.9, bump=.02),
     'copper': dict(col=(.62, .37, .23), col2=(.42, .27, .18), rough=.35, fin=.1, wear=0, edge=.5),
     'brass': dict(col=(.68, .54, .28), col2=(.46, .35, .18), rough=.35, fin=.1, wear=0, edge=.5),
     'conc': dict(kind='conc', col=(.545, .53, .495), col2=(.44, .425, .395), rough=.92, wear=.0, edge=.3, streak=.55, bump=.05, bs=1.6, panel=(13, 13), groove=.55, var=.9),
@@ -402,7 +403,7 @@ def pack(cs, size, gap):
                     x = sky[a][0]
                     if x + ww > 1 + 1e-9: break
                     y, b, rem = 0., a, ww
-                    while rem > 1e-9: y = max(y, sky[b][1]); rem -= sky[b][2]; b += 1
+                    while rem > 1e-9 and b < len(sky): y = max(y, sky[b][1]); rem -= sky[b][2]; b += 1
                     if y + hh <= 1 and (best is None or (y + hh, x) < best[:2]): best = (y + hh, x, y, ww, hh, r)
             if best is None: return None
             top, x, y, ww, hh, r = best; pos[i] = (x, y, r); ns = []
