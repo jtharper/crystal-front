@@ -23,19 +23,24 @@ function terrainGeo(){
   const geo=new THREE.PlaneGeometry(WW,WH,MW*2,MH*2);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);
   /* points close to the rim of a plateau move onto it, so that the ground drops sharply behind the cliff pieces */
   const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i);for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(Math.abs(d-R)<23&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-1:R+3)/d;x=h[0]*T+dx*q;z=h[1]*T+dz*q;break}}
-    if(CHW){let w=chasmW(x,z);if(w>.2&&w<.7){const q=w<.45?.44:.56;for(let k=0;k<3;k++){const [gx,gz,l]=chasmG(x,z),s=(q-w)*28/l;if(l<.1||Math.abs(s)>20)break;x+=gx*s;z+=gz*s;w=chasmW(x,z)}}}
     p.setXYZ(i,x,cG(x,z),z)}
   geo.computeVertexNormals();groundPlain(geo);return geo;
 }
-/* the flat tops of the table mountains: squares of 16 units, cut off along the edge */
-function mesaGeo(){
-  const {d,W,H}=MESA,P=[],I=[];
-  for(const lv of [0,MS_2]){const L=lv-2,id=new Map(),put=(k,x,z)=>{let v=id.get(k);if(v===undefined){id.set(k,v=P.length/3);P.push(x,mesaTop(x,z,lv+1),z)}return v},X=o=>(o%W+.5)*8,Z=o=>((o/W|0)+.5)*8;
-    for(let j=0;j+2<H;j+=2)for(let i=0;i+2<W;i+=2){const o=j*W+i,C=[o,o+2*W,o+2*W+2,o+2];if(!C.some(c=>d[c]>L))continue;
-      const F=[];for(let k=0;k<4;k++){const a=C[k],b=C[(k+1)%4],p=d[a]>L,q=d[b]>L;if(p)F.push(put(a,X(a),Z(a)));if(p!==q){const u=Math.min(a,b),v=Math.max(a,b),t=(L-d[u])/(d[v]-d[u]);F.push(put('e'+u+'_'+v,X(u)+(X(v)-X(u))*t,Z(u)+(Z(v)-Z(u))*t))}}
+/* a level piece of ground where D is above L, in squares of 16 units, cut off along its edge. y(x,z): its height */
+function plateGeo(list){
+  const P=[],I=[],W=MW*2+1,H=MH*2+1,V=new Float32Array(W*H);
+  for(const [D,L,y] of list){const id=new Map(),put=(k,x,z)=>{let v=id.get(k);if(v===undefined){id.set(k,v=P.length/3);P.push(x,y(x,z),z)}return v};
+    for(let o=0;o<V.length;o++)V[o]=D(o%W*16,(o/W|0)*16)-L;
+    for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const o=j*W+i,C=[o,o+W,o+W+1,o+1];if(!C.some(c=>V[c]>0))continue;
+      const F=[];for(let k=0;k<4;k++){const a=C[k],b=C[(k+1)%4],p=V[a]>0,q=V[b]>0;if(p)F.push(put(a,a%W*16,(a/W|0)*16));
+        if(p!==q){const u=Math.min(a,b),v=Math.max(a,b),t=V[u]/(V[u]-V[v]),ux=u%W,uz=u/W|0;F.push(put(-(u*2+(v-u>1?1:0))-1,(ux+(v%W-ux)*t)*16,(uz+((v/W|0)-uz)*t)*16))}}
       for(let k=2;k<F.length;k++)I.push(F[0],F[k-1],F[k])}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(P.length/3*2),2));g.setIndex(I);g.computeVertexNormals();groundPlain(g);return g;
 }
+/* everything the ground of the battlefield is made of */
+function groundGeos(){
+  const L=[];if(CHW){L.push(plateGeo([[chasmD,-2,cG]]));const g=new THREE.PlaneGeometry(WW,WH,16,16);g.rotateX(-Math.PI/2);g.translate(WW/2,-CH_D,WH/2);groundPlain(g);L.push(g)}else L.push(terrainGeo());
+  if(MESA)L.push(plateGeo([0,MS_2].map(lv=>[mesaD,lv-2,(x,z)=>mesaTop(x,z,lv+1)])));return L}
 const inPlaza=(x,y)=>PLAZAS.some(p=>x>=p[0]&&x<=p[2]&&y>=p[1]&&y<=p[3]);
 /* ---------- scenery: one batch per model ----------
    A batch knows every place its model stands on the map, but only hands those near the picture to the graphics card (cullTick),

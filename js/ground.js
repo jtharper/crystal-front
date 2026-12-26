@@ -69,14 +69,52 @@ function groundUse(M,only){if(!G2())return;const L=groundSet(M),names=gNames(M),
   L.forEach((s,i)=>{GU.uGL.value[i]=names.indexOf(s.n);GU.uGT.value[i].set(...s.t)});const D=GMAPS[M.key]||GMAPS.valley;GU.uGMx.value.set(D.mix[0],D.mix[1],0,0);GU.uGPv.value=M.dry||M.ice?0:1;GU.uGHi.value=GFX==='high'?2:GFX==='low'?0:1;GU.uGCh.value=M.chasm?1:0}
 /* ---- where things lie: painted once per map from the tiles ---- */
 const gRound=(x,z,p,r)=>{const cx=(p[0]+p[2])/2*T,cz=(p[1]+p[3])/2*T,qx=Math.abs(x-cx)-(p[2]-p[0])/2*T+r,qz=Math.abs(z-cz)-(p[3]-p[1])/2*T+r;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r};
+/* ---- roads: from every base to the middle. They keep close to the layout of the map but go round whatever blocks the way, over the
+   bridges and up the ramps; where the middle itself is a mountain or a lake they end on a road around it ---- */
 let ROADS=[],ROAD_D=null;
-/* smooth road lines from every base to the middle: points every few units with the distance travelled */
+/* cheapest way over the tiles from s to a tile where goal(i) holds; cost(i) of a tile, Infinity where nothing can pass */
+function roadWay(s,goal,cost){
+  const n=MW*MH,D=new Float64Array(n).fill(Infinity),from=new Int32Array(n).fill(-1),Q=[],K=[];
+  const push=(i,k)=>{let c=Q.length;Q.push(i);K.push(k);while(c){const p=(c-1)>>1;if(K[p]<=k)break;Q[c]=Q[p];K[c]=K[p];c=p}Q[c]=i;K[c]=k};
+  const pop=()=>{const r=Q[0],i=Q.pop(),k=K.pop(),m=Q.length;if(m){let c=0;for(;;){let e=2*c+1;if(e>=m)break;if(e+1<m&&K[e+1]<K[e])e++;if(K[e]>=k)break;Q[c]=Q[e];K[c]=K[e];c=e}Q[c]=i;K[c]=k}return r};
+  D[s]=0;push(s,0);const done=new Uint8Array(n);
+  while(Q.length){const i=pop();if(done[i])continue;done[i]=1;if(goal(i)){const L=[];for(let k=i;k>=0;k=from[k])L.push(k);return L.reverse()}
+    const x=i%MW,y=i/MW|0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){if(!a&&!b||x+a<0||y+b<0||x+a>=MW||y+b>=MH)continue;const u=i+b*MW+a;if(done[u])continue;const c=cost(u);if(c===Infinity||a&&b&&(cost(i+a)===Infinity||cost(i+b*MW)===Infinity))continue;
+      const k=D[i]+c*(a&&b?1.4142:1);if(k<D[u]){D[u]=k;from[u]=i;push(u,k)}}}
+  return null}
+/* a line of points about one tile apart becomes a smooth curve that keeps clear of what blocks the way (F: distance to it) */
+function roadSmooth(P,F,loop){
+  const n=P.length,at=i=>P[loop?(i+2*n)%n:Math.max(0,Math.min(n-1,i))],R=46;
+  for(let k=0;k<90;k++)for(let i=loop?0:1;i<(loop?n:n-1);i++){const p=P[i],a=at(i-1),b=at(i+1),c=at(i-2),e=at(i+2);
+    for(let q=0;q<2;q++)p[q]+=((a[q]+b[q])*.25+(4*a[q]+4*b[q]-c[q]-e[q])/12-p[q])*.5;
+    const d=gridD(F,p[0],p[1]);if(d<R){const gx=gridD(F,p[0]+8,p[1])-gridD(F,p[0]-8,p[1]),gz=gridD(F,p[0],p[1]+8)-gridD(F,p[0],p[1]-8),l=Math.hypot(gx,gz);if(l>1){const s=(R-d)*.3/l;p[0]+=gx*s;p[1]+=gz*s}}
+    /* on a bridge and close to its ends in the middle of the lane */
+    for(const b of BRIDGES){const x=p[0]-b.ax,z=p[1]-b.az,t=x*b.dx+z*b.dz,u=x*b.dz-z*b.dx;if(t>-44&&t<b.len+44&&Math.abs(u)<b.hw+16){p[0]-=u*b.dz;p[1]+=u*b.dx}}}
+  /* points every few units with the distance travelled */
+  const q=[],add=(x,z)=>{const l=q[q.length-1];if(!l){q.push([x,z,0]);return}const d=Math.hypot(x-l[0],z-l[1]);if(d>5)q.push([x,z,l[2]+d])};
+  for(let i=0;i<(loop?n:n-1);i++){const a=at(i-1),b=at(i),c=at(i+1),e=at(i+2);for(let k=0;k<8;k++){const t=k/8,f=q=>.5*(2*b[q]+(c[q]-a[q])*t+(2*a[q]-5*b[q]+4*c[q]-e[q])*t*t+(3*b[q]-a[q]-3*c[q]+e[q])*t*t*t);add(f(0),f(1))}}
+  const l=at(loop?0:n-1);q.push([l[0],l[1],q[q.length-1][2]+Math.hypot(l[0]-q[q.length-1][0],l[1]-q[q.length-1][1])]);return q}
 function roadLines(){
-  const L=[];for(let c=0;c<4;c++){const p=curLayout.road.map(([x,y])=>{const [a,b]=cornerXY(c,x,y);return [a*T,b*T]}),q=[],e=p[p.length-1];if(Math.hypot(e[0]-WW/2,e[1]-WH/2)<3*T)p[p.length-1]=[WW/2,WH/2];
-    const add=(x,z)=>{const l=q[q.length-1];if(!l){q.push([x,z,0]);return}const d=Math.hypot(x-l[0],z-l[1]);if(d>5)q.push([x,z,l[2]+d])};add(...p[0]);
-    let s=p[0];for(let i=1;i<p.length-1;i++){const e=i===p.length-2?p[i+1]:[(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2];for(let k=0;k<=50;k++){const t=k/50;add((1-t)*(1-t)*s[0]+2*t*(1-t)*p[i][0]+t*t*e[0],(1-t)*(1-t)*s[1]+2*t*(1-t)*p[i][1]+t*t*e[1])}s=e}
-    if(p.length===2)for(let k=0;k<=100;k++)add(p[0][0]+(p[1][0]-p[0][0])*k/100,p[0][1]+(p[1][1]-p[0][1])*k/100);L.push(q)}
-  return L}
+  const n=MW*MH,W=MW*4,H=MH*4,N=W*H,big=1e12,bad=i=>ter[i]!==0&&ter[i]!==5,A=new Float64Array(N),B=new Float64Array(N),d=new Float32Array(N);
+  for(let o=0;o<N;o++){const c=bad(((o/W|0)>>2)*MW+((o%W)>>2));A[o]=c?big:0;B[o]=c?0:big}gDist(A,W,H);gDist(B,W,H);for(let o=0;o<N;o++)d[o]=(A[o]>0?.5-Math.sqrt(A[o]):Math.sqrt(B[o])-.5)*8;
+  const F={d,W,H},X=i=>(i%MW+.5)*T,Z=i=>((i/MW|0)+.5)*T,room=new Float32Array(n);for(let i=0;i<n;i++)room[i]=bad(i)?-1:gridD(F,X(i),Z(i));
+  const open=(i,g)=>room[i]<0?Infinity:1+Math.max(0,60-room[i])*.045+(cry[i]>0?1.2:0)+g,used=new Float32Array(n);
+  /* the middle, or what lies in the way there */
+  const mid=(MH>>1)*MW+(MW>>1);let hub=-1,far=null;for(let r=0;r<3&&hub<0;r++)for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){const i=mid+b*MW+a;if(room[i]>36&&(hub<0||Math.hypot(a,b)<Math.hypot(hub%MW-(MW>>1),(hub/MW|0)-(MH>>1))))hub=i}
+  if(hub<0){const S=[mid],m=new Uint8Array(n);m[mid]=1;for(let i=0;i<S.length;i++)for(const e of [1,-1,MW,-MW]){const u=S[i]+e;if(u>=0&&u<n&&!m[u]&&bad(u)){m[u]=1;S.push(u)}}far=new Float64Array(n);for(let i=0;i<n;i++)far[i]=m[i]?0:big;gDist(far,MW,MH);for(let i=0;i<n;i++)far[i]=Math.sqrt(far[i])}
+  const R=[],mids=hub>=0&&Math.hypot(hub%MW+.5-MW/2,(hub/MW|0)+.5-MH/2)<1.5,pts=L=>L.map(i=>mids&&i===hub?[WW/2,WH/2]:[X(i),Z(i)]);
+  for(let c=0;c<4;c++){const p=curLayout.road.map(([x,y])=>cornerXY(c,x,y)),e=p[p.length-1],G=new Float64Array(n).fill(big);
+    for(let i=1;i<p.length;i++)for(let t=0;t<=1;t+=.01)G[ti((p[i-1][0]+(p[i][0]-p[i-1][0])*t)*T,(p[i-1][1]+(p[i][1]-p[i-1][1])*t)*T)]=0;gDist(G,MW,MH);
+    const end=Math.hypot(e[0]-MW/2,e[1]-MH/2)<6?hub:ti(e[0]*T,e[1]*T),L=roadWay(ti(p[0][0]*T,p[0][1]*T),i=>end>=0?i===end:far[i]>=2&&far[i]<3,i=>open(i,Math.sqrt(G[i])*.09+used[i]));if(!L)continue;
+    for(const i of L)if(ter[i]===5)for(let a=-2;a<3;a++)for(const u of [i+a,i+a*MW])if(ter[u]===5)used[u]=1.6;
+    /* it ends where it meets a road that is there already; two that meet at their ends become one */
+    let hit=null;for(let a=4;a<L.length&&!hit;a++)for(const r of R){const b=r.L.findIndex(u=>Math.abs(u%MW-L[a]%MW)<2&&Math.abs((u/MW|0)-(L[a]/MW|0))<2);if(b>=0){hit=[a,r,b];break}}
+    const ring=end<0;if(hit&&ring&&hit[0]>L.length-5)hit=null;if(!hit){R.push({L,ring});continue}
+    const [a,r,b]=hit;if(!ring&&!r.to&&!r.one&&b>=r.L.length-4){r.L=r.L.slice(0,b+1).concat(L.slice(0,a+1).reverse());r.one=true}else R.push({L:L.slice(0,a+1),to:r})}
+  const out=[],meet=(P,line)=>{const q=P[P.length-1],m=line.reduce((a,b)=>Math.hypot(b[0]-q[0],b[1]-q[1])<Math.hypot(a[0]-q[0],a[1]-q[1])?b:a);P.push([m[0],m[1]]);return P};let circle=null;
+  const E=R.filter(r=>r.ring);if(E.length>2){const q=r=>r.L[r.L.length-1],ang=r=>Math.atan2(Z(q(r))-WH/2,X(q(r))-WW/2),O=E.slice().sort((a,b)=>ang(a)-ang(b)),L=[];let ok=true;
+    O.forEach((r,k)=>{const g=q(O[(k+1)%O.length]),w=roadWay(q(r),i=>i===g,i=>open(i,Math.abs(far[i]-2.4)*.8));if(w)L.push(...pts(w).slice(0,-1));else ok=false});if(ok)out.push(circle=roadSmooth(L,F,true))}
+  for(const r of R){const P=pts(r.L);r.line=roadSmooth(r.to?meet(P,r.to.line):r.ring&&circle?meet(P,circle):P,F);out.push(r.line)}return out}
 function renderTerrain(){
   const M=curMap,K=4,W=MW*K,H=MH*K,N=W*H,S1=new Uint8Array(N*4),S2=new Uint8Array(N*4),RD=new Uint8Array(N*4),sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
   chasmInit();mesaInit();PLAZAS=[];for(const [bx,by] of BASES){const dx=bx<MW/2?1:-1,dy=by<MH/2?1:-1,cx=(bx+.5+dx*.6)*T,cy=(by+.5+dy*-.4)*T;PLAZAS.push([cx/T-5.6,cy/T-5,cx/T+5.6,cy/T+5])}
@@ -92,13 +130,13 @@ function renderTerrain(){
       for(let y=Math.max(0,((Math.min(az,bz)-rr)/q)|0);y<Math.min(H,(Math.max(az,bz)+rr)/q);y++)for(let x=Math.max(0,((Math.min(ax,bx)-rr)/q)|0);x<Math.min(W,(Math.max(ax,bx)+rr)/q);x++){
         const X=(x+.5)*q-ax,Z=(y+.5)*q-az,t=Math.max(0,Math.min(l,X*ex+Z*ez)),dd=Math.hypot(X-ex*t,Z-ez*t),o=y*W+x;if(dd<d[o]){d[o]=dd;u[o]=(X*ez-Z*ex)<0?-dd:dd;v[o]=s0+t}}}
     for(let o=0;o<N;o++)if(d[o]<D1[o]){D2[o]=D1[o];D1[o]=d[o];Us[o]=u[o];Vs[o]=v[o]}else if(d[o]<D2[o])D2[o]=d[o]});
-  /* a road that meets a table mountain gets lost in the sand before its foot */
-  if(MESA)for(let o=0;o<N;o++){const f=sm(-84,-26,MESA.d[o])*150;D1[o]+=f;D2[o]+=f}
-  const by=v=>Math.max(0,Math.min(255,Math.round(v*255)));
+  /* no road under the foot of a table mountain */
+  if(MESA)for(let o=0;o<N;o++){const f=sm(-44,-22,MESA.d[o])*150;D1[o]+=f;D2[o]+=f}
+  const by=v=>Math.max(0,Math.min(255,Math.round(v*255))),dirt=M.dry||M.ice;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const o=y*W+x,i=o*4,X=(x+.5)*q,Z=(y+.5)*q,n=NZN(X/430,Z/430),n2=NZN(Z/170+.3,X/170);
     let bd=1e9;for(const [bx,bz] of BASES)bd=Math.min(bd,Math.hypot(X/T-bx,Z/T-bz));let pl=0;for(const p of PLAZAS)pl=Math.max(pl,sm(6,-20,gRound(X,Z,p,34)));
     const up=MESA?sm(-12,0,MESA.d[o]):0,ds=D1[o],di=Math.max(sm(13,5,bd+(n-.5)*9)*.86,sm(64,26,ds+(n2-.5)*38)*.7,Math.min(1,cr[o]*1.9)*.85,Math.min(1,ru[o]*2.2)*.8);
-    S1[i]=by(di);S1[i+1]=by(Math.min(1,rk[o]*1.75)*(.62+n2*.6)*(1-up*.62));S1[i+2]=by(sm(.06,.52,wt[o]));S1[i+3]=by(sm(.05,.6,fo[o]));
+    S1[i]=by(dirt?Math.max(di,sm(66,26,D2[o])):di);S1[i+1]=by(Math.min(1,rk[o]*1.75)*(.62+n2*.6)*(1-up*.62));S1[i+2]=by(sm(.06,.52,wt[o]));S1[i+3]=by(sm(.05,.6,fo[o]));
     S2[i]=by(Math.min(1,cr[o]*1.4));S2[i+1]=by(pl);S2[i+2]=by(Math.min(1,oc[o]*1.25)*(1-up));S2[i+3]=by(sm(58,36,D2[o]));
     const a=Vs[o]/G_TILE*Math.PI*2;RD[i]=Math.max(0,Math.min(255,Math.round(128+Us[o]*2)));RD[i+1]=by(Math.cos(a)*.5+.5);RD[i+2]=by(Math.sin(a)*.5+.5);RD[i+3]=Math.max(0,Math.min(255,Math.round(ds*2)))}
   const tex=(d,w,h,f)=>{const t=new THREE.DataTexture(d,w,h,f||THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t};
@@ -109,7 +147,7 @@ function renderTerrain(){
 function hillWall(h,a){const c=Math.cos(a),s=Math.sin(a);for(const q of [.15,.5,-.2]){const t=ter[Math.max(0,Math.min(MH-1,Math.floor(h[1]+s*(h[2]+q))))*MW+Math.max(0,Math.min(MW-1,Math.floor(h[0]+c*(h[2]+q))))];if(t===6||t===1)return true}return false}
 /* the ground as drawn: a plateau ends in a sheer drop at its cliffs, where the simulation has a slope that nobody can enter */
 function cG(x,z){for(const h of HILLS){const dx=x-h[0]*T,dz=z-h[1]*T,d=Math.hypot(dx,dz),R=(h[2]+.22)*T;if(d>R-20&&d<R+14&&hillWall(h,Math.atan2(dz,dx))){const q=(d<R?R-20:R+14)/d;return hAt(h[0]*T+dx*q,h[1]*T+dz*q)}}
-  if(CHW){const w=chasmW(x,z);if(w>.45){const [gx,gz]=chasmG(x,z),d=(w-.45)*64+2,y=hAt(x-gx*d,z-gz*d);return y-(y+CH_D)*Math.pow(Math.min(1,(w-.45)/.25),.7)}}return hAt(x,z)}
+  return hAt(x,z)}
 /* the same with the table mountains on it */
 function cH(x,z){if(MESA){const d=mesaD(x,z);if(d>0)return mesaTop(x,z,d)}return cG(x,z)}
 /* Table mountains: rock areas at least 4 x 4 tiles large rise as one block with steep walls and a flat top, the largest in two steps;
@@ -140,16 +178,22 @@ function mesaInit(){
   const M=MW+1;let up=new Float32Array(M*(MH+1)).fill(-60);MESA={d,b,core,W,H,up};
   for(let j=1;j<MH;j++)for(let i=1;i<MW;i++){const q=mesaD(i*T,j*T);if(q>0)up[j*M+i]=mesaTop(i*T,j*T,q)}
   for(let k=0;k<2;k++){const o=up.slice();for(let j=1;j<MH;j++)for(let i=1;i<MW;i++){let s=0;for(let a=-1;a<2;a++)for(let e=-1;e<2;e++)s+=up[(j+a)*M+i+e];o[j*M+i]=s/9}up=o}MESA.up=up}
-function mesaD(x,z){const W=MESA.W,H=MESA.H,fx=Math.max(0,Math.min(W-1.001,x/8-.5)),fz=Math.max(0,Math.min(H-1.001,z/8-.5)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,o=j*W+i,D=MESA.d;return (D[o]*(1-a)+D[o+1]*a)*(1-b)+(D[o+W]*(1-a)+D[o+W+1]*a)*b}
+/* value of such a grid at a point */
+function gridD(F,x,z){const W=F.W,H=F.H,fx=Math.max(0,Math.min(W-1.001,x/8-.5)),fz=Math.max(0,Math.min(H-1.001,z/8-.5)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,o=j*W+i,D=F.d;return (D[o]*(1-a)+D[o+1]*a)*(1-b)+(D[o+W]*(1-a)+D[o+W+1]*a)*b}
+const mesaD=(x,z)=>gridD(MESA,x,z),chasmD=(x,z)=>gridD(CHW,x,z);
 function mesaTop(x,z,d){return MESA.b[ti(x,z)]+MS_H+(NZN(x/250+.2,z/250)-.5)*9+(d>MS_2?MS_H2:0)}
 function mesaUp(x,z){const fx=Math.max(0,Math.min(MW-.001,x/T)),fz=Math.max(0,Math.min(MH-.001,z/T)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,M=MW+1,o=j*M+i,U=MESA.up;return (U[o]*(1-a)+U[o+1]*a)*(1-b)+(U[o+M]*(1-a)+U[o+M+1]*a)*b}
-/* the ground as the player sees it: table mountains, or what units stand on */
-const gV=(x,z)=>{if(MESA){const d=mesaD(x,z);if(d>0)return mesaTop(x,z,d)}return gH(x,z)};
-/* a chasm (maps with chasm:true): share of chasm tiles around every tile corner, the direction it lies in, and its depth as drawn */
+/* the ground as the player sees it: table mountains, the bottom of a chasm, or what units stand on */
+const gV=(x,z)=>{if(MESA){const d=mesaD(x,z);if(d>0)return mesaTop(x,z,d)}if(CHW&&chasmD(x,z)<-4&&deckAt(x,z)<-1e8)return -CH_D;return gH(x,z)};
+/* a chasm (maps with chasm:true): how far a point lies from its edge, positive on the land, and its depth as drawn */
 let CHW=null;const CH_D=86;
-function chasmInit(){CHW=null;if(!curMap.chasm)return;CHW=new Float32Array((MW+1)*(MH+1));for(let j=0;j<=MH;j++)for(let i=0;i<=MW;i++){let w=0;for(const [a,b] of [[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const t=ter[Math.max(0,Math.min(MH-1,b))*MW+Math.max(0,Math.min(MW-1,a))];if(t===2||t===5)w+=.25}CHW[j*(MW+1)+i]=w}}
-function chasmW(x,z){const fx=Math.max(0,Math.min(MW-.001,x/T)),fz=Math.max(0,Math.min(MH-.001,z/T)),i=fx|0,j=fz|0,a=fx-i,b=fz-j,W=MW+1,q=(p,r)=>CHW[(j+r)*W+i+p];return (q(0,0)*(1-a)+q(1,0)*a)*(1-b)+(q(0,1)*(1-a)+q(1,1)*a)*b}
-function chasmG(x,z){const gx=chasmW(x+14,z)-chasmW(x-14,z),gz=chasmW(x,z+14)-chasmW(x,z-14),l=Math.hypot(gx,gz)||1;return [gx/l,gz/l,l]}
+function chasmInit(){
+  CHW=null;if(!curMap.chasm)return;const W=MW*4,H=MH*4,N=W*H,A=new Float64Array(N),B=new Float64Array(N),d=new Float32Array(N),r=3;
+  for(let o=0;o<N;o++){const t=ter[((o/W|0)>>2)*MW+((o%W)>>2)],c=t===2||t===5;A[o]=c?1e12:0;B[o]=c?0:1e12}gDist(A,W,H);gDist(B,W,H);
+  for(let o=0;o<N;o++)d[o]=Math.max(-90,Math.min(90,(A[o]>0?.5-Math.sqrt(A[o]):Math.sqrt(B[o])-.5)*8));
+  /* averaged, so that the steps of the tiles become a line */
+  const e=new Float32Array(N);for(let k=0;k<2;k++){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let i=-r;i<=r;i++)s+=d[y*W+Math.max(0,Math.min(W-1,x+i))];e[y*W+x]=s/(2*r+1)}for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let i=-r;i<=r;i++)s+=e[Math.max(0,Math.min(H-1,y+i))*W+x];d[y*W+x]=s/(2*r+1)}}
+  for(let o=0;o<N;o++)d[o]+=5+(NZN((o%W)/14,(o/W|0)/14)-.5)*9;CHW={d,W,H}}
 /* height of the ground as drawn (the mesh is made of flat triangles between points 16 units apart) */
 function mH(x,z){x=Math.max(0,Math.min(WW-.01,x))/16;z=Math.max(0,Math.min(WH-.01,z))/16;const i=x|0,j=z|0,f=x-i,g=z-j,h=(a,b)=>cG((i+a)*16,(j+b)*16),b=h(0,1),d=h(1,0);if(f+g<=1){const a=h(0,0);return a+(d-a)*f+(b-a)*g}const c=h(1,1);return c+(b-c)*(1-f)+(d-c)*(1-g)}
 /* the noise texture, read on the main thread */
@@ -184,13 +228,13 @@ const G_MAIN=`
  vec2 su=(gp+(nC.rg-.5)*30.+(nB.rg-.5)*14.)/uCfSize;vec4 s1=texture2D(uGS1,su)*uGIn,s2=texture2D(uGS2,su)*uGIn;if(uGIn<.5)s1.g=smoothstep(150.,0.,od+(nB.g-.5)*160.)*.9;
  gC=vec3(.2);gB=vec3(0.);gE=vec3(0.);gH=.5;gR=.9;
  vec4 tb=texture2D(uGTb,(gp+(nC.rg-.5)*34.)/uCfSize)*uGIn;float tp=texture2D(uGTb,(gp+(nC.rg-.5)*15.+(nB.rg-.5)*9.)/uCfSize).g*uGIn;
- /* roads: strips of the road sheet, plain asphalt where two meet. Looked up first, because nothing under a road needs to be painted */
+ /* roads: strips of the road sheet, plain asphalt or bare earth where two meet, overgrown by crystal. Looked up first, because nothing under a road needs to be painted */
  float rW=0.;vec4 rC=vec4(0.);vec2 rN=vec2(0.);
  {vec4 rd=texture2D(uGRd,gp/uCfSize)*uGIn+vec4(0.,0.,0.,1.-uGIn);float ad=rd.a*127.5;if(ad<40.){float ru=(rd.r*255.-128.)*.5,wob=(nC.r-.5)*9.+(nB.g-.5)*6.,w=smoothstep(31.,mix(15.,24.,uGPv),ad+wob)*smoothstep(-2.6,-.9,vCfW.y);
    if(w>.01){float an=atan(rd.b*2.-1.,rd.g*2.-1.)/6.2831853;vec2 v=vec2((clamp(ru,-31.2,31.2)+mix(96.,32.,uGPv))/192.,an);float dx=dFdx(ru)/192.,dy=dFdy(ru)/192.;vec2 gX=vec2(dx,sqrt(max(0.,dot(gx,gx)-dx*dx))),gY=vec2(dy,sqrt(max(0.,dot(gy,gy)-dy*dy)));gX=clamp(gX,-.06,.06);gY=clamp(gY,-.06,.06);
     float jx=smoothstep(.25,.7,s2.a);vec4 c=textureGrad(uGC,vec3(v,uGL[9]),gX,gY);vec2 n=textureGrad(uGN,vec3(v,uGL[9]),gX,gY).rg*2.-1.;
     if(jx>.01&&uGPv>.5){float j=jx*smoothstep(23.6,22.,ad+wob*.35);vec4 e=textureGrad(uGC,vec3(gu,uGL[10]),gx,gy);vec2 m=textureGrad(uGN,vec3(gu,uGL[10]),gx,gy).rg*2.-1.;c=mix(c,e,j);n=mix(n,m,j);}else if(uGPv<.5)w*=1.-jx*.5;
-    w*=smoothstep(.03,.30,c.a)*(1.-smoothstep(.35,.75,s2.g+(nC.g-.5)*.3));rW=w;rC=c;rN=n;}}}
+    w*=smoothstep(.03,.30,c.a)*(1.-smoothstep(.35,.75,s2.g+(nC.g-.5)*.3))*(1.-.92*smoothstep(.22,.62,tb.r*(.62+nC.g*.8)));rW=w;rC=c;rN=n;}}}
  float sW=clamp(max(s2.g*1.5-(1.-nC.g)*.55*(1.-s2.g),smoothstep(.22,.72,tp)),0.,1.);
  if(max(sW,rW)<.999){
  /* open country: two grounds and bare earth, in patches set by slow noise */

@@ -84,14 +84,14 @@ function artBridges(){
     if(b.quay)qy.push({m:mt([b.bx,QUAY[3],b.bz],yaw+Math.PI,0,1,1,1)})}
   artScatter('p_quay',qy);return artParts('p_bridge',by)}
 /* ---- loading ---- */
-const scnKeys=M=>['m_rocks','m_cliffs','m_mesa',...SCN_RUIN.map(a=>a[0]),...SCN_SMALL,...SCN_WRECK.map(a=>a[0]),...(GFX==='low'?[]:SCN_CITY.map(a=>a[0])),M.dry||M.ice?'p_pole':'p_lamp','p_bridge',...(M.key==='lake'?['p_quay']:[])].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
+const scnKeys=M=>['m_rocks','m_mesa',...SCN_RUIN.map(a=>a[0]),...SCN_SMALL,...SCN_WRECK.map(a=>a[0]),...(GFX==='low'?[]:SCN_CITY.map(a=>a[0])),M.dry||M.ice?'p_pole':'p_lamp','p_bridge',...(M.key==='lake'?['p_quay']:[])].filter(k=>ART_SET.has(k)),scnPlants=M=>[...scnMap(M).t.map(a=>'t_'+a[0]),'t_grass'];
 const scnReady=M=>{M=M||curMap;return (DCL.c||DCL.bad)&&scnKeys(M).every(k=>ART.m[k]||ART.failed[k])&&scnPlants(M).every(k=>PLANT.m[k])};
 let scnMiss=false;
 function scnNeed(M){return Promise.all([...scnKeys(M).map(k=>artLoad(k)),...scnPlants(M).map(plantLoad),decalLoad()]).then(()=>{if(scnMiss&&world&&curMap===M)build3D()})}
 /* ---- rocks and cliffs ---- */
-/* closed lines at distance lv inside the edge of the table mountains; the mountain lies on the right-hand side */
-function mesaEdge(lv){
-  const {d,W,H}=MESA,next=new Map(),E=[[],[[0,3]],[[1,0]],[[1,3]],[[2,1]],[[0,3],[2,1]],[[2,0]],[[2,3]],[[3,2]],[[0,2]],[[1,0],[3,2]],[[1,2]],[[3,1]],[[0,1]],[[3,0]],[]];
+/* closed lines at distance lv inside the edge of the table mountains or of a chasm (F); the high ground lies on the right-hand side */
+function edgeLines(F,lv){
+  const {d,W,H}=F,next=new Map(),E=[[],[[0,3]],[[1,0]],[[1,3]],[[2,1]],[[0,3],[2,1]],[[2,0]],[[2,3]],[[3,2]],[[0,2]],[[1,0],[3,2]],[[1,2]],[[3,1]],[[0,1]],[[3,0]],[]];
   const key=(i,j,e)=>e===0?(j*W+i)*2:e===2?((j+1)*W+i)*2:e===3?(j*W+i)*2+1:(j*W+i+1)*2+1;
   for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const o=j*W+i,m=(d[o]>lv?1:0)|(d[o+1]>lv?2:0)|(d[o+W+1]>lv?4:0)|(d[o+W]>lv?8:0);if(m&&m<15)for(const [a,b] of E[m])next.set(key(i,j,a),key(i,j,b))}
   const at=k=>{const o=k>>1,i=o%W,j=o/W|0,v=k&1,p=o+(v?W:1),t=(lv-d[o])/(d[p]-d[o]);return [(i+.5+(v?0:t))*8,(j+.5+(v?t:0))*8]},out=[];
@@ -104,16 +104,16 @@ function wallLine(P,put){
   let a=at(0);for(let k=0;k<N;k++){const m=at((k+.5)/N*C[n]),b=k===N-1?P[0]:at((k+1)/N*C[n]),dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;put((a[0]+b[0])*.2+m[0]*.6,(a[1]+b[1])*.2+m[1]*.6,dz/l,-dx/l,l);a=b}}
 function buildRocks(){
   const M=curMap,k=groundSet(M)[G_SLOT.indexOf('k')].t;SCU.uStone.value.set(k[0]*1.14,k[1]*1.14,k[2]*1.14);srSeed(7001+MW*31+M.key.length*977);
-  if(!ART.m.m_rocks||!ART.m.m_cliffs)return;
-  const R={},C={},W={},add=(B,n,m,a,b)=>{(B[n]||(B[n]=[])).push({m,col:scTone(a||.86,b||1.12)})},isR=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&ter[y*MW+x]===1,edge=(x,y)=>x<1||y<1||x>=MW-1||y>=MH-1;
+  if(!ART.m.m_rocks||!ART.m.m_mesa)return;
+  const R={},W={},WALL=['t1','t2','t3'],add=(B,n,m,a,b)=>{(B[n]||(B[n]=[])).push({m,col:scTone(a||.86,b||1.12)})},isR=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&ter[y*MW+x]===1,edge=(x,y)=>x<1||y<1||x>=MW-1||y>=MH-1;
   /* rock tiles: the largest formation that fits, then smaller ones */
   const used=new Uint8Array(MW*MH),T0=[];for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(ter[y*MW+x]===1)T0.push([x,y]);for(let i=T0.length-1;i>0;i--){const j=(sr()*(i+1))|0,t=T0[i];T0[i]=T0[j];T0[j]=t}
   /* large areas are table mountains (ground.js): walls along their edge, a few boulders on top and at the foot */
   if(MESA){for(let i=0;i<used.length;i++)if(MESA.core[i])used[i]=1;
-    for(const lv of [0,MS_2])for(const P of mesaEdge(lv))wallLine(P,(x,z,nx,nz,l)=>{
+    for(const lv of [0,MS_2])for(const P of edgeLines(MESA,lv))wallLine(P,(x,z,nx,nz,l)=>{
       const top=mesaTop(x-nx*7,z-nz*7,lv+7),bot=lv?mesaTop(x+nx*12,z+nz*12,lv-12)-1:Math.min(hAt(x+nx*17-nz*l*.35,z+nz*17+nx*l*.35),hAt(x+nx*17+nz*l*.35,z+nz*17-nx*l*.35),hAt(x+nx*17,z+nz*17))-1,hh=top-bot;if(hh<4)return;
       /* of the upper step only the band above the ledge shows, the rest is below the ground */
-      if(ART.m.m_mesa)add(W,srPick(['t1','t2','t3']),scAt(x,lv?top-48:bot,z,-Math.atan2(nz,nx)+(sr()-.5)*.06,.96+sr()*.14,lv?1:hh/48,Math.max(.42,Math.min(1.2,(l+17)/66))),.92,1.08);
+      add(W,srPick(WALL),scAt(x,lv?top-48:bot,z,-Math.atan2(nz,nx)+(sr()-.5)*.06,.96+sr()*.14,lv?1:hh/48,Math.max(.42,Math.min(1.2,(l+17)/66))),.92,1.08);
       if(sr()<.34){const s=.42+sr()*.42,o=(lv?12:17)+sr()*7,a=(sr()-.5)*l;add(R,srPick(['r1','r2','r3']),scAt(x+nx*o-nz*a,bot-1,z+nz*o+nx*a,sr()*6.283,s))}});
     for(let i=0;i<used.length;i++)if(MESA.core[i]&&sr()<.34){const x=(i%MW+sr())*T,z=((i/MW|0)+sr())*T,d=mesaD(x,z);if(d<16||Math.abs(d-MS_2)<24)continue;const s=.28+sr()*sr()*.55;add(R,srPick(['r1','r2','r3']),scAt(x,mesaTop(x,z,d)-2*s,z,sr()*6.283,s,s*(.7+sr()*.5)))}}
   const fits=(x,y,n)=>{for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(!isR(x+i,y+j)||edge(x+i,y+j)||used[(y+j)*MW+x+i])return false;return true},take=(x,y,n)=>{for(let j=0;j<n;j++)for(let i=0;i<n;i++)used[(y+j)*MW+x+i]=1};
@@ -125,15 +125,15 @@ function buildRocks(){
   for(const L of HILLS){const [cx,cy,r]=L,R0=(r+.22)*T,n=Math.max(5,Math.round(6.2832*R0/48)),a0=sr()*6.28,wall=a=>hillWall(L,a);
     for(let i=0;i<n;i++){let a=a0+i/n*6.2832,w=1;const h=26/R0,l=wall(a-h),q=wall(a+h);if(!wall(a)&&!(l&&q))continue;if(!l&&!q)w=.5;else if(!l){a+=h*.42;w=.66}else if(!q){a-=h*.42;w=.66}
       const c=Math.cos(a),s=Math.sin(a),top=hAt(cx*T+c*(R0-20),cy*T+s*(R0-20)),bot=hAt(cx*T+c*(R0+14),cy*T+s*(R0+14)),hh=top-bot;if(hh<4)continue;
-      const lo=hh<21,u=(sr()-.5)*2;add(C,srPick(lo?['l1','l2']:['h1','h2','h3']),scAt(cx*T+c*(R0+u),bot,cy*T+s*(R0+u),-a+(sr()-.5)*.07,.96+sr()*.12,hh/(lo?17:30),w*(.99+sr()*.08)),.92,1.08)}}
-  /* a chasm: the same walls, stretched, hang from its edge into the dark */
-  if(CHW){const seen=[];for(let j=2;j<MH*4-2;j++)for(let i=2;i<MW*4-2;i++){const x=(i+sr())*8,z=(j+sr())*8,w=chasmW(x,z);if(w<.42||w>.49||seen.some(q=>Math.abs(q[0]-x)<36&&Math.hypot(q[0]-x,q[1]-z)<36))continue;const [gx,gz,l]=chasmG(x,z);if(l<.12)continue;seen.push([x,z]);
-    const y=hAt(x,z)-(BRIDGES.length&&deckAt(x,z)>-1e8?4:-.4),D=y+CH_D-6;add(C,srPick(['h1','h2','h3']),scAt(x,y-D,z,-Math.atan2(gz,gx)+(sr()-.5)*.16,1.05+sr()*.2,D/30,.92+sr()*.16),.92,1.08)}}
+      const u=(sr()-.5)*2,k=Math.max(1,hh/46);add(W,srPick(WALL),scAt(cx*T+c*(R0+u),top-48*k,cy*T+s*(R0+u),-a+(sr()-.5)*.07,.96+sr()*.12,k,w*(.99+sr()*.08)),.92,1.08)}}
+  /* a chasm: two rows of the same walls lead down from its edge into the dark */
+  if(CHW)for(const P of edgeLines(CHW,0))wallLine(P,(x,z,nx,nz,l)=>{const y=hAt(x-nx*3,z-nz*3)+(BRIDGES.length&&deckAt(x,z)>-1e8?-4:.3),a=-Math.atan2(nz,nx);
+    for(const [o,h] of [[0,48],[17,95]])add(W,srPick(WALL),scAt(x+nx*o,y-h,z+nz*o,a+(sr()-.5)*.08,1+sr()*.12,1,Math.max(.42,Math.min(1.2,(l+17)/66))),.92,1.08)});
   /* tiles of a cliff ring that lie away from the plateau edge still need something in the way */
   for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(ter[y*MW+x]===6&&!HILLS.some(h=>Math.abs(Math.hypot(x+.5-h[0],y+.5-h[1])-h[2]-.2)<1)){const X=(x+.5)*T,Z=(y+.5)*T;add(R,srPick(['r1','r2','r3']),scAt(X,lowG(X,Z,10)-1.5,Z,sr()*6.28,1.05))}
   /* boulders in the country beyond */
   for(let i=0;i<170;i++){const x=-760+sr()*(WW+1520),z=-760+sr()*(WH+1520),d=outDist(x,z);if(d<40||d>760||sr()>Math.exp(-d/420)+.15)continue;const n=sr()<.35?['m1','m2']:['b1','b2','r1','r2','r3'],s=1+sr()*(.4+d/600);add(R,srPick(n),scAt(x,outH(x,z)-3*s,z,sr()*6.28,s,s*(.8+sr()*.5)))}
-  stonePut('m_rocks',R,{cast:true});stonePut('m_cliffs',C,{cast:true});stonePut('m_mesa',W,{cast:true})}
+  stonePut('m_rocks',R,{cast:true});stonePut('m_mesa',W,{cast:true})}
 /* ---- trees ---- */
 function treeAt(by,x,y,z,s){const S=scnMap(curMap).t,k='t_'+srWeigh(S),v='v'+(1+((sr()*3)|0)),c=scTone(.84,1.14);plantAdd(by,k,v,{m:scAt(x,y,z,sr()*6.283,s,s*(.92+sr()*.2)),col:c})}
 function buildTrees(){
