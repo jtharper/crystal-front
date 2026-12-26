@@ -177,7 +177,7 @@ function olRender(){
   $('#olRows').addEventListener('change',e=>{const f=e.target.dataset.f,v=+e.target.value;
     if(f==='fac'){pickFac=v;try{localStorage.setItem('cf-fac',v)}catch(er){}artNeed(v)}
     if(f==='col'){pickCol=v;try{localStorage.setItem('cf-col',v)}catch(er){}}
-    sfx('click');olMeChanged();if(state==='menu')menuRefresh()});
+    sfx('click');olMeChanged();if(state==='menu')uiSkin(pickFac)});
   $('#olGo').addEventListener('click',()=>{sfx('click');netStart();if(typeof plRequest==='function')plRequest()});
   /* measure the player-to-player round trip while in the lobby (sets the command delay) */
   setInterval(()=>{if(NET.state==='lobby'&&NET.peer)netSend({t:'echo',ts:performance.now()})},2000);

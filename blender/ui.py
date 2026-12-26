@@ -6,6 +6,7 @@ One unit is two CSS pixels; pictures have four pixels per unit, enough for scree
   radar  bezel of the radar (142 square, hole 128)
   plate  general frame, stretched by its middle: edges 12
   btn, on  push button, dark and lit: edges 7
+  bar, barOn  wide button of the main menu, dark and lit: left end with the arrow 22, right end with slots 40, edges 7
   card   recessed slot for a building or unit: edges 8
   cam    backdrop of the pictures on the build cards"""
 import os, sys, math, random
@@ -170,6 +171,25 @@ def button(f, on):
     return a, W, H
 
 
+def bar(f, on):
+    a = art(f, 'barOn' if on else 'bar'); s = ST[f]; W, H = 168., 28.; c = (2.6, 8., 2.6, 2.6) if f != 'h' else (5., 9., 5., 5.); slab(a, cut(.4, W - .4, -H + .4, -.4, c), 0, 1.4, 'dark', .3)
+    if on: ring(a, cut(.9, W - .9, -H + .9, -.9, c), cut(2.1, W - 2.1, -H + 2.1, -2.1, tuple(q * .85 for q in c)), .8, 1.5, s['glow'])
+    k = tuple(q * .82 for q in c); lit = s['lit'] if on else s['plate']; end = [(2.2, -2.2 - k[3]), (2.2, -H + 2.2 + k[0]), (2.2 + k[0], -H + 2.2), (15.4, -H + 2.2), (20.4, -2.2), (2.2 + k[3], -2.2)]; mid = [(17., -H + 2.2), (W - 2.2 - k[1], -H + 2.2), (W - 2.2, -H + 2.2 + k[1]), (W - 2.2, -2.2 - k[2]), (W - 2.2 - k[2], -2.2), (22., -2.2)]
+    def inner(P, d):
+        """the outline moved inwards by d"""
+        o = []; n = len(P)
+        for i in range(n):
+            (x0, y0), (x1, y1), (x2, y2) = P[i - 1], P[i], P[(i + 1) % n]; a1, a2 = math.atan2(y1 - y0, x1 - x0) + math.pi / 2, math.atan2(y2 - y1, x2 - x1) + math.pi / 2; q = d / max(.3, math.cos((a2 - a1 + math.pi) % (2 * math.pi) / 2 - math.pi / 2)); m = (math.cos(a1) + math.cos(a2), math.sin(a1) + math.sin(a2)); l = math.hypot(*m) or 1.; o.append((x1 + m[0] / l * q, y1 + m[1] / l * q))
+        return o
+    a.frus(end, inner(end, 1.5), 1, 3.8, s['trim'] if not on else lit, ch=.35); a.frus(mid, inner(mid, 1.5), 1, 3.6, lit, ch=.35); dk = 'dark' if f != 's' else 'gun'
+    for i in range(4): x = W - 34. + i * 5.4; a.prism([(x, -H + 7.4), (x + 2.4, -H + 7.4), (x + 6.6, -7.4), (x + 4.2, -7.4)], .22, (0, 0, 3.6), ax='z', mat=dk)          # slanting slots at the right end
+    a.prism([(24.6, -H + 5.2), (W - 42, -H + 5.2), (W - 41, -H + 4.6), (24.4, -H + 4.6)], .16, (0, 0, 3.6), ax='z', mat=dk)
+    if f == 'v': [bolt(a, x, y, z, .5) for x, y, z in ((5.6, -5.6, 3.8), (5.6, -H + 5.8, 3.8), (W - 6., -6., 3.6), (26., -5.6, 3.6))]
+    if f == 's': blade(a, W - 2.4, -5.2, 9., 2.2, 3.4, 1.7, 'gun', 90); blade(a, 4.4, -H + 4.6, 9., 2.2, 3.6, 1.7, 'gun', -90)
+    if f == 'h': horn(a, [(4.6, -H + 6, 1), (3.4, -H / 2, .9), (5.2, -5, .2)], 1.5, 'paint2', 2.6); horn(a, [(W - 5, -5, 1), (W - 3.6, -H / 2, .9), (W - 5.6, -H + 8.4, .2)], 1.5, 'paint2', 2.6)
+    return a, W, H
+
+
 def card(f):
     a = art(f, 'card'); s = ST[f]; W = 64.; c = 3. if f != 'h' else 5.; ring(a, cut(.4, W - .4, -W + .4, -.4, c), cut(2.6, W - 2.6, -W + 2.6, -2.6, c * .7), 0, 2.4, s['plate'] if f != 'h' else 'paint'); ring(a, cut(2.4, W - 2.4, -W + 2.4, -2.4, c * .72), cut(3.2, W - 3.2, -W + 3.2, -3.2, c * .6), 0, 1.2, 'steel' if f == 'v' else 'paint3')
     if f == 'v': [bolt(a, x, y, 2.3, .5) for x in (2.4, W - 2.4) for y in (-2.4, -W + 2.4)]
@@ -196,7 +216,7 @@ def cam(f):
     C *= (1 - .50 * np.clip(np.hypot((x - W / 2) / W * 1.7, (y - H * .46) / H * 1.7) - .45, 0, 1))[..., None]; C = np.stack([gaussian_filter(C[..., i], .7) for i in range(3)], -1); path = os.path.join(OUT, f + '_cam.webp'); Image.fromarray((np.clip(C, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=80, method=6); print(os.path.basename(path), (W, H), os.path.getsize(path) // 1024, 'KB', flush=True)
 
 
-PIECES = {'panel': panel, 'cap': cap, 'radar': radar, 'plate': plate, 'btn': lambda f: button(f, False), 'on': lambda f: button(f, True), 'card': card}
+PIECES = {'panel': panel, 'cap': cap, 'radar': radar, 'plate': plate, 'btn': lambda f: button(f, False), 'on': lambda f: button(f, True), 'bar': lambda f: bar(f, False), 'barOn': lambda f: bar(f, True), 'card': card}
 if __name__ == '__main__':
     av = sys.argv[1:]; F = [x for x in av if x in ('v', 's', 'h')] or ['v', 's', 'h']; N = [x for x in av if x in PIECES or x == 'cam'] or [*PIECES, 'cam']; os.makedirs(OUT, exist_ok=True)
     for f in F:

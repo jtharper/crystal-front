@@ -168,7 +168,7 @@ const fxCols={};const fxCol=c=>fxCols[c]||(fxCols[c]=new THREE.Color(c).toArray(
 /* direction a weapon points, from the unit that fired */
 function fxDir(f){const a=f.src.tang;return {x:Math.cos(a),y:0,z:Math.sin(a)}}
 const _fr=new THREE.Vector3(),_fu=new THREE.Vector3(),_ff=new THREE.Vector3(),fxIx=new Uint16Array(FX_MAX+200),fxKey=new Float32Array(FX_MAX+200);
-function fxSync(){for(const f of fxs)if(f.age>=0&&!f.shown){f.shown=1;if(FX_OWN[f.t]&&vis[ti(f.x,f.y)]===2)fxEvent(f)}fxStep(fdt);fxDraw()}
+function fxSync(){for(const f of fxs)if(f.age>=0&&!f.shown){f.shown=1;if(FX_OWN[f.t]&&vis[ti(f.x,f.y)]===2)fxEvent(f)}smoulder();fxStep(fdt);fxDraw()}
 const FX_OWN={boom:1,smoke:1,dust:1,steam:1,puff:1,flash:1,trail:1,flame:1,glowp:1};
 /* shots in the air: smoke behind missiles at even distances, a bright line for tracers, shells and energy bolts. d: the way it flies */
 function fxShot(p,L,x,y,z,col,d){
@@ -208,7 +208,7 @@ function fxStep(dt){fxClock+=dt;
 function fxDraw(){
   if(!fxMesh)return;const e=camera.matrixWorld.elements;_fr.set(e[0],e[1],e[2]);_fu.set(e[4],e[5],e[6]);_ff.set(-e[8],-e[9],-e[10]);
   const P=fxA.aP.array,A=fxA.aA.array,C=fxA.aC.array,Q=fxA.aF.array,all=FXP.concat(fxNow),L=[];
-  for(const p of all){if(p.age<0)continue;const k=ti(Math.max(0,Math.min(WW-1,p.x)),Math.max(0,Math.min(WH-1,p.z)));if(vis[k]!==2)continue;L.push(p)}
+  for(const p of all){if(p.age<0)continue;const k=ti(Math.max(0,Math.min(WW-1,p.x)),Math.max(0,Math.min(WH-1,p.z)));if(vis[k]!==2&&!p.amb)continue;L.push(p)}
   let n=Math.min(L.length,FX_MAX);for(let i=0;i<n;i++){const p=L[i];fxKey[i]=p.x*_ff.x+p.y*_ff.y+p.z*_ff.z-(p.k<=FK.boom2?p.s1:p.k===FK.fire?16:p.k===FK.star?30:p.k===FK.hit||p.k>=FK.glow&&p.k!==FK.ring&&p.k!==FK.clod?6:0);fxIx[i]=i}
   fxIx.subarray(0,n).sort((a,b)=>fxKey[b]-fxKey[a]);
   for(let j=0;j<n;j++){const p=L[fxIx[j]],o=j*4,k=p.age/p.life,ez=1-(1-k)*(1-k);let rot=p.r,st=p.st,s=p.s0+(p.s1-p.s0)*ez,x=p.x,y=p.y,z=p.z;

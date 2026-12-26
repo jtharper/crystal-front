@@ -59,7 +59,7 @@ const ART_MAP=`
  if(uDmg>0.){vec4 n1=texture2D(uNz,vObj.xz/41.+vObj.yy/57.),n2=texture2D(uNz,vObj.zy/17.+vObj.xx/29.);
   float s=smoothstep(.95-uDmg*.75,1.05-uDmg*.5,n1.g*.6+n2.r*.5);aB=mix(aB,vec3(.045,.04,.036)*(.6+n2.g),s*.92);aRg=mix(aRg,.95,s);aMt*=1.-s*.8;}
  diffuseColor.rgb*=aB;`;
-function artCompile(U,sq){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
+function artCompile(U,sq,con){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U);
   sh.vertexShader='attribute float hgt;\nvarying vec3 vObj;\nvarying float vUp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vObj=vec3(position.x,hgt,position.z);vUp=normal.y;');
   sh.fragmentShader='varying vec3 vObj;\nvarying float vUp;\nuniform sampler2D tE;\nuniform vec3 uTeam,uGlow;\nuniform float uPow,uDmg,uSnow;\n'+sh.fragmentShader
     .replace('#include <map_fragment>',ART_MAP)
@@ -70,6 +70,8 @@ function artCompile(U,sq){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,U)
  /* inside crystal and slurry the light drifts slowly through clouds and veins */
  if(uCfQ>.5){float cy=smoothstep(.02,.08,aE.g-max(aE.r,aE.b)*1.3);if(cy>0.){float q=texture2D(uNz,vObj.xz/46.+vec2(uCfT*.006,uCfT*.004)+vObj.yy*.03).r,k=texture2D(uNz,vObj.xz/15.-q*.3+vObj.yy*.06).b;aE.rgb*=mix(1.,.30+1.1*smoothstep(.25,.8,q)+k*.9,cy);}}
  totalEmissiveRadiance+=(aE.rgb*1.35+uGlow*aE.a*1.55)*uPow*(.34+.76*aV*aV);`);
+  /* a building under construction (buildup.js) */
+  if(con)sh.fragmentShader=sh.fragmentShader.replace(' diffuseColor.rgb*=aB;',CON_MAP).replace('*uPow*(.34+.76*aV*aV);','*uPow*(.34+.76*aV*aV)+cnC*cnG;').replace('void main() {',CON_PARS+'void main() {');
   if(sq){sh.vertexShader=sqVS(sh.vertexShader,1);sh.fragmentShader='varying float vDk;\n'+sh.fragmentShader.replace('diffuseColor.rgb*=aB;','diffuseColor.rgb*=aB*(1.-vDk);')}}}
 /* one material per model, player colour and state. o.pow: lamps 0..1, o.dmg: soot 0..1, o.sq: soldiers of a squad (squad.js) */
 const artEnv=s=>.9*(typeof WXE==='number'?s<0?WXE*WXE:WXE:1);
@@ -149,15 +151,13 @@ function artReady(key){
     for(const [id,g] of memG){const m=memB.get(id);if(m&&m.type===type&&!g.userData.art){entGroup.remove(g);memG.delete(id)}}}
   clearTimeout(artSettleT);artSettleT=setTimeout(()=>{try{
     if(state==='play'&&typeof applyThumbs==='function')applyThumbs();
-    else if(state==='menu'&&menuBuilt&&typeof menuDrop==='function')menuDrop(()=>true);
     startCheck();thumbPrewarm()}catch(e){console.warn(e)}},300);
 }
 function artAsk(key){if(ART.asked[key]||!ART_SET.has(key))return;artLoad(key).then(A=>{if(A)artReady(key);else startCheck()})}
 /* models load per faction: neutral ones and the player's own at start, the others once a match needs them */
 function artNeed(st){const sf='_'+'vsh'[st];for(const k of ART_LIST)if(k.endsWith(sf))artAsk(k)}
-/* the start page waits for the neutral models and the player's own faction (or a few seconds at most), so it is built once,
-   with the real models */
-let menuBuilt=false,startCbs=[],thPreT=0;
+/* once the neutral models and the player's own faction are here (or after a few seconds at most) the build pictures are drawn */
+let startCbs=[],thPreT=0;
 const startOK=()=>{const sf='_'+'vsh'[typeof pickFac==='number'?pickFac:0];return ART_LIST.every(k=>!(k.endsWith(sf)||k.endsWith('_n'))||ART.m[k]||ART.failed[k])};
 function startCheck(){if(startCbs.length&&startOK()){const cbs=startCbs;startCbs=[];cbs.forEach(f=>f())}}
 function whenStartModels(fn,maxMs){let done=false;const go=()=>{if(done)return;done=true;fn()};startCbs.push(go);setTimeout(go,maxMs||6000);startCheck()}

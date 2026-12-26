@@ -47,8 +47,10 @@ function warmShaders(){
     for(const sd of sides){const sk=skinOf(sd.id);if(done.has(sd.fac))continue;done.add(sd.fac);
       for(const t in UDEF){if(UDEF[t].fac!=null&&UDEF[t].fac!==sd.fac)continue;try{g.add(fromTmpl('u:'+t+':'+sk,()=>buildUnit(t,sk)))}catch(e){}}
       for(const t in BDEF){if(BDEF[t].fac!=null&&BDEF[t].fac!==sd.fac)continue;try{g.add(fromTmpl('b:'+t+':'+sk,()=>buildBld(t,sk)))}catch(e){}}}
+    /* buildings under construction use a shader of their own (buildup.js) */
+    const cr={g:new THREE.Group(),domes:[]};{const k=artKey('power',skinOf(ME));if(k){cr.g.add(artBld('power',k,skinOf(ME)));cr.g.userData.art=k;conOn(cr,{side:ME,id:1});g.add(cr.g)}}
     g.position.set(cam.x,hAt(cam.x,cam.y),cam.y);world.add(g);g.updateMatrixWorld(true);
-    renderer.compile(scene,camera);world.remove(g);
+    renderer.compile(scene,camera);world.remove(g);conOff(cr);
   }catch(e){console.warn('shader warm-up skipped',e)}
   DIAG.warm=performance.now()-t0;
 }

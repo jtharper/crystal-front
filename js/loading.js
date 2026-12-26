@@ -23,7 +23,7 @@ function loadMatch(M,L,fn,o){
   LOADING.on=true;LOADING.t0=LOADING.moved=performance.now();LOADING.at=-1;clearTimeout(LOADING.hide);
   const me=o.online?NET.slot:0,name=k=>L.names&&L.names[k]?L.names[k]:k===me?LOBBY.name||'Commander':'Computer',c=k=>COLORS[L.cols[k]].col;
   E.style.setProperty('--acc',COLORS[L.cols[me]].ui?'#'+new THREE.Color(COLORS[L.cols[me]].ui).getHexString():c(me));
-  $('#ldName').textContent=M.name;$('#ldTag').textContent=M.tag+(W&&W[0]!=='clear'?' \u00b7 '+W[1]:'');$('#ldImg').src=$('#ldBack').src=mapImage(MAPS.indexOf(M));
+  $('#ldName').textContent=M.name;$('#ldTag').textContent=M.tag+(W&&W[0]!=='clear'?' \u00b7 '+W[1]:'');$('#ldImg').src=mapImage(MAPS.indexOf(M));if(!$('#ldBack').getAttribute('src'))$('#ldBack').src='tex/menu/key2.webp';
   $('#ldMarks').innerHTML=L.facs.map((f,k)=>{const b=B[L.corners[k]];return `<i style="left:${(b[0]+.5)/N*100}%;top:${(b[1]+.5)/N*100}%;--c:${c(k)}">${k+1}</i>`}).join('');
   $('#ldPl').innerHTML=L.facs.map((f,k)=>`<div class="ldRow" style="--c:${c(k)}"><img src="${emblemURL(f,L.cols[k])}" alt=""><div><b>${esc(name(k))}</b><span>${FACTIONS[f].name}${!o.online&&k!==me&&L.diffs?' \u00b7 '+L.diffs[k][0].toUpperCase()+L.diffs[k].slice(1):''}</span></div></div>`).join('');
   $('#ldTip').textContent=LOAD_TIPS[(vr()*LOAD_TIPS.length)|0];$('#ldBack2').hidden=!!o.online;$('#ldGo').hidden=true;

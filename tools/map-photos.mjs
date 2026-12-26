@@ -27,6 +27,7 @@ for (const [i, key] of maps.entries()) {
   await pg.evaluate(i => { pickMap = i; pickWx = 'clear'; __cf.start('normal', { seed: 0x51ed + i * 977, map: i, facs: [0, 1], cols: [0, 1], corners: [0, 1], ai: [false, false] }); __cf.reveal(); }, i);
   await pg.waitForFunction(() => groundReady() && scnReady(), null, { timeout: 60000 }); await pg.waitForTimeout(400);
   const url = await pg.evaluate(() => {
+    SMOULD.length = 0;                                              // no smoke over the ruins
     __cf.draw();                                                    // builds what appears on the first frame
     for (const [, r] of ents) if (r.e.side >= 0) r.g.visible = false; // no players yet
     for (const b of BATCH) {                                        // the scenery of the whole map, not only what the game camera sees

@@ -248,9 +248,9 @@ function bldRubble(r,d){
   d.parts=[];kids.forEach((o,i)=>{if(sz[i]>big*.6||vr()<.3)return;d.parts.push({o,r0x:o.rotation.x,r0z:o.rotation.z,y0:o.position.y,rx:(vr()<.5?-1:1)*(.25+vr()*.45),rz:(vr()-.5)*.6,dy:h*(.1+vr()*.25)})});
 }
 function startDeath(r){
-  const e=r.e;if(r.sq&&!e.silent&&r.g.visible)sqDeath(r);if(e.silent||r.sq){entGroup.remove(r.g);return}
+  const e=r.e;if(r.con&&!(e.sold&&r.g.visible))conOff(r);if(r.sq&&!e.silent&&r.g.visible)sqDeath(r);if(e.silent||r.sq){entGroup.remove(r.g);return}
   if(!r.g.visible){entGroup.remove(r.g);return}
-  if(e.sold){dying.push({g:r.g,e,t:0,k:'b',sold:true,y0:r.g.position.y});return}
+  if(e.sold){const p=r.con?r.con.U.uCon.value.x:1;if(r.con||conOn(r,e))r.dusty=0;dying.push({g:r.g,e,t:0,k:'b',sold:true,y0:r.g.position.y,r,p});return}
   {const dl=[];r.g.traverse(o=>{if(o.name==='dome')dl.push(o)});for(const o of dl)o.parent.remove(o)}
   const d={g:r.g,e,t:0,k:e.k,type:e.type,fall:vr()<.5?1:-1,tilt:(vr()-.5)*.35,tur:null,y0:r.g.position.y,x0:r.g.position.x,z0:r.g.position.z};
   if(e.k==='b'){bldRubble(r,d);groundBurn(e.x,e.y,Math.max(e.w,e.h)*T*.78,.9)}else r.g.traverse(o=>{if(!o.isMesh)return;const a=o.isSkinnedMesh&&o.material.userData.art;o.material=a?artMat(a.key,a.s,{pow:0,dmg:.4}):r.g.userData.art&&o.name!=='bin'?burnt(o.material):MT.char});
@@ -295,7 +295,8 @@ function updDying(dt){
         if(d.t>4)rm();
       }
     }else if(d.sold){
-      g.position.y=d.y0-d.t*d.t*9;g.scale.y=Math.max(.05,1-d.t*.35);if(d.t>2.6)rm();
+      if(d.r.con){const p=d.p-d.t/conDur(d.e)*1.7;conStep(d.r,d.e,p,true);if(p<=0){conOff(d.r);rm()}}
+      else{g.position.y=d.y0-d.t*d.t*9;g.scale.y=Math.max(.05,1-d.t*.35);if(d.t>2.6)rm()}
     }else{
       /* the building itself sags, leans and loses pieces, then stays as a burnt shell before sinking away */
       if(d.t<RUBBLE_T&&(d.chk=(d.chk||0)-dt)<=0){d.chk=.5;const o=d.e;if(blds.some(b=>!b.dead&&b!==o&&b.tx<o.tx+o.w&&b.tx+b.w>o.tx&&b.ty<o.ty+o.h&&b.ty+b.h>o.ty))d.t=RUBBLE_T}
@@ -380,21 +381,20 @@ function syncEntities(){
     if(!r){r=modelBld(e);const fy=footY(e);r.g.position.set(e.x,fy,e.y);r.g.rotation.y=-(e.rot||0)*Math.PI/2;ents.set(e.id,r);entGroup.add(r.g)}
     const v=e.side===ME||visNow(e);r.g.visible=v;if(!v)continue;if(!r.pad){r.pad=1;groundPad(e)}
     aoAdd(e.x,footY(e)+.5,e.y,e.w*T*1.22,e.h*T*1.22,0);
-    /* a freshly deployed Forward Base unfolds out of the crawler */
-    if(e.born!=null){const a=Math.min(1,(time-e.born)/1.6),k=a*a*(3-2*a);r.g.scale.set(.55+.45*k,.25+.75*k,.55+.45*k);if(a>=1)e.born=null}
+    const con=e.born!=null&&conSync(r,e);
     /* the turret sits in the building's rotated frame: take the placement rotation out so the barrel faces the target */
     if(r.turret)r.turret.rotation.y=-e.tang+(e.rot||0)*Math.PI/2;
     if(r.crane){const busy=sides[e.side]&&sides[e.side].q.b.length&&!sides[e.side].low;r.cph+=fdt*(busy?1.6:.35);r.crane.rotation.y=-.25+Math.sin(r.cph)*(busy?.33:.12)}
     if(r.fans.length&&!(sides[e.side]&&sides[e.side].low))for(const fn of r.fans)fn.rotation.y+=fdt*9;
     if(r.doors.length){if(e.doorT>0)e.doorT-=fdt;const t2=e.doorT>0?e.doorT:0,op=Math.max(0,Math.min(1,(2.4-t2)/.4,t2/.5));
       r.doors.forEach((d,i)=>{const o=(r.doors.length<2||i===(e.doorI||0))?op:0;d.scale.y=1-.9*o})}
-    if(r.domes.length){const on=!(sides[e.side]||{}).low;e.sfl=Math.max(0,(e.sfl||0)-fdt);for(const d of r.domes){d.visible=on;if(d.geometry.type==='SphereGeometry')d.material.opacity=.11+e.sfl*.5+.03*Math.sin(performance.now()/500)}}
+    if(r.domes.length&&!con){const on=!(sides[e.side]||{}).low;e.sfl=Math.max(0,(e.sfl||0)-fdt);for(const d of r.domes){d.visible=on;if(d.geometry.type==='SphereGeometry')d.material.opacity=.11+e.sfl*.5+.03*Math.sin(performance.now()/500)}}
     if(r.dish&&e.side>=0)r.dish.rotation.y+=fdt*.7;if(r.spin)r.spin.rotation.y+=fdt*(e.side>=0?1.4:.4);
     for(const gm of r.glow){gm.color.setHex((sides[e.side]||{}).low?0x7a2a20:0xffc94a);gm.emissive.setHex((sides[e.side]||{}).low?0x301008:0xffa020)}
-    if(r.g.userData.art){const hp=e.hp/e.mhp;artState(r,0,(sides[e.side]||{}).low?.12:1,hp<.3?.9:hp<.6?.5:0)}
+    if(r.g.userData.art&&!con){const hp=e.hp/e.mhp;artState(r,0,(sides[e.side]||{}).low?.12:1,hp<.3?.9:hp<.6?.5:0)}
     if(state==='play'&&e.hp<e.mhp*.5)fxHurtB(e,r);
     const stm=r.g.userData.steam;
-    if(state==='play'&&fdt>0&&stm&&stm.length&&vr()<fdt*1.6){const sp=stm[(vr()*stm.length)|0];_v3.set(sp[0],sp[1],sp[2]);r.g.localToWorld(_v3);fxs.push({t:'steam',x:_v3.x,y:_v3.z,h:_v3.y-hAt(_v3.x,_v3.z),age:0,life:2.4,r:6})}
+    if(state==='play'&&fdt>0&&stm&&stm.length&&!con&&vr()<fdt*1.6){const sp=stm[(vr()*stm.length)|0];_v3.set(sp[0],sp[1],sp[2]);r.g.localToWorld(_v3);fxs.push({t:'steam',x:_v3.x,y:_v3.z,h:_v3.y-hAt(_v3.x,_v3.z),age:0,life:2.4,r:6})}
   }
   sqEnd();if(aoM){aoM.count=aoN;aoM.instanceMatrix.needsUpdate=true}
   for(const [id,r] of ents)if(!alive.has(id)){ents.delete(id);startDeath(r)}
@@ -740,9 +740,9 @@ function drawOverlay(){
 function shadowTick(){const sm=renderer.shadowMap;if(sm.autoUpdate)sm.autoUpdate=false;sm.needsUpdate=fcount%(lowFx?3:2)===0}
 function draw(){
   if(!renderer)return;
+  if(state==='menu'){menuFx(fdt);return}
   if(!world){renderScene();return}
-  updWeather(state==='menu'?Math.min(.05,fdt||.016):fdt);CFX.uCfT.value+=fdt;{const c=CFX.uCfCl.value;c.x-=fdt*.0075;c.y+=fdt*.0034}if(waterAnim)WTU.uWTime.value+=fdt;
-  if(state==='menu'){yaw+=fdt*.05;updateCamera();syncEntities();cullTick();shadowTick();reflectTick();renderScene();ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);return}
+  updWeather(fdt);CFX.uCfT.value+=fdt;{const c=CFX.uCfCl.value;c.x-=fdt*.0075;c.y+=fdt*.0034}if(waterAnim)WTU.uWTime.value+=fdt;
   updateCamera();syncEntities();syncProj();syncFx();syncSel();syncRange();syncGhost();
   curTick();
   cullTick();shadowTick();reflectTick();renderScene();

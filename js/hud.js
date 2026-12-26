@@ -17,7 +17,7 @@ function onResearch(k){if(state!=='play')return;const s=sides[ME];
 /* The command console is made of metal: armour plates, bezels and buttons in the style of the player's faction, rendered from
    models like everything else (blender/ui.py). Only the player's faction is fetched. Until its pictures are here, or if they
    cannot be loaded, the console keeps the plain look of style.css */
-const UI_PARTS=['panel','cap','radar','plate','btn','on','card','cam'],UI_PIC={};
+const UI_PARTS=['panel','cap','radar','plate','btn','on','bar','barOn','card','cam'],UI_PIC={};
 const uiFrames=f=>{const k='vsh'[f];return UI_PIC[k]||(UI_PIC[k]=UI_PARTS.map(p=>{const im=new Image();im.src=`tex/ui/${k}_${p}.webp`;return im}))};
 function uiSkin(f){
   const b=document.body,L=uiFrames(f);b.dataset.fac='vsh'[f];

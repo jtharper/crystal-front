@@ -441,12 +441,12 @@ function deploySpot(u){
 }
 function doDeploy(u){
   if(u.dead||!UDEF[u.type].deploy)return false;const sp=deploySpot(u);if(!sp)return false;
-  u.dead=true;u.silent=true;const b=placeBuilding(sides[u.side],UDEF[u.type].deploy,sp.tx,sp.ty,0);b.hp=Math.max(1,b.mhp*u.hp/u.mhp);b.born=time;
+  u.dead=true;u.silent=true;const b=placeBuilding(sides[u.side],UDEF[u.type].deploy,sp.tx,sp.ty,0);b.hp=Math.max(1,b.mhp*u.hp/u.mhp);
   if(u.side===ME){msg(nm('outpost',ME)+' deployed: build around it','ok');sfx('ready');say('Outpost established','dep',1)}
   return true;
 }
 function placeBuilding(s,t,tx,ty,rot){
-  const b=addBld(t,s.id,tx,ty,rot),dp=doorPt(b),dv=DOOR[b.rot];
+  const b=addBld(t,s.id,tx,ty,rot),dp=doorPt(b),dv=DOOR[b.rot];b.born=time;  /* buildup.js shows how it is put together */
   for(const u of units){if(u.dead)continue;
     if(u.x>=tx*T-6&&u.x<=(tx+b.w)*T+6&&u.y>=ty*T-6&&u.y<=(ty+b.h)*T+6){const c=tc(findFree(dp[0],dp[1]));u.x=c.x;u.y=c.y;u.path=null}}
   if(t==='refinery'){const c=tc(findFree(dp[0],dp[1]));const h=addUnit('harv',s.id,c.x,c.y);h.ang=Math.atan2(dv[1],dv[0])}

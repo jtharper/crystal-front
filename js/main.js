@@ -62,7 +62,6 @@ function frameBody(now){
 resize();
 if(!renderer){$('#ovText').textContent='This game needs WebGL, which this browser or device has turned off.';$('#pHome').hidden=true}
 else{
-  const refreshMenu=()=>{if(state==='menu')menuRefresh()};
   const fill=(id,opts,val)=>{const el=$(id);el.innerHTML=opts.map(([v,l])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${l}</option>`).join('')};
   fill('#selFac',FACTIONS.map((F,i)=>[i,F.short]),pickFac);
   const setEmb=()=>{const im=$('#facEmb');im.src=emblemURL(pickFac,playerCol());im.alt=FACTIONS[pickFac].name+' emblem'};setEmb();
@@ -71,11 +70,11 @@ else{
   fill('#selDf',[['easy','Easy'],['normal','Normal'],['hard','Hard']],pickDiff);
   const note=()=>{};
   const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(er){}};
-  $('#selFac').addEventListener('change',e=>{pickFac=+e.target.value;store('cf-fac',pickFac);artNeed(pickFac);setEmb();refreshMenu()});
+  $('#selFac').addEventListener('change',e=>{pickFac=+e.target.value;store('cf-fac',pickFac);artNeed(pickFac);setEmb();if(state==='menu')uiSkin(pickFac)});
   fill('#selWx',WEATHER,pickWx);
   fill('#selMode',[['skirmish','Skirmish'],['sandbox','Sandbox']],pickMode);
-  $('#selMap').addEventListener('change',e=>{const n=+e.target.value,ch=n!==pickMap;pickMap=n;store('cf-map',pickMap);if(ch)menuNewMap()});
-  $('#selWx').addEventListener('change',e=>{pickWx=e.target.value;store('cf-wx',pickWx);if(state==='menu'&&world){applyBiome();buildWeather()}});
+  $('#selMap').addEventListener('change',e=>{pickMap=+e.target.value;store('cf-map',pickMap)});
+  $('#selWx').addEventListener('change',e=>{pickWx=e.target.value;store('cf-wx',pickWx)});
   $('#selPl').addEventListener('change',e=>{pickPlayers=+e.target.value;store('cf-pl',pickPlayers);note()});
   $('#selDf').addEventListener('change',e=>{pickDiff=e.target.value;store('cf-df',pickDiff)});
   $('#selMode').addEventListener('change',e=>{pickMode=e.target.value;store('cf-mode',pickMode)});
@@ -144,7 +143,7 @@ else{
       const r=b.getBoundingClientRect(),lr=lob.getBoundingClientRect();pop.hidden=false;const pw=pop.offsetWidth,ph=pop.offsetHeight;
       pop.style.left=Math.max(4,Math.min(lr.width/MIS-pw-4,(r.right-lr.left)/MIS-pw))+'px';pop.style.top=Math.max(4,(r.top-lr.top)/MIS-ph-6)+'px';sfx('click');e.stopPropagation()});
     pop.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('taken'))return;const v=+b.dataset.v;
-      if(popI===0){pickCol=v;store('cf-col',pickCol);syncArt();refreshMenu()}else slots[popI].col=v;saveLobby();pop.hidden=true;sfx('click');rows();syncMarks()});
+      if(popI===0){pickCol=v;store('cf-col',pickCol);syncArt()}else slots[popI].col=v;saveLobby();pop.hidden=true;sfx('click');rows();syncMarks()});
     document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('.colBtn'))pop.hidden=true});
     /* a 2-player map closes the extra computer slots */
     function applyFmt(){slots[0].team=0;slots.forEach((s,j)=>{if(j){s.kind=j===1?'ai':'closed';s.team=0;if(j>1)s.corner=-1}});saveLobby()}
@@ -152,13 +151,16 @@ else{
     syncMap();syncRules();syncArt();rows();
   }
   $('#playBtn').addEventListener('click',()=>{audioInit();sfx('click');showPanel('setup')});
+  $('#playOnBtn').addEventListener('click',()=>{audioInit();$('#lobby .lbMode[data-m="online"]').click()});
   $('#backBtn').addEventListener('click',()=>showPanel('home'));
   $('#startBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(pickDiff);plRequest()});
   $('#againBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(diffKey);plRequest()});
   $('#menuBtn2').addEventListener('click',()=>{netReset();showPanel('home');menuScene()});
   setupPost();
   $('#escGfx').addEventListener('click',()=>{const i=GFX_LEVELS.findIndex(g=>g[0]===GFX);setGfx(GFX_LEVELS[(i+1)%GFX_LEVELS.length][0]);sfx('click')});setGfx(GFX);
-  showPanel('home');whenStartModels(()=>{if(state==='menu'){menuScene();menuBuilt=true;thumbPrewarm()}},6000);
+  $('#maPic').src='tex/menu/'+(TOUCH||W*(devicePixelRatio||1)<1300?'key2':'key')+'.webp';
+  {const im=$('#logoPic');im.onload=()=>document.body.classList.add('metalogo');im.src='tex/menu/logo.webp'}      // the title in metal; until it is there the drawn one stands in
+  showPanel('home');menuScene();whenStartModels(thumbPrewarm,6000);
 }
 /* The graphics card has lost everything. three.js sends most things again by itself; textures whose copies in main memory were freed
    after the upload have to be fetched again (they look grey or flat for a moment) */

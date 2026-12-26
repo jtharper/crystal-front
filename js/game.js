@@ -37,42 +37,24 @@ function newWorld0(sd0,facs,opt){
   vis=new Uint8Array(MW*MH);visT=new Float32Array(MW*MH).fill(-1e9);cryMem=cry.slice();cryMax=cry.slice();mmCryN=0;radarPhoto();cryIdle=new Float32Array(MW*MH);memB.clear();
   if(!fogC||fogC.width!==MW){fogC=document.createElement('canvas');fogC.width=MW;fogC.height=MH;fogX=fogC.getContext('2d');fogImg=fogX.createImageData(MW,MH)}
 }
-let menuSeed=0;
-function menuScene(same){SIMIN++;try{menuScene0(same)}finally{SIMIN--}}
-function menuScene0(same){
-  if(!renderer)return;
-  if(!same||!menuSeed)menuSeed=(Date.now()^0x2545f491)>>>0;
-  newWorld(menuSeed,[pickFac,(pickFac+1)%3]);
-  const tryB=(t,tx,ty,r)=>{if(validPlace(ME,t,tx,ty,0,r))addBld(t,0,tx,ty,r)};
-  const oy=MH-64;tryB('power',9,50+oy,0);tryB('refinery',9,53+oy,0);tryB('barracks',13,47+oy,0);tryB('factory',13,55+oy,3);tryB('turret',15,50+oy,0);tryB('power',4,47+oy,0);tryB('turret',17,46+oy,0);
-  for(let i=0;i<5;i++){const c=tc(findFree(15+(i%3)*1.5,51+oy+(i/3|0)*1.5));const u=addUnit(i<3?'tank':'rifle',0,c.x,c.y);u.ang=u.tang=-.8}
-  sel=[];place=null;mode=null;if(typeof hideGameFx==='function')hideGameFx();
-  vis.fill(2);CFE.value=1;build3D();state='menu';document.body.classList.add('menu');
-  /* a rebuild of the same backdrop keeps the slowly circling camera where it is */
-  if(!same||!menuCamSet){cam.x=11*T;cam.y=(MH-13)*T;yaw=.5;menuCamSet=true}camDist=DESK?390:380;camH=hAt(cam.x,cam.y);updFog();
-  menuFadeIn();
+/* ---------- the main menu: a picture of the front made of the game's own models (blender/keyart.py), with sparks drifting past it.
+   No battlefield is built behind it: the menu is there at once, and the last match is taken out of memory ---------- */
+function menuScene(){
+  sel=[];place=null;mode=null;if(typeof hideGameFx==='function')hideGameFx();freeWorld();
+  state='menu';document.body.classList.add('menu');uiSkin(pickFac);ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,ov.width,ov.height);
 }
-/* show the backdrop once its first frame is drawn (it starts hidden so the page never flashes a half-built scene) */
-function menuFadeIn(){const cv=$('#cv');if(!cv.classList.contains('fadeOut'))return;requestAnimationFrame(()=>requestAnimationFrame(()=>cv.classList.remove('fadeOut')))}
-let menuCamSet=false,menuFadeT=0;
-/* the player's colour or faction changed: swap only the models that changed, so the backdrop never restarts */
-function menuRefresh(){
-  if(state!=='menu'||!sides||!sides[ME])return;
-  const pc=playerCol(),chg=new Set();
-  if(sides[ME].fac!==pickFac||sides[ME].col!==pc){sides[ME].fac=pickFac;sides[ME].col=pc;chg.add(0)}
-  const o=sides[1];if(o&&(o.fac===pickFac||o.col===pc)){if(o.fac===pickFac)o.fac=(pickFac+1)%3;if(o.col===pc)o.col=COL_ORDER.find(c=>c!==pc);chg.add(1)}
-  artNeed(pickFac);
-  menuDrop(e=>chg.has(e.side));
-}
-/* forget the 3D models of some entities; the next frame rebuilds them from the current templates */
-function menuDrop(pred){
-  for(const e of [...units,...blds]){if(!pred(e))continue;const r=ents.get(e.id);if(r){if(r.g.parent)r.g.parent.remove(r.g);ents.delete(e.id)}}
-}
-/* a different map: fade the backdrop out, build the new one, fade back in */
-function menuNewMap(){
-  if(state!=='menu')return;const cv=$('#cv');clearTimeout(menuFadeT);cv.classList.add('fadeOut');
-  menuFadeT=setTimeout(()=>{if(state==='menu'){menuCamSet=false;menuScene()}else menuFadeIn()},260);
-}
+/* sparks from the burning town, and a few close to the eye, out of focus. Where the player asked for less motion the picture stands still */
+const MFX={P:[],w:0,h:0,on:!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)};
+function menuFx(dt){
+  const c=$('#maFx');if(!MFX.on||LOADING.on)return;const g=c.getContext('2d');
+  if(MFX.w!==W||MFX.h!==H){MFX.w=c.width=W;MFX.h=c.height=H;MFX.P=[];for(let i=Math.round(Math.min(90,26+W*H/26000));i>0;i--)MFX.P.push(menuSpark({},vr()))}
+  g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';g.lineCap='round';const k=H/1080,t=performance.now()/1000;
+  MFX.P.forEach((p,i)=>{p.t+=dt/p.life;if(p.t>1)menuSpark(p,0);const q=p.near?3.4:1,w=Math.sin(t*p.f+i)*18*q*k;p.x+=(p.vx+w)*dt*k;p.y+=p.vy*dt*k;
+    const a=Math.min(1,p.t*6,(1-p.t)*3)*(.72+.28*Math.sin(t*(7+p.f*3)+i*5));if(a<=0)return;
+    if(p.near){const r=p.r*k,u=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r);u.addColorStop(0,`rgba(255,150,54,${.30*a})`);u.addColorStop(.62,`rgba(255,112,30,${.17*a})`);u.addColorStop(1,'rgba(255,90,20,0)');g.fillStyle=u;g.beginPath();g.arc(p.x,p.y,r,0,6.3);g.fill();return}
+    const vx=(p.vx+w)*.030*k,vy=p.vy*.030*k;g.lineWidth=p.r*k*3.4;g.strokeStyle=`rgba(255,96,20,${.16*a})`;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-vx,p.y-vy);g.stroke();
+    g.lineWidth=Math.max(.8,p.r*k);g.strokeStyle=`rgba(255,${190-60*p.t|0},${110-70*p.t|0},${.92*a})`;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-vx*.6,p.y-vy*.6);g.stroke()})}
+function menuSpark(p,t){const near=vr()<.10;return Object.assign(p,{t,near,x:vr()*W*1.1-W*.05,y:H*(.45+vr()*.65),vx:(20+vr()*60)*(near?2.6:1),vy:-(26+vr()*74)*(near?2.2:1),r:near?14+vr()*30:.9+vr()*1.5,life:near?4+vr()*4:5+vr()*8,f:.6+vr()*1.6})}
 /* ---------- skirmish lobby: four slots, slot 0 is the human player ---------- */
 const lobbyDefault=()=>({name:'Commander',credits:2500,slots:[0,1,2,3].map(i=>({kind:i===0?'you':i<pickPlayers?'ai':'closed',fac:-1,col:-1,team:0,diff:pickDiff,corner:-1}))});
 let LOBBY=null;try{LOBBY=JSON.parse(localStorage.getItem('cf-lobby')||'null')}catch(e){}
@@ -110,7 +92,7 @@ function startGame(dk,cfg,res){
   {const c=sides[ME].corner,y=blds.find(b=>b.side===ME&&b.type==='yard');yaw=CYAW[c];lastRot=CROT[c];mmRot=NaN;
    const ux=-Math.sin(yaw),uy=-Math.cos(yaw),rx=Math.cos(yaw),ry=-Math.sin(yaw);cam.x=y.x+ux*T*1.5+rx*T*.5;cam.y=y.y+uy*T*1.5+ry*T*.5}
   camDist=zDef();camH=hAt(cam.x,cam.y);build3D();clampCam();updateCamera();updFog();if(typeof warmShaders==='function')warmShaders();
-  $('#overlay').hidden=true;escEl.hidden=true;clearTimeout(menuFadeT);$('#cv').classList.remove('fadeOut');
+  $('#overlay').hidden=true;escEl.hidden=true;$('#cv').classList.remove('fadeOut');
   trayOpen=true;showTab('b');$('#alertBtn').hidden=true;
   msg(SANDBOX?'Sandbox: everything is free and instant':'Build a Power Plant, then a Refinery','');
 }

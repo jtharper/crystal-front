@@ -21,6 +21,7 @@ def style(m):
     return '<style>\n' + css + '</style>'
 html = re.sub(r'<link rel="stylesheet" href="(css/[^"]+)">', style, html)
 assert 'rel="stylesheet"' not in html, 'a style sheet was left out'
+html = re.sub(r'<link rel="preload"[^>]*>\n?', '', html)   # everything is inside already
 
 # models and pictures: kept as text until the game asks for them
 files = []

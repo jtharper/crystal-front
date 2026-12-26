@@ -11,7 +11,7 @@ const SCN_MAPS={valley:{t:[['broad',.84],['pine',.16]],leaf:[.74,.86,.72],grass:
   canyon:{t:[['dead',1]],leaf:[1.05,.88,.74],grass:[1.2,.92,.60,.16]},crater:{t:[['dead',1]],leaf:[.9,.76,.66],grass:[1.05,.8,.56,.10]},frost:{t:[['snow',1]],leaf:[1,1,1],grass:[1.2,1.12,.98,.22]},oasis:{t:[['palm',.86],['broad',.14]],leaf:[1.02,1.04,.84],grass:[1.12,1.12,.70,.40]}};
 const scnMap=M=>SCN_MAPS[M.key]||SCN_MAPS.valley;
 /* what stands on blocked tiles. One tile: bunkers, wrecks, remains; two by two: the houses of a town (green country, desert, snow); three by two: tall blocks */
-const SCN_RUIN=[['p_remains',.30],['p_pillbox',.13],['p_fuel_depot',.10],['p_water_tower',.10],['p_traps',.09],['p_container',.10],['p_wreck_tank',.10],['p_wreck_truck',.08]],SCN_SMALL=['p_drums','p_crates','p_barrier'];
+const SCN_RUIN=[['p_remains',.24],['p_pillbox',.13],['p_fuel_depot',.10],['p_water_tower',.10],['p_traps',.09],['p_container',.10],['p_wreck_tank',.10],['p_wreck_truck',.08]],SCN_SMALL=['p_drums','p_crates','p_barrier'];
 const SCN_HOUSE={green:[['n_villa',.22],['n_house',.22],['n_shops',.16],['n_flats',.15],['n_corner',.13],['n_gas',.06],['n_barn',.06]],dry:[['n_adobe',.32],['n_adobe2',.28],['n_corner',.12],['n_shops',.10],['n_flats',.10],['n_gas',.08]],ice:[['n_villa',.26],['n_house',.24],['n_barn',.14],['n_corner',.14],['n_shops',.12],['n_flats',.10]]};
 const SCN_BLOCK=[['c_ruin',.32],['c_flats',.28],['c_office',.22],['c_works',.18]],SCN_CITY=[['c_ruin',.26],['c_flats',.24],['c_tower',.22],['c_office',.16],['c_works',.12]];
 const scnHouses=M=>SCN_HOUSE[M.dry?'dry':M.ice?'ice':'green'];
@@ -278,8 +278,9 @@ function ruinPlan(){
     let b=null,m=1e9;for(const q of BLOCKS){const dx=q[0]+q[2]/2-cx,dy=q[1]+q[3]/2-cy,d=Math.hypot(dx,dy);if(d<m){m=d;b=[dx,dy]}}
     let k;for(let t=0;t<8;t++){k=srWeigh(W);if(!H.some(q=>q[2]===k&&Math.hypot(q[0]-cx,q[1]-cy)<(t<5?9:4)))break}H.push([cx,cy,k]);
     const a=!b||sr()<.3?0:Math.abs(b[0])>Math.abs(b[1])?(b[0]>0?1:3):b[1]>0?0:2;RUINS.push([L[0],k,cx*T,cy*T,a*Math.PI/2+(sr()-.5)*.05,.97+sr()*.05])}
-  for(let i=0;i<MW*MH;i++)if(ter[i]===4&&!big.has(i)){const x=i%MW,y=i/MW|0,k=srWeigh(SCN_RUIN);
-    RUINS.push([i,k,(x+.5)*T,(y+.5)*T,((sr()*4)|0)*Math.PI/2+(sr()-.5)*.5,(.94+sr()*.14)*(SCN_SIZE[k]||1)])}}
+  /* single ruins: the same one is not seen twice close together, and never turned the same way */
+  for(let i=0;i<MW*MH;i++)if(ter[i]===4&&!big.has(i)){const x=i%MW,y=i/MW|0;let k;for(let t=0;t<9;t++){k=srWeigh(SCN_RUIN);if(!RUINS.some(q=>q[1]===k&&Math.hypot(q[2]/T-x,q[3]/T-y)<(k==='p_remains'?17:10)))break}
+    RUINS.push([i,k,(x+.5)*T,(y+.5)*T,sr()*6.283,(.92+sr()*.2)*(SCN_SIZE[k]||1)])}}
 /* a point beside a house, in its own directions: u to its right, v out of its front door */
 const plotAt=([,,x,z,a],u,v)=>[x+Math.cos(a)*u+Math.sin(a)*v,z-Math.sin(a)*u+Math.cos(a)*v];
 function buildRuins(){
@@ -308,6 +309,28 @@ function buildCity(){if(GFX==='low'||TOUCH)return;srSeed(11003+MW+curMap.key.len
   for(let k=0,t=0;k<N&&t<500;t++){const sd=(sr()*4)|0;if(sd===1&&sr()<.7)continue;const al=-120+sr()*(WW+240),d=95+sr()*sr()*330,[x,z]=sd===0?[al,-d]:sd===1?[al,WH+d]:sd===2?[-d,al]:[WW+d,al];if(P.some(q=>Math.hypot(q[0]-x,q[1]-z)<112))continue;let lo=1e9,hi=-1e9;for(let a=-1;a<=1;a+=.5)for(let b=-1;b<=1;b+=.5){const h=outH(x+a*46,z+b*38);lo=Math.min(lo,h);hi=Math.max(hi,h)}if(hi-lo>13)continue;
     P.push([x,z]);k++;const n=srWeigh(SCN_CITY);(by[n]||(by[n]=[])).push({m:scAt(x,hi-1.5,z,((sr()*4)|0)*Math.PI/2+(sr()-.5)*.2,1.05+sr()*.25)})}
   for(const k in by)artScatter(k,by[k],{})}
+/* ---- the towns still smoulder: columns of smoke over some ruins and burnt-out vehicles, a few with open flames. Only for show.
+   A column needs no memory: every puff follows from the clock, so it is there however long nobody has looked at it ---- */
+let SMOULD=[];
+/* model: [chance, to its right, to its front, height of the column, width, how dark, size of the flame] */
+const SMK={c_tower:[1,18,14,190,54,.9,0],c_ruin:[1,4,0,175,52,.95,14],c_flats:[.5,2,4,150,42,.8,12],c_works:[.35,8,0,165,46,.85,0],n_shops:[.35,8,0,115,32,.65,0],n_house:[.35,-8,0,110,30,.65,9],p_remains:[.7,0,0,105,30,.45,7],p_wreck_tank:[2,-3,0,135,31,1,9.5],p_wreck_truck:[2,6,0,130,31,1,9.5]};
+const smHash=(i,q)=>{let h=Math.imul(i,374761393)+Math.imul(q,668265263)|0;h=Math.imul(h^h>>>13,1274126177);h=Math.imul(h^h>>>16,2246822519);return((h^h>>>15)>>>0)/4294967296};
+function smoulderPlan(){
+  SMOULD=[];const n=Math.round((TOUCH||GFX==='low'?8:15)*MW*MH/12544),L=RUINS.filter(R=>SMK[R[1]]).map(R=>[smHash(R[0],3)/SMK[R[1]][0],R]).sort((a,b)=>a[0]-b[0]);
+  for(const [,R] of L){const [i,k,x,z,a,s]=R,K=SMK[k];if(SMOULD.length>=n)break;
+    if(BASES.some(b=>Math.hypot(x/T-b[0],z/T-b[1])<12)||SMOULD.some(q=>Math.hypot(q.x-x,q.z-z)<8*T))continue;const [X,Z]=plotAt([0,0,x,z,a],K[1]*s,K[2]*s);
+    SMOULD.push({i,k,s,K,x:X,z:Z,y:null,g:lowG(x,z,k[0]==='c'?40:12)-(k==='c_tower'?36:.3),v:-1,o:smHash(i,5),L:6.5+smHash(i,6)*2.5})}}
+/* the roof or the wreck below the column: the highest point of the model close to it */
+function smoulderTop(q){const A=ART.m[q.k];if(!A)return false;let y=0;for(const r of [6,12,30]){for(const p of A.parts){const P=p.geo.attributes.position,H=p.geo.attributes.hgt;if(H)for(let j=0;j<P.count;j++)if(Math.hypot(P.getX(j)-q.K[1],P.getZ(j)-q.K[2])<r)y=Math.max(y,H.getX(j))}if(y>1)break}q.y=q.g+y*q.s*.92;return true}
+function smoulder(){
+  if(!SMOULD.length||state!=='play'||!fxOn())return;const N=GFX==='high'?12:GFX==='medium'?9:6,far=camDist*1.35+140;
+  for(const q of SMOULD){if(Math.abs(q.x-cam.x)>far||Math.abs(q.z-cam.y)>far){q.v=-1;continue}
+    /* on ground that was seen once but is out of sight now, the smoke is as dim as everything else there */
+    const see=vis[ti(q.x,q.z)],to=see===2?1:see===1?.5:0;q.v=q.v<0?to:q.v+(to-q.v)*Math.min(1,fdt*4);if(q.v<.03||q.y===null&&!smoulderTop(q))continue;
+    const [,,,Hc,w,dk,fl]=q.K,m=.35+.65*q.v,t=fxClock/q.L+q.o*9;
+    for(let i=0;i<N;i++){const c=t+i/N,g=Math.floor(c),u=c-g,h=smHash(g*37+i,q.i),h2=smHash(g*37+i,q.i+7),d=w*(.24+1.02*Math.pow(u,.8))*(.8+.45*h2),b=(.085+.30*u*u+(1-dk)*.24)*m;
+      fxNow.push({k:FK.smoke,x:q.x+Hc*(.42*Math.pow(u,1.6)+.05*Math.sin(t*1.7+u*5))+(h-.5)*w*.35,y:q.y+Hc*u*(1.3-.3*u),z:q.z-Hc*.14*Math.pow(u,1.5)+(h2-.5)*w*.35,s0:d,s1:d,fr:3+17*u,f0:0,f1:0,fp:1,age:.5,life:1,r:(h-.5)*1.4+u*(h2-.5)*1.2,st:h2<.5?-1:1,c:[b,b*.98,b*.95],a:Math.min(1,dk*1.35*Math.min(1,u*9)*Math.pow(1-u,1.05))*Math.min(1,q.v*1.6),in:0,out:1,t:FIRE,h:0,amb:1})}
+    if(fl&&q.v>.8){fxBurn(q.x,q.y-1.5,q.z+1,fl,q.i,1);fxBurn(q.x+fl*.55,q.y-2,q.z,fl*.6,q.i+1,1);fxFireLight(q.x,q.y+fl,q.z,T*2.4,.42,q.i);if(vr()<fdt*.9)fxEmbers(q.x,q.y+fl*.6,q.z,fl*.55,1)}}}
 /* ---- marks on the ground: craters, burnt patches, tank tracks, cracks, rubble (sheet of 3x3 pictures, tex/ground/decals) ---- */
 const DCL={c:null,n:null,p:null,r:0,bad:false},DC={crater:0,craters:1,burn:2,track:3,turn:4,crack:5,rubble:6,oil:7,earth:8};
 function decalLoad(){const R=TOUCH||GFX==='low'?512:1024,f='../tex/ground/decals_c.webp';if(DCL.p&&DCL.r>=R)return DCL.p;DCL.r=R;
