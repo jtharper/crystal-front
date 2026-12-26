@@ -32,7 +32,7 @@ function waterMat(M){
   wC=mix(wC,sc,wSn);}
  else{wC=(texture2D(uWT,wUV+wO1).rgb+texture2D(uWT,wUV2+wO2).rgb)*.5;wC*=mix(vec3(1.),uWTint/vec3(.311,.423,.561),.45);
    if(uCfQ>.5){wE=wD-wN2.g*.06-texture2D(uNz,vCfW.xz/97.+.5).r*.14;wC=mix(uWTint*vec3(1.05,1.02,.80)*.50,uWTint*vec3(.60,.80,.90)*(.20+wN1.r*.16),smoothstep(.0,.55,wE));}
-   else wC=mix(wC*1.05+vec3(.02,.05,.04),wC*.62,smoothstep(.0,.6,wD));}
+   else{float l=dot(wC,vec3(.33));wC=mix(uWTint*vec3(1.05,1.02,.80)*.52,uWTint*vec3(.60,.80,.90)*.34,smoothstep(.0,.55,wD))*(.55+l*1.5);}}
  float wF=uIce>.5?0.:smoothstep(.16,.02,wD)*smoothstep(.25,.6,dot(texture2D(uWT,wUV*2.3+wO2*1.5).rgb,vec3(.33)));
  if(uCfQ>.5&&uIce<.5)wF=smoothstep(.0,.03,wE)*smoothstep(.13,.03,wE)*smoothstep(.30,.62,texture2D(uNz,vCfW.xz/74.+wO2*1.6).g*.6+texture2D(uNz,vCfW.xz/120.+wO2*2.).b*.55)*.75;
  diffuseColor.rgb=mix(diffuseColor.rgb*uWTint,mix(wC,vec3(.86,.9,.92),wF*.7),uWOn);
@@ -43,7 +43,7 @@ function waterMat(M){
   if(uIce>.5){n1=texture2D(uIN,wUV*1.4).xyz*2.-1.;n1.xy=n1.xy*.34*(1.-wSn);n2=n1;}
   else{n1=texture2D(uWN,wUV*3.1+wO1*2.6).xyz*2.-1.;n2=texture2D(uWN,wUV2*2.7+wO2*2.6).xyz*2.-1.;n2.xy=n2.xy*mat2(.8,-.6,.6,.8);
    if(uCfQ>.5){vec3 n3=texture2D(uWN,wUV*8.3-wO2*7.).xyz*2.-1.;n1+=n3*.6;}}
-  wn=normalize(n1+n2);wn.xy*=uIce>.5?.8:uCfQ>.5?.30:1.;
+  wn=normalize(n1+n2);wn.xy*=uIce>.5?.8:uCfQ>.5?.30:.45;
   vec3 tx=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,tz=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;
   tx=normalize(tx-normal*dot(normal,tx));tz=normalize(tz-normal*dot(normal,tz));
   normal=normalize(tx*wn.x+tz*wn.y+normal*wn.z);if(uIce>.5)normal=normalize(normal+(viewMatrix*vec4(wSs.x,0.,wSs.y,0.)).xyz);}`)

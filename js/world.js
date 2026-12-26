@@ -246,7 +246,7 @@ function updDying(dt){
         g.rotation.z=d.tilt*Math.min(1,d.t*3);
         if(d.tur){const t=d.tur,m=t.m,gy=hAt(m.position.x,m.position.z)+8;t.vy-=360*dt;
           if(m.position.y>gy||t.vy>0){m.position.x+=t.vx*dt;m.position.y+=t.vy*dt;m.position.z+=t.vz*dt;m.rotation.y+=t.sp*dt}else m.position.y=gy}
-        if(d.t<9){const a=Math.min(1,d.t*3,(9-d.t)/3);fxBurn(d.e.x-2,d.y0+5,d.e.y+3,d.type==='htank'?23:19,d.e.id,a);fxBurn(d.e.x+8,d.y0+4,d.e.y-3,12,d.e.id+1,a);if(d.tur&&d.tur.vy<0&&d.t<6)fxBurn(d.tur.m.position.x,d.tur.m.position.y-4,d.tur.m.position.z,6,d.e.id+2,a)}
+        if(d.t<9){const a=Math.min(1,d.t*3,(9-d.t)/3);fxBurn(d.e.x-2,d.y0+5,d.e.y+3,d.type==='htank'?23:19,d.e.id,a);fxBurn(d.e.x+8,d.y0+4,d.e.y-3,12,d.e.id+1,a);fxFireLight(d.e.x,d.y0+18,d.e.y+6,85,.42*a,d.e.id);if(d.tur&&d.tur.vy<0&&d.t<6)fxBurn(d.tur.m.position.x,d.tur.m.position.y-4,d.tur.m.position.z,6,d.e.id+2,a)}
         if(d.t<8&&vr()<dt*7)fxs.push({t:'smoke',x:d.e.x+(vr()-.5)*10,y:d.e.y+(vr()-.5)*10,age:0,life:1.1,r:6});
         if(d.t>9)g.position.y-=dt*6;
         if(d.t>12)rm();

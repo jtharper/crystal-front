@@ -33,7 +33,10 @@ vec4 cell(float l,float i){vec2 uv=clamp(vec2(vQ.x,-vQ.y)*.5+.5,.006,.994);retur
 vec3 ramp(vec3 t,float f){vec3 e=1.25+(1.-t)*2.,g=2.3*(.24+.76*t);return pow(vec3(f),e)*g;}
 void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em;
  if(k<3.5){float fr=max(vK.y,0.),i=floor(fr),l=floor(k+.5);float j=l==2.?mod(i+1.,36.):min(i+1.,35.);if(l==2.)i=mod(i,36.);else i=min(i,35.);vec4 t=mix(cell(l,i),cell(l,j),fr-floor(fr));
-  t*=smoothstep(1.,.88,max(abs(vQ.x),abs(vQ.y)));f=t.r;al=t.a*vC.a;sm=vC.rgb*(uSun*t.g*1.05+uAmb*(.30+.80*t.b));em=ramp(vF.rgb,f)*vF.a;}
+  t*=smoothstep(1.,.88,max(abs(vQ.x),abs(vQ.y)));f=t.r;al=t.a*vC.a;sm=vC.rgb*(uSun*t.g*1.05+uAmb*(.30+.80*t.b));
+  /* a fireball is hottest in the middle and darker in its folds */
+  if(k<.5)f*=(.70+.36*t.b)*(1.28-.58*smoothstep(.0,.62,length(vQ)));
+  em=ramp(vF.rgb,f)*vF.a;if(uHdr>2.)em=1.45*(1.-exp(-em*vec3(1.2,.95,.8)));}
  else if(k<4.5){float r=dot(vQ,vQ);if(r>1.)discard;f=1.-r;em=vF.rgb*(f*f*f)*vF.a;}                                                     /* soft glow */
  else if(k<5.5){float x=vQ.x*.5+.5,y=abs(vQ.y);f=pow(x,1.4)*smoothstep(1.,.0,y)*smoothstep(1.,.88,x);em=ramp(vF.rgb,min(f*1.3,1.))*vF.a;}      /* spark: bright head, fading tail */
  else if(k<6.5){float r=length(vQ);if(r>1.)discard;float n=texture2D(uNz,vQ*.22+vK.z).r;f=smoothstep(.60,.86,r+(n-.5)*.2)*smoothstep(1.,.84,r+(n-.5)*.1);em=vF.rgb*f*vF.a;al=f*vC.a;sm=vC.rgb*(uSun+uAmb);}  /* ring on the ground */
@@ -44,6 +47,8 @@ void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em;
  #ifdef TONE_MAPPING
  sm=toneMapping(sm);
  #endif
+ /* without 16-bit colour (phones) bright fire is squeezed into the visible range instead of being cut off */
+ if(uHdr<2.)em=1.-exp(-em*vec3(1.35,1.05,.9));
  sm=mix(sm,uFogC,smoothstep(uFogR.x,uFogR.y,vZ));gl_FragColor=vec4(sm*al+min(em,vec3(uHdr)),al);}`});
   fxMesh=new THREE.Mesh(g,m);fxMesh.frustumCulled=false;fxMesh.renderOrder=8;fxGroup.add(fxMesh)}
 /* ---- particles ----
@@ -85,7 +90,7 @@ function fxEvent(f){
       if(r<=5){fxDirt(x,gy,z,4.5);return}
       if(f.h==null&&(!s||s.k!=='b')&&!s&&r>=9)fxDirt(x,gy,z,r*1.5);
       fxBoom(x,f.h!=null?y:gy+1,z,Math.min(r*(s?1.12:1),34),{low:s&&s.k==='b'?vr()<.6:!s&&r<17&&vr()<.4});return}
-    case 'smoke':{const h=f.h!=null?y:gy+9;if(r>10)fxSmoke(x,h,z,r*1.05,f.life*1.7,.24,.6,{s1:r*3.6});else fxSmoke(x,h,z,r*.85,f.life*2.4,.15,.85,{vy:20+vr()*9,s1:r*3.1});return}
+    case 'smoke':{const h=f.h!=null?y:gy+13;if(r>10)fxSmoke(x,h,z,r*1.05,f.life*1.7,.24,.6,{s1:r*3.6});else fxSmoke(x,h,z,r*.85,f.life*2.4,.15,.85,{vy:20+vr()*9,s1:r*3.1});return}
     case 'dust':fxSmoke(x,y,z,r*.95,f.life*1.35,0,r>8?.62:.42,{c:dirtC(1.05),vy:4+vr()*4,s1:r*3});return
     case 'steam':fxSmoke(x,y,z,r*.55,f.life*1.1,.86,.34,{vy:15,s1:r*2.6});return
     case 'puff':fxSmoke(x,y,z,r*.55,f.life*1.6,.55,.55,{vy:7,s1:r*2.1,c:[.56,.54,.50]});return
@@ -123,7 +128,7 @@ function fxDraw(){
   if(!fxMesh)return;const e=camera.matrixWorld.elements;_fr.set(e[0],e[1],e[2]);_fu.set(e[4],e[5],e[6]);_ff.set(-e[8],-e[9],-e[10]);
   const P=fxA.aP.array,A=fxA.aA.array,C=fxA.aC.array,Q=fxA.aF.array,all=FXP.concat(fxNow),L=[];
   for(const p of all){if(p.age<0)continue;const k=ti(Math.max(0,Math.min(WW-1,p.x)),Math.max(0,Math.min(WH-1,p.z)));if(vis[k]!==2)continue;L.push(p)}
-  let n=Math.min(L.length,FX_MAX);for(let i=0;i<n;i++){const p=L[i];fxKey[i]=p.x*_ff.x+p.y*_ff.y+p.z*_ff.z-(p.k>3&&p.k!==6&&p.k!==9?6:0);fxIx[i]=i}
+  let n=Math.min(L.length,FX_MAX);for(let i=0;i<n;i++){const p=L[i];fxKey[i]=p.x*_ff.x+p.y*_ff.y+p.z*_ff.z-(p.k===0?p.s1:p.k===2?16:p.k>3&&p.k!==6&&p.k!==9?6:0);fxIx[i]=i}
   fxIx.subarray(0,n).sort((a,b)=>fxKey[b]-fxKey[a]);
   for(let j=0;j<n;j++){const p=L[fxIx[j]],o=j*4,k=p.age/p.life,ez=1-(1-k)*(1-k);let rot=p.r,st=p.st,s=p.s0+(p.s1-p.s0)*ez,x=p.x,y=p.y,z=p.z;
     if(p.k===5){const a=p.vx*_fr.x+p.vy*_fr.y+p.vz*_fr.z,b=p.vx*_fu.x+p.vy*_fu.y+p.vz*_fu.z,l=Math.hypot(a,b);rot=Math.atan2(b,a);st=Math.max(1.2,Math.min(14,l*p.len/s))}
@@ -154,4 +159,4 @@ function fxHurtB(e,r){if(!fxOn())return;const k=e.hp/e.mhp,n=e.w*e.h>4?4:e.w*e.h
     F.push({x:_ro.x,y:h?h.point.y:footY(e)+(BTOP[e.type]||30)*.5,z:_ro.z,s:9+((i*.53+e.id*.29)%1)*6})}
   for(let i=0;i<F.length;i++){const f=F[i],on=k<.16+.17*(1-i/n);if(vr()<fdt*(on?4.5:1.6))fxSmoke(f.x,f.y+f.s*(on?.8:.1),f.z,on?6:4,2+vr()*.8,on?.17:.40,on?.72:.42,{vy:16+vr()*6});if(on)fxBurn(f.x,f.y-1,f.z,f.s,e.id+i,1)}
   if(k<.33&&n>1)fxFireLight(e.x,F[0].y+12,e.y,e.w*T*1.5,.4,e.id)}
-function fxClear(){FXP.length=0;fxNow.length=0;fxLights.length=0;CFX.uFxN.value=0}
+function fxClear(){fxLoad();FXP.length=0;fxNow.length=0;fxLights.length=0;CFX.uFxN.value=0}
