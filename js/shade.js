@@ -27,7 +27,7 @@ const CFX={uNz:{value:NZ_TEX},uCfQ:{value:0},uCfHdr:{value:0},uCfPen:{value:0},u
   /* light thrown by explosions and shots (fx.js): place and reach, colour, how many */
   uFxL:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uFxC:{value:[0,1,2,3].map(()=>new THREE.Vector3())},uFxN:{value:0}};
 const SHADE_PARS=`uniform sampler2D uNz,uCfTb;uniform float uCfTbK,uCfQ,uCfHdr,uCfWet,uCfCaus,uCfT,uCfSnw;uniform vec3 uCfDirt;uniform vec4 uCfCov,uCfCl,uFxL[4];uniform vec3 uFxC[4];uniform float uFxN;
-float cfCloud(vec2 p){vec2 q=p*uCfCl.z+uCfCl.xy;return 1.-uCfCl.w*smoothstep(.45,.68,texture2D(uNz,q).r*.68+texture2D(uNz,q.yx*2.3+uCfCl.xy*.6+.37).g*.32);}
+float cfCloud(vec2 p){vec2 q=texture2D(uNz,p*uCfCl.z+uCfCl.xy).rg;return 1.-uCfCl.w*smoothstep(.45,.66,q.r*.72+q.g*.28);}
 vec3 cfToView(vec3 d){return normalize((viewMatrix*vec4(d,0.)).xyz);}
 vec3 cfFlash(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<4;i++){if(float(i)>=uFxN)break;vec3 d=uFxL[i].xyz-p;float q=dot(d,d)/(uFxL[i].w*uFxL[i].w);if(q<1.){float a=1.-q;s+=uFxC[i]*a*a/(1.+9.*q)*(.3+.7*max(0.,dot(n,cfToView(normalize(d)))));}}return s;}
 /* light passing through thin material: soft wrap on the shaded side plus a glow when looking toward the sun */
@@ -41,8 +41,8 @@ const SHADE_RIM=`
 #if NUM_HEMI_LIGHTS > 0
  if(uFxN>.5)reflectedLight.directDiffuse+=diffuseColor.rgb*cfFlash(vCfW,geometry.normal);
  if(uCfQ>.5){float cfF=pow(1.-clamp(dot(geometry.normal,geometry.viewDir),0.,1.),3.);
-  /* green light from a crystal field, strongest from below */
-  if(uCfTbK>0.){float g=texture2D(uCfTb,vCfW.xz/uCfSize).r;if(g>.02)reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.07,.62,.20)*g*uCfTbK*(.60-.48*dot(geometry.normal,cfToView(vec3(0.,1.,0.))))*smoothstep(70.,8.,vCfW.y);}
+  /* green light from a crystal field, strongest from below. The ground has looked that up already */
+  if(uCfTbK>0.){float g=CF_TB;if(g>.02)reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.07,.62,.20)*g*uCfTbK*(.60-.48*dot(geometry.normal,cfToView(vec3(0.,1.,0.))))*smoothstep(70.,8.,vCfW.y);}
   reflectedLight.indirectSpecular+=hemisphereLights[0].skyColor*cfF*(.5+.5*dot(geometry.normal,cfToView(vec3(0.,1.,0.))))*(1.-roughnessFactor*.55)*CF_RIM;}
 #endif`;
 /* percentage-closer soft shadows: crisp where an object touches the ground, softer the further the shadow falls.
@@ -58,7 +58,8 @@ float cfSoft(sampler2D map,vec2 size,vec3 c){
     if(z<c.z-r*.4){bl+=z;n+=1.;}}
   if(n<.5)return 1.;
   float w=clamp((c.z-bl/n)*uCfPen,1.1/size.x,.0044*k),s=0.;
-  for(int i=0;i<16;i++){float f=float(i),t=a+f*2.39996,r=sqrt((f+.5)/16.)*w;s+=texture2DCompare(map,c.xy+vec2(cos(t),sin(t))*r,c.z-r*.4);}
+  /* outer points first: where the first four are dark as well, deep in a shadow, the rest is not worth looking at */
+  for(int i=0;i<16;i++){float f=float(i),t=a+f*2.39996,r=sqrt((15.5-f)/16.)*w;s+=texture2DCompare(map,c.xy+vec2(cos(t),sin(t))*r,c.z-r*.4);if(i==3&&n>7.5&&s<.01)return 0.;}
   return s/16.;
 }
 `;

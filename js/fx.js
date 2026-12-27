@@ -47,8 +47,8 @@ void main(){float k=vK.x,f=0.,al=0.;vec3 sm=vec3(0.),em=vec3(0.);
   /* old smoke frays from the edges and breaks into wisps */
   if(l!=5.&&l!=3.){float o=clamp((fr-(ball?20.:12.))/23.,0.,1.),n=texture2D(uNz,vQ*.16+vK.z*4.3).g*.6+texture2D(uNz,vQ*.43+vK.z*2.1).r*.4;t.a*=smoothstep(o*1.1-.45,o*1.1-.05,(n-.5)*2.2+.62-length(vQ)*.5);}
   f=t.r*(.84+.34*nz.r);al=t.a*vC.a;sm=vC.rgb*(uSun*t.g*1.05+uAmb*(.30+.80*t.b)+vL*(.25+.75*t.b))*(.90+.22*nz.g);
-  /* a fireball is hottest in the middle and darker in its folds */
-  if(ball)f*=(.72+.36*t.b)*(1.24-.50*smoothstep(.0,.66,length(vQ)));
+  /* a fireball is hottest in the middle, darker in its folds, and past its white heat after the first tenth of a second */
+  if(ball)f*=(.52+.58*t.b)*(1.26-.56*smoothstep(.0,.64,length(vQ)))*(1.-.16*smoothstep(4.,11.,fr));
   em=ramp(vF.rgb,f)*vF.a;if(uHdr>2.)em=1.5*(1.-exp(-em*vec3(1.2,.95,.8)));
   /* thick fire hides the fire behind it, so a row of bombs does not add up to white */
   al=max(al,smoothstep(.04,.36,f)*min(vF.a,1.)*vC.a);}

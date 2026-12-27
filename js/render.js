@@ -77,7 +77,7 @@ const CFE={value:1};
 function cfCompile(sh){
   Object.assign(sh.uniforms,CFX);sh.uniforms.uCfVis=CFU;sh.uniforms.uCfTint=CFT;sh.uniforms.uSat=CFS;sh.uniforms.uCfSize=CFZ;sh.uniforms.uCfEdge=CFE;
   sh.vertexShader='varying vec3 vCfW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vec4 cfp=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\n cfp=instanceMatrix*cfp;\n#endif\n vCfW=(modelMatrix*cfp).xyz;');
-  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+SHADE_PARS+sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+SHADE_RIM.replace('CF_RIM','.45'))
+  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+SHADE_PARS+sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+SHADE_RIM.replace('CF_RIM','.45').replace('CF_TB','texture2D(uCfTb,vCfW.xz/uCfSize).r'))
     /* glowing parts keep brightness above white, which only the bloom pass sees */
     .replace('#include <fog_fragment>','gl_FragColor.rgb+=uCfHdr*max(totalEmissiveRadiance-.2,0.);\n#include <fog_fragment>')
     .replace('#include <dithering_fragment>',

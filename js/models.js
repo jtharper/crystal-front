@@ -978,7 +978,8 @@ function build3D(){
   freeWorld();ghostCache={};BATCH.length=0;noMirror.length=0;CU.x=1e9;wnFor=null;
   world=new THREE.Group();scene.add(world);
   groundNeed(curMap);groundUse(curMap,true);scnMiss=!scnReady(curMap);if(scnMiss)scnNeed(curMap);
-  for(const g of groundGeos()){const ground=new THREE.Mesh(g,groundMat(1));ground.receiveShadow=true;world.add(ground);noMirror.push(ground)}
+  /* the ground is the most work per point, so it is drawn after everything that stands on it: what is hidden is never painted */
+  for(const g of groundGeos()){const ground=new THREE.Mesh(g,groundMat(1));ground.receiveShadow=true;ground.renderOrder=1;world.add(ground);noMirror.push(ground)}
   outPlane=new THREE.Mesh(new THREE.PlaneGeometry(WW*9,WH*9),new THREE.MeshBasicMaterial({color:curMap.sky}));
   outPlane.rotation.x=-Math.PI/2;outPlane.position.set(WW/2,CHW?-260:-60,WH/2);world.add(outPlane);buildOutland();
   ruinPlan();buildDecals();buildRocks();buildCrystals();buildDetail();buildTrees();buildRuins();buildWater();buildBridges();buildWrecks();smoulderPlan();applyBiome();buildWeather();

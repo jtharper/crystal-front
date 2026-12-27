@@ -159,8 +159,8 @@ def vary(base, g, n, v=.12, h=.05):
     c = np.repeat(np.asarray(base, float)[None], n, 0) if np.ndim(base) == 1 else np.asarray(base, float); return np.clip(c * (1 + g.normal(size=(n, 1)) * v) * (1 + g.normal(size=(n, 3)) * h), .01, .98)
 
 
-def stones(g, n, H, r=(.4, 1.5), cols=((.50, .47, .43), (.40, .37, .33), (.58, .54, .48)), mask=None, sink=.35, name='stones', flat=.65, pw=2.2, rough=.85):
-    sh = [ico(g, flat=flat) for _ in range(7)]; x, y = spots(n, g, mask); q = r[0] + (r[1] - r[0]) * g.uniform(0, 1, n) ** pw; R_ = rots(g.uniform(0, TAU, n), g.normal(size=n) * .18, g.normal(size=n) * .18); C = vary(np.asarray(cols)[g.integers(0, len(cols), n)], g, n, .10, .025)
+def stones(g, n, H, r=(.4, 1.5), cols=((.50, .47, .43), (.40, .37, .33), (.58, .54, .48)), mask=None, sink=.35, name='stones', flat=.65, pw=2.2, rough=.85, tint=.025):
+    sh = [ico(g, flat=flat) for _ in range(7)]; x, y = spots(n, g, mask); q = r[0] + (r[1] - r[0]) * g.uniform(0, 1, n) ** pw; R_ = rots(g.uniform(0, TAU, n), g.normal(size=n) * .18, g.normal(size=n) * .18); C = vary(np.asarray(cols)[g.integers(0, len(cols), n)], g, n, .10, tint)
     return scatter(name, sh, x, y, at(H, x, y) + q * (flat * .9 - sink), R_, q, C, g, rad=r[1], rough=rough)
 
 
@@ -189,8 +189,9 @@ def dirt(g):
 
 
 def gravel(g):
-    n1, n2 = spec(2.2, 31, 1, 18), spec(1.3, 32, 4); H = n1 * 2. + n2 * .8; ground(H, mix((.23, .205, .175), (.33, .295, .25), n2)); C = ((.50, .485, .46), (.41, .39, .365), (.58, .55, .51), (.35, .33, .31), (.47, .42, .36))
-    stones(g, 15000, H, (.3, 1.1), C, None, .15, 'fine', .7, 1.4); n3 = spec(1.6, 33, 4, 30); stones(g, 3600, H + .4, (.7, 2.4), C, step(.3, .65, n3), .2, 'mid', .65, 2.4); stones(g, 80, H, (2.2, 4.), C, step(.5, .7, n3), .3, 'big', .6, 1.8); return .435
+    """crushed rock in its own dust: the stones are only a little lighter than the soil, so that units stay easy to see on it"""
+    n1, n2 = spec(2.2, 31, 1, 18), spec(1.3, 32, 4); H = n1 * 2. + n2 * .8; ground(H, mix((.29, .26, .22), (.395, .355, .30), n2)); C = ((.43, .405, .365), (.365, .34, .305), (.48, .45, .405), (.32, .295, .265), (.415, .37, .31))
+    stones(g, 15000, H, (.3, 1.0), C, None, .3, 'fine', .7, 1.6, tint=.010); n3 = spec(1.6, 33, 4, 30); stones(g, 3000, H + .3, (.7, 2.4), C, step(.3, .65, n3), .4, 'mid', .65, 2.6, tint=.012); stones(g, 80, H, (2.2, 4.), C, step(.5, .7, n3), .45, 'big', .6, 1.8, tint=.012); return .435
 
 
 def sand(g):

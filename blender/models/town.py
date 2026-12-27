@@ -2,7 +2,7 @@
 Scale of the vehicles: a storey is 12 to 14 high, a door 10. Fronts face -y. A plot is 64 wide, so houses stay within 30 of its middle."""
 from cfart import *
 from bkit import *
-from neutral import _block, _house, car, facade, jag, rebar, rubble, wall
+from neutral import _block, _house, car, facade, inside, jag, mess, rebar, rubble, torn, wall
 
 
 # ---------------------------------------------------------------------------------------------------- parts
@@ -315,17 +315,39 @@ def storeys(a, P, z0, n, fh, bays, mat='plaster', pick='ggggbgp', w=.56, h=.54, 
     return H
 
 
+def rooms(a, P, z, h, sides, g, dark=()):
+    """closed core of a storey behind its broken edge: plastered walls with doorways; the sides in dark stand behind windows"""
+    a.prism(P, h, (0, 0, z), ax='z', mat='plaster')
+    for k in dark:
+        W, L = side(P, P, z, z + h, k)
+        with a.frame(W): a.box(L, h - .1, .3, (L / 2, 0, 0), 'black')
+    for k in sides:
+        W, L = side(P, P, z, z + h, k); n = max(1, int(L / 11))
+        if L < 5: continue
+        with a.frame(W):
+            a.box(L, 2.2, .3, (L / 2, 0, 0), 'char', hi=True)
+            for j in range(n):
+                x = (j + .5) * L / n; o = g.random(); a.box(4.4 if o < .6 else 7, h * .74 if o < .6 else h * .8, .35, (x, .1, 0), 'black')
+                if o < .3: a.box(3.8, h * .7, .3, (x + 3.4, .1, 1.7), 'wood', rot=(0, -64, 0), hi=True)
+
+
 def shell(a, P, z, n, fh, mat, cuts, seed=1):
     """upper floors torn open at the front right corner: P = rectangle (x0, x1, y0, y1); cuts = how far each floor is bitten off"""
     x0, x1, y0, y1 = P; g = random.Random(seed)
-    for k, c in enumerate(cuts):
-        zz = z + k * fh; cc = cuts[k] if k < len(cuts) else c; Q = [(x0, y0), (x1 - cc * 1.2, y0), (x1 - cc * .9, y0 + cc * .3), (x1 - cc * .4, y0 + cc * .4), (x1 - cc * .24, y0 + cc * .8), (x1, y0 + cc), (x1, y1), (x0, y1)]
-        a.prism(Q, 1.5, (0, 0, zz - .7), ax='z', mat='conc', ch=.1); I = [(x0, y0), (x1 - cc * 1.2 - 3, y0), (x1 - cc * 1.0, y0 + cc * .4), (x1 - cc * .5, y0 + cc * .7), (x1 - cc * .3, y0 + cc + 3), (x1, y0 + cc + 3), (x1, y1), (x0, y1)]; a.prism(I, fh - 1.4, (0, 0, zz + .7), ax='z', mat='char')
-        for (p, q, b) in ((Q[7], Q[0], 3), (Q[6], Q[7], 5), (Q[0], (Q[1][0] - g.uniform(1, 5), y0), max(1, int((Q[1][0] - x0) / 11))), ((x1, Q[5][1] + g.uniform(1, 5)), Q[6], max(1, int((y1 - Q[5][1]) / 12)))):
-            L = math.dist(p, q); w = L / b; wall(a, p, q, 1.6, lambda s, z1=zz + fh, L=L: z1, [((j + .5) * w - w * .28, (j + .5) * w + w * .28, zz + fh * .27, zz + fh * .81) for j in range(b)], mat, zz + .6, 'paint2', 'glass' if k < 1 else None, 5)
-        for j in range(5): x, y = lerp(x1 - cc * 1.2, x1, j / 4), lerp(y0, y0 + cc, max(0, j / 4 - .1)); rebar(a, [(x, y, zz)], .14, 3.4)
-        a.soot((x1 - cc * .5, y0 + cc * .4, zz + fh * .7), cc + 5, .55)
-    zt = z + len(cuts) * fh; cc = cuts[-1]; a.prism([(x0, y0), (x1 - cc * 1.25, y0), (x1 - cc * .8, y0 + cc * .5), (x1 - cc * .3, y0 + cc * .9), (x1, y0 + cc * 1.05), (x1, y1), (x0, y1)], 1.6, (0, 0, zt - .2), ax='z', mat='asph'); return zt
+    def cut(c): return [(x0, y0), (x1 - c * 1.2, y0), (x1 - c * .9, y0 + c * .3), (x1 - c * .4, y0 + c * .4), (x1 - c * .24, y0 + c * .8), (x1, y0 + c), (x1, y1), (x0, y1)]
+    a.prism(inset(rect(*P), .8), .3, (0, 0, z), ax='z', mat='conc2'); mess(a, rect(*P), cut(cuts[0]), z + .3, g, 2, 0)
+    for k, cc in enumerate(cuts):
+        zz = z + k * fh; Q = cut(cc); T = torn(Q, 1, 5, g, 2., 1.); a.prism(T, 1.5, (0, 0, zz - .7), ax='z', mat='conc2', ch=.1); a.prism(torn(Q, 1, 5, g, 3., 1.4, 2.4), .3, (0, 0, zz + .6), ax='z', mat=('wood', 'tile', 'conc')[(k + seed) % 3])
+        I = [(x0, y0), (Q[1][0] - 9, y0), (Q[2][0] - 8, Q[2][1] + 7), (Q[3][0] - 7, Q[3][1] + 8), (Q[4][0] - 8, Q[4][1] + 7), (x1, Q[5][1] + 9), (x1, y1), (x0, y1)]; rooms(a, I, zz + .7, fh - 1.4, (1, 2, 3, 4), g, (0, 5, 6, 7)); mess(a, Q, I, zz + .9, g, 2, 2)
+        for t in (2, 3): (p, q), (u, v) = Q[t], I[t]; wall(a, (u - (p - u) * .2, v - (q - v) * .2), (u + (p - u) * .85, v + (q - v) * .85), .8, jag(a, (0, zz + fh - .8), (5, zz + fh * .7), (12, zz + 2), amp=1.2), [], g.choice(('plaster', 'brick')), zz, step=1.5)
+        for (p, q, b, e) in ((Q[7], Q[0], 3, 0), (Q[6], Q[7], 5, 0), (Q[0], (Q[1][0] - g.uniform(0, 2), y0), max(1, int((Q[1][0] - x0) / 11)), 1), ((x1, Q[5][1] + g.uniform(0, 2)), Q[6], max(1, int((y1 - Q[5][1]) / 12)), -1)):
+            L = math.dist(p, q); w = L / b; J = [g.uniform(-1.4, 1.4) for _ in range(40)]
+            def top(s, z1=zz + fh, L=L, e=e, J=J): d = L - s if e > 0 else s if e < 0 else 99; return z1 if d > 6 else z1 - (6 - d) / 6 * fh * .8 + J[int(s * 2) % 40]
+            wall(a, p, q, 1.6, top, [((j + .5) * w - w * .28, (j + .5) * w + w * .28, zz + fh * .27, zz + fh * .81) for j in range(b)], mat, zz + .6, 'paint2', 'glass' if k < 1 else None, 1.7 if e else 5)
+        rebar(a, [(x + g.uniform(-.6, .3), y + g.uniform(0, .6), zz) for x, y in T[2:-3][::2]], .15, 3.8); a.soot((x1 - cc * .5, y0 + cc * .4, zz + fh * .7), cc + 5, .45)
+    zt = z + len(cuts) * fh; cc = cuts[-1]; R = [(x0, y0), (x1 - cc * 1.25, y0), (x1 - cc * .8, y0 + cc * .5), (x1 - cc * .3, y0 + cc * .9), (x1, y0 + cc * 1.05), (x1, y1), (x0, y1)]; T = torn(R, 1, 4, g, 2.2, 1.1); a.prism(T, 1.6, (0, 0, zt - .2), ax='z', mat='asph', ch=.1); rebar(a, [(x, y, zt + .4) for x, y in T[2:-3][::2]], .15, 3.8)
+    for p, q in ((R[0], (R[1][0] - 3, y0)), (R[6], R[0]), (R[5], R[6]), ((x1, R[4][1] + 3), R[5])): wall(a, p, q, 1.4, lambda s: zt + 3.4, [], 'conc', zt + 1, step=9)
+    return zt
 
 
 def c_tower():
@@ -348,10 +370,9 @@ def c_flats():
     zt = shell(a, (13, 44, -14, 20), B, 1, fh, 'plaster', (13,), 9)
     for x0, x1, z in ((-44, -9, A),): Q = rect(x0, x1, -14, 20); parapet(a, Q, z, 1.4, 2, 'conc'); a.prism(inset(Q, 1.4), .15, (0, 0, z), ax='z', mat='asph'); roofstuff(a, x0 + 1, x1 - 1, -12, 18, z + .15, 6, 11); a.box(11, 9, 9.6, (-26, 12, z), 'plaster', ch=.1); a.box(12, 10, .9, (-26, 12, z + 9.6), 'conc', ch=.1); a.door(4, 7.6, (-26, 7.4, z + .2)); [acunit(a, 5.4, 4.6, 4, (x, -4, z + .2)) for x in (-39, -31, -16)]; a.antenna(15, (-29, 13, z + 10.4), .26); a.antenna(11, (-23, 13, z + 10.4), .22); dish(a, (-14, 12, z + .2), 2.2)
     # the gap: floor slabs, party walls with wallpaper, rubble on the third floor
-    a.prism([(-9, -14), (-3, -13), (0, -4), (5, 2), (13, 4), (13, 20), (-9, 20)], 1.4, (0, 0, H + fh - .6), ax='z', mat='conc', ch=.1); a.prism(rect(-9, 13, -14, 20), .4, (0, 0, H), ax='z', mat='conc2'); [a.box(1.6, 1.6, 12.6, (x, y, H), 'conc') for x, y in ((-2, 4), (6, 10), (0, 17), (10, 17))]; wall(a, (13, 20), (-9, 20), 1.6, jag(a, (0, H + 26), (6, H + 19), (12, H + 22), (22, H + 26), amp=1.6), [(3, 8, H + 4, H + 10), (13, 18, H + 4, H + 10)], 'plaster', H, step=3)
+    G = [(-9, -14), (-3, -13), (0, -4), (5, 2), (13, 4), (13, 20), (-9, 20)]; T = torn(G, 1, 4, g, 2., 1.); a.prism(T, 1.4, (0, 0, H + fh - .6), ax='z', mat='conc2', ch=.1); a.prism(torn(G, 1, 4, g, 3, 1.4, 2.6), .3, (0, 0, H + fh + .6), ax='z', mat='wood'); rebar(a, [(x, y, H + fh) for x, y in T[2:-3][::2]], .15, 3.6); a.prism(rect(-9, 13, -14, 20), .4, (0, 0, H), ax='z', mat='tile'); mess(a, rect(-9, 13, -14, 20), [(-9, 6), (13, 6), (13, 20), (-9, 20)], H + .4, g, 2, 3); mess(a, G, [(-9, 16), (13, 16), (13, 20), (-9, 20)], H + fh + .8, g, 2, 3); [a.box(1.6, 1.6, 12.6, (x, y, H), 'conc') for x, y in ((-2, 4), (6, 10), (0, 17), (10, 17))]; wall(a, (13, 20), (-9, 20), 1.6, jag(a, (0, H + 26), (6, H + 19), (12, H + 22), (22, H + 26), amp=1.6), [(3, 8, H + 4, H + 10), (13, 18, H + 4, H + 10)], 'plaster', H, step=3)
     for x, s, m in ((-8.9, 90, 'red'), (12.9, -90, 'plaster')): a.shape([(-15, .8), (17, .8), (17, 12), (-15, 12)] if s > 0 else [(-17, .8), (15, .8), (15, 12), (-17, 12)], (x, 0, H + .3), (90, 0, s), 'plaster' if m == 'red' else 'wood', .06)
     rubble(a, 2, -4, 9, 9, 4, 14, ('conc', 'conc2', 'plaster', 'brick'), 12, 'conc2', 3.4)
-    rebar(a, [(-3, -12, H + fh), (0, -5, H + fh), (4, 1, H + fh), (9, 3.6, H + fh)], .15, 4)
     F, L = side(rect(-44, 44, -14, 20), rect(-44, 44, -14, 20), 0, 39, 0)
     with a.frame(F): doorway(a, L / 2, 8.6, 10.4, 'glass', True); [a.pipe([(x, 0, .8), (x, 39, .8)], .5, 'rust', n=6) for x in (9.8, 39, 58, 78)]
     rubble(a, 4, -21, 14, 6, 4, 18, ('conc', 'conc2', 'plaster', 'brick'), 13, 'conc2', 3.4)
@@ -361,18 +382,31 @@ def c_flats():
 
 def c_ruin():
     """gutted office block, floors showing where the front has come down"""
-    a = Art('c_ruin', 1536, ex=1.2, zdust=12); a.fac = 'n'; fh = 13.5; X = -42; a.prism([(-46, -26), (30, -26), (46, -6), (46, 28), (-46, 28)], 12.6, (0, 0, -12), ax='z', mat='conc2', ch=.2)
+    a = Art('c_ruin', 1536, ex=1.2, zdust=12); a.fac = 'n'; fh = 13.5; X = -42; g = random.Random(5); a.prism([(-46, -26), (30, -26), (46, -6), (46, 28), (-46, 28)], 12.6, (0, 0, -12), ax='z', mat='conc2', ch=.2)
     F = [[(X, -22), (20, -22), (28, -8), (40, 0), (42, 24), (X, 24)], [(X, -22), (8, -22), (14, -12), (26, 0), (38, 24), (X, 24)], [(X, -22), (-6, -22), (-1, -12), (12, 2), (24, 24), (X, 24)], [(X, -22), (-20, -22), (-13, -8), (-3, 4), (8, 24), (X, 24)], [(X, -19), (-30, -14), (-22, 0), (-10, 10), (-6, 24), (X, 24)]]
-    def inside(P, x, y):
-        c = False
-        for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1]):
-            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0: c = not c
-        return c
-    for i, f in enumerate(F): a.prism(f, 1.7, (0, 0, fh * (i + 1) - 1.7), ax='z', mat='conc', ch=.2); [a.box(2.2, 2.2, fh - 1.6, (x, y, fh * i - .1), 'conc', ch=.1) for x in range(-38, 40, 13) for y in (-19, 0, 20) if (i == 0 or inside(F[i - 1], x, y)) and inside(f, x - 1, y + 1)]; rebar(a, [(x + g, y, fh * (i + 1) - .8) for (x, y) in f[1:5] for g in (-2, 0)], .14, 4)
-    for i in range(4): P = [(x - 3 * (k in (1, 2, 3, 4)), y + 9 * (k in (0, 1, 2))) for k, (x, y) in enumerate(F[i])]; a.prism(P, fh - 2.2, (0, 0, fh * i + .2), ax='z', mat='dark') if i < 4 else None
+    # floors: a broken slab with bent bars, what is left of its covering, pillars below
+    for i, f in enumerate(F):
+        T = torn(f, 1, 4, g); z = fh * (i + 1); a.prism(T, 1.7, (0, 0, z - 1.7), ax='z', mat='conc2', ch=.12); a.prism(torn(f, 1, 4, g, 3.4, 1.9, 3.2), .3, (0, 0, z - .06), ax='z', mat=('tile', 'conc', 'wood', 'conc', 'asph')[i])
+        for x in range(-38, 40, 13):
+            for y in (-19, 0, 20):
+                if (i == 0 or inside(F[i - 1], x, y)) and inside(f, x - 1, y + 1): a.box(2.2, 2.2, fh - 1.6, (x, y, fh * i - .1), 'conc', ch=.1)
+                elif i and inside(F[i - 1], x - 2, y + 2): h = g.uniform(2, 7); a.box(2.2, 2.2, h, (x, y, fh * i - .1), 'conc', ch=.1, tp=(.8, .7)); rebar(a, [(x + u, y + v, fh * i + h) for u in (-.7, .7) for v in (-.7, .7)], .13, 2.6)
+        rebar(a, [(x + g.uniform(-.8, .3), y + g.uniform(0, .8), z - .9) for (x, y) in T[2:-2][::2]], .15, 4.4)
+    # rooms behind the broken edge: walls set back from it, with doorways
+    for i in range(4): P = [(x - 3 * (k in (1, 2, 3, 4)), y + 9 * (k in (0, 1, 2))) for k, (x, y) in enumerate(F[i])]; rooms(a, P, fh * i + .1, fh - 1.9, range(4), g, (4, 5)); a.soot((P[2][0], P[2][1] - 2, fh * i + 10), 17, .5)
+    # party walls, desks, cabinets and fallen plaster on the open part of every floor
+    for i in range(5): mess(a, F[i - 1] if i else [(X, -22), (30, -22), (40, 0), (42, 24), (X, 24)], F[i], fh * i + .2, g)
+    for i, t, h, m in ((0, 1.35, 9, 'brick'), (1, .5, 9, 'plaster'), (1, 2.4, 10, 'brick'), (2, .45, 10, 'plaster'), (2, 1.6, 8, 'plaster'), (3, 1.3, 9, 'brick'), (3, 2.5, 10, 'plaster'), (4, .6, 8, 'plaster'), (4, 1.7, 10, 'brick')):
+        (x0, y0), (x1, y1) = F[i][1 + int(t)], F[i][2 + int(t)]; L = math.dist((x0, y0), (x1, y1)); u, v = (y1 - y0) / L, -(x1 - x0) / L; x, y = lerp(x0, x1, t % 1), lerp(y0, y1, t % 1); z = fh * i; lo = F[i - 1] if i else [(X, -22), (30, -22), (40, 0), (42, 24), (X, 24)]; r = 13
+        while r > 3 and not inside(lo, x + u * r, y + v * r): r -= 1
+        wall(a, (x - u * 3, y - v * 3), (x + u * (r - 1), y + v * (r - 1)), .8, jag(a, (0, z + h + 2), (5, z + h), (r + 2, z + 1.6), amp=1.2), [(4.6, 8, z, z + 7.6)] if r > 10 else [], m, z, step=1.5)
     wn = [(s, s + 6.4, fh * k + 4, fh * k + 10.6) for s in (3.4, 13.4, 23.4, 33.4, 43.4, 53.4, 63.4, 73.4) for k in range(5)]
-    wall(a, (42, 24.4), (X, 24.4), 1.5, jag(a, (0, 14), (10, 32), (24, 40), (40, 56), (60, 68), (84, 70), amp=2), wn, 'plaster', glass='glass', step=5); wall(a, (X - .6, 24), (X - .6, -22), 1.5, jag(a, (0, 70), (22, 66), (32, 58), (46, 52), amp=2), [w for w in wn if w[1] < 44], 'plaster', glass='glass', step=5); wall(a, (X, -22.6), (20, -22.6), 1.5, jag(a, (0, 52), (10, 44), (20, 28), (34, 15), (62, 5), amp=2), [w for w in wn if w[1] < 58], 'plaster', glass='glass', step=5)
-    rubble(a, 24, -20, 22, 11, 9, 24, ('conc', 'conc2', 'plaster'), 7, 'conc2', 5.4); rubble(a, -14, -26, 16, 4, 3, 12, ('conc', 'conc2', 'plaster'), 8, 'conc2', 3.4); a.prism([(-14, 0), (14, 0), (12, 16), (-10, 18)], 1.7, (20, -16, 14), ax='z', mat='conc', rot=(-34, 20, 0)); a.prism([(-9, 0), (8, 0), (9, 12), (-8, 10)], 1.6, (-6, -10, 30), ax='z', mat='conc', rot=(-46, 12, 8)); a.soot((-6, -20, 40), 26, .5); a.soot((-30, -22, 30), 12, .6); return a
+    wall(a, (42, 24.4), (X, 24.4), 1.5, jag(a, (0, 14), (10, 32), (24, 40), (40, 56), (60, 68), (84, 70), amp=2.4), wn, 'plaster', glass='glass', step=2.2); wall(a, (X - .6, 24), (X - .6, -22), 1.5, jag(a, (0, 70), (22, 66), (32, 58), (46, 52), amp=2.4), [w for w in wn if w[1] < 44], 'plaster', glass='glass', step=2.2); wall(a, (X, -22.6), (20, -22.6), 1.5, jag(a, (0, 52), (10, 44), (20, 28), (34, 15), (62, 5), amp=2.4), [w for w in wn if w[1] < 58], 'plaster', glass='glass', step=2.2)
+    rubble(a, 24, -20, 22, 11, 9, 24, ('conc', 'conc2', 'plaster', 'brick'), 7, 'conc2', 5.4); rubble(a, -14, -26, 16, 4, 3, 12, ('conc', 'conc2', 'plaster'), 8, 'conc2', 3.4)
+    # pieces of floor that hang from their bars
+    for Q, p, r in (([(-14, 0), (14, 0), (12, 16), (-10, 18)], (20, -16, 14), (-34, 20, 0)), ([(-9, 0), (8, 0), (9, 12), (-8, 10)], (-6, -10, 30), (-46, 12, 8)), ([(-6, 0), (7, 0), (5, 9), (-5, 8)], (30, -5, 10), (-58, -8, 50)), ([(-5, 0), (5, 0), (4, 8), (-5, 7)], (-15, -9, 52), (-62, 4, 40))): a.prism(torn(Q, 0, 3, g, 3, .8), 1.6, p, ax='z', mat='conc2', rot=r, ch=.1)
+    rubble(a, 37, -7, 8, 6, 3, 9, ('conc', 'conc2', 'brick'), 9, 'conc2', 3); zt = fh * 5 + .2; acunit(a, 8, 6, 5, (-32, 14, zt), fans=2); a.cyl(1.2, 3.4, (-20, 17, zt), 'girder', seg=10); a.pipe([(-37, 4, zt), (-37, 4, zt + 4), (-34.5, 4, zt + 5)], .6, 'rust', n=7)
+    a.soot((-6, -20, 40), 26, .5); a.soot((-30, -22, 30), 12, .6); a.soot((14, -4, 28), 16, .45); a.soot((-14, 8, 66), 14, .5); return a
 
 
 def c_office():

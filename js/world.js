@@ -19,7 +19,7 @@ function buildOutland(){
   geo.computeVertexNormals();groundPlain(geo);
   /* under the battlefield it only has to stay out of sight, even below a river bank between two of its points */
   for(const i of ins){let a=1e9,b=-1e9;for(let k=0;k<9;k++){const h=hAt(p.getX(i)+(k%3-1)*T,p.getZ(i)+((k/3|0)-1)*T);a=Math.min(a,h);b=Math.max(b,h)}p.setY(i,CHW?-CH_D-60:a-10-(b-a)/2)}
-  const ground=new THREE.Mesh(geo,groundMat(0));ground.receiveShadow=true;world.add(ground);noMirror.push(ground);
+  const ground=new THREE.Mesh(geo,groundMat(0));ground.receiveShadow=true;ground.renderOrder=2;world.add(ground);noMirror.push(ground);
 }
 function terrainGeo(){
   const geo=new THREE.PlaneGeometry(WW,WH,MW*2,MH*2);geo.rotateX(-Math.PI/2);geo.translate(WW/2,0,WH/2);

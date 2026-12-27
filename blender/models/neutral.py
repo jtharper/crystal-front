@@ -3,15 +3,19 @@ from cfart import *
 from bkit import *
 
 
-def rubble(a, x, y, rx, ry, h, n=9, mats=('conc2', 'brick', 'conc'), seed=1, base='dirt', big=2.6):
-    """heap of broken masonry: a lumpy mound with chunks and splintered beams on it"""
-    g = random.Random(seed); N = 14; rings = []
-    for k, (q, z) in enumerate(((1.12, DEEP * .5), (1., .1), (.72, h * .55), (.36, h * .92), (.08, h))): rings.append([(x + rx * q * math.cos(R(360 * i / N)) * (1 + (g.random() - .5) * .3 * (k < 4)), y + ry * q * math.sin(R(360 * i / N)) * (1 + (g.random() - .5) * .3 * (k < 4)), z * (1 + (g.random() - .5) * .3) if k > 1 else z) for i in range(N)])
-    a.loft(rings, base, (0, 1), smooth=50)
-    def spot(): b, q = g.uniform(0, 360), math.sqrt(g.random()) * .95; return x + rx * q * math.cos(R(b)), y + ry * q * math.sin(R(b)), h * max(0, 1 - q ** 1.3) * .9
+def rubble(a, x, y, rx, ry, h, n=9, mats=('conc2', 'brick', 'conc'), seed=1, base='dirt', big=2.6, deep=DEEP * .5, z0=0.):
+    """heap of broken masonry: a rough mound with blocks, chunks, bent bars and splintered beams on it; deep = how far it reaches into the ground, z0 = height of the floor it lies on"""
+    if z0:
+        with a.at(0, 0, z0): return rubble(a, x, y, rx, ry, h, n, mats, seed, base, big, deep)
+    g = random.Random(seed); L = rx * ry > 50; N = 26 if L else 14; rings = []; V = ((1.12, deep), (1., .1), (.86, h * .3), (.7, h * .55), (.53, h * .76), (.36, h * .9), (.2, h * .98), (.06, h)) if L else ((1.12, deep), (1., .1), (.72, h * .55), (.36, h * .92), (.08, h))
+    for k, (q, z) in enumerate(V): rings.append([(x + rx * q * math.cos(R(360 * i / N)) * (1 + (g.random() - .5) * .3 * (k < 4)), y + ry * q * math.sin(R(360 * i / N)) * (1 + (g.random() - .5) * .3 * (k < 4)), z * (1 + (g.random() - .5) * .3) if k > 1 else z) for i in range(N)])
+    a.loft(rings, base, (0, 1), smooth=16 if L else 50)
+    def spot(): b, q = g.uniform(0, 360), math.sqrt(g.random()) * .95; return x + rx * q * math.cos(R(b)), y + ry * q * math.sin(R(b)), h * max(0, 1 - q ** (2.2 if L else 1.3)) * (1 if L else .9)
     for i in range(n): s = g.uniform(.45, 1) * big; a.cbox(s * g.uniform(.8, 1.5), s, s * g.uniform(.35, .8), spot(), g.choice(mats), rot=(g.uniform(-35, 35), g.uniform(-35, 35), g.uniform(0, 180)), ch=.15)
+    if L: [a.box(.8, .5, g.uniform(4, 8), spot(), g.choice(('wood', 'rust')), rot=(g.uniform(-70, 70), g.uniform(-70, 70), 0)) for _ in range(5)]
     with a.hi():
-        for i in range(n * 9): s = g.uniform(.25, .8); p = spot(); a.cbox(s * g.uniform(.8, 1.7), s, s * .7, (p[0], p[1], p[2] + .15), g.choice(mats), rot=(g.uniform(-50, 50), g.uniform(-50, 50), g.uniform(0, 180)))
+        for i in range(int(n * 9 * max(1, min(6, rx * ry / 30)))): s = g.uniform(.25, .8) * (1.5 if L and i % 5 == 0 else 1); p = spot(); a.cbox(s * g.uniform(.8, 1.7), s, s * .7, (p[0], p[1], p[2] + .15), g.choice(mats), rot=(g.uniform(-50, 50), g.uniform(-50, 50), g.uniform(0, 180)))
+        if L: rebar(a, [spot() for _ in range(9)], .12, 3)
 
 
 def wall(a, p, q, th, top, holes=(), mat='plaster', z0=DEEP, frame='wood', glass=None, step=1.7):
@@ -46,6 +50,40 @@ def jag(a, *pts, amp=.7):
 
 def rebar(a, pts, r=.09, l=1.8):
     for x, y, z in pts: b = a.rng.uniform(0, 6.3); a.pipe([(x, y, z), (x + .5 * l * math.cos(b), y + .5 * l * math.sin(b), z + a.rng.uniform(-.2, .8)), (x + l * math.cos(b), y + l * math.sin(b), z + a.rng.uniform(-1.4, .5))], r, 'rust', n=4, hi=True)
+
+
+def torn(P, i0, i1, g, step=2.4, amp=1.3, back=0.):
+    """outline P with the corners i0..i1 broken into teeth; back pulls that stretch inwards"""
+    out = []
+    for i, p in enumerate(P):
+        q = P[(i + 1) % len(P)]; L = math.dist(p, q); u, v = -(q[1] - p[1]) / L, (q[0] - p[0]) / L
+        if not i0 <= i <= i1: out.append(p); continue
+        if i > i0: o = P[i - 1]; l = math.dist(o, p); u, v = (u - (p[1] - o[1]) / l) / 2, (v + (p[0] - o[0]) / l) / 2
+        out.append((p[0] + u * back, p[1] + v * back))
+        if i < i1:
+            n = max(2, round(L / step)); u, v = -(q[1] - p[1]) / L, (q[0] - p[0]) / L
+            for k in range(1, n): d = back + g.uniform(-amp, amp); t = (k + g.uniform(-.3, .3)) / n; out.append((lerp(p[0], q[0], t) + u * d, lerp(p[1], q[1], t) + v * d))
+    return out
+
+
+def inside(P, x, y):
+    c = False
+    for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1]):
+        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0: c = not c
+    return c
+
+
+def mess(a, lo, up, z, g, mounds=3, things=3, dens=5, k=1.):
+    """what lies about on an open floor: lo = its outline, up = the part that still has a room on it, k = size of one unit"""
+    X, Y = [p[0] for p in lo], [p[1] for p in lo]; d = 2 * k; S = [(x, y) for x in [min(X) + d * (i + 1) for i in range(int((max(X) - min(X)) / d) - 1)] for y in [min(Y) + d * (i + 1) for i in range(int((max(Y) - min(Y)) / d) - 1)] if inside(lo, x, y) and inside(lo, x + 2.4 * k, y - 2 * k) and not inside(up, x - .6 * k, y + 1.4 * k)]; g.shuffle(S)
+    for x, y in S[:mounds + 1]: a.cbox(g.uniform(1.5, 3) * k, g.uniform(1.2, 2.2) * k, g.uniform(.6, 1.2) * k, (x, y, z + .4 * k), g.choice(('conc', 'conc2', 'plaster')), rot=(g.uniform(-14, 14), g.uniform(-14, 14), g.uniform(0, 180)), ch=.1 * k)
+    with a.hi():
+        for x, y in S * dens: w = g.uniform(.2, .8) * k; a.cbox(w * g.uniform(.9, 1.8), w, w * .7, (x + g.uniform(-k, k), y + g.uniform(-k, k), z + .2 * k), g.choice(('conc', 'conc2', 'plaster', 'brick')), rot=(g.uniform(-40, 40), g.uniform(-40, 40), g.uniform(0, 180)))
+    for x, y in S[4:4 + mounds]: r = g.uniform(2.2, 4) * k; rubble(a, x, y, r, r * .8, r * .34, 3, ('conc', 'conc2', 'plaster'), g.randrange(999), 'conc2', 1.5 * k, -.2 * k, z)
+    for x, y in S[8:8 + things]:
+        with a.at(x, y, z, rz=g.uniform(-25, 25), sc=k):
+            if g.random() < .6: a.box(4.2, 2.1, .3, (0, 0, 2.2), 'wood', ch=.06); [a.box(.3, 1.9, 2.2, (q * 1.8, 0, 0), 'steel') for q in (-1, 1)]
+            else: a.box(1.8, 1.7, 4.4, (0, 0, 0), 'girder', ch=.08, rot=(0, g.choice((0, 0, 86)), 0))
 
 
 def spike_n():
@@ -133,12 +171,16 @@ def _house(a):
 def _block(a):
     """corner of a concrete building: slabs, pillars, hanging floors and rebar (27 by 24; town.py enlarges it)"""
     F = [[(-12.6, -11), (6, -11), (8.4, -5), (12, -1.4), (12.6, 11), (-12.6, 11)], [(-12.6, -11), (-1, -11), (1.4, -4.6), (6.4, .4), (8, 11), (-12.6, 11)], [(-12.6, -4), (-5, -2.4), (-3.4, 3), (2, 11), (-12.6, 11)]]
-    for i, f in enumerate(F): a.prism(f, 1.0, (0, 0, 7.6 + 7.6 * i), ax='z', mat='conc', ch=.12)
+    g = random.Random(4)
+    for i, f in enumerate(F):
+        T = torn(f, 1, 4, g, 1.2, .55); z = 7.6 + 7.6 * i; a.prism(T, 1.0, (0, 0, z), ax='z', mat='conc2', ch=.06); a.prism(torn(f, 1, 4, g, 1.7, .8, 1.5), .16, (0, 0, z + .95), ax='z', mat=('tile', 'wood', 'conc')[i])
+        rebar(a, [(x, y, z + .5) for x, y in T[2:-3][::2]], .09, 2.2); mess(a, f, F[i + 1] if i < 2 else [], z + 1.1, g, 2, 2, 5, .55)
+    for x, y0, y1, z, h in ((-3.6, -10.6, -4, 8.7, 6), (3.4, -6, 1.5, 8.7, 5), (-7, -10.4, -3, 16.3, 5.4), (1.4, -3, 4, 16.3, 5)): wall(a, (x, y1), (x, y0), .5, jag(a, (0, z + h + 1), (3, z + h * .7), (7, z + .8), amp=.7), [], 'brick' if x < 0 else 'plaster', z, step=.9)
     for x, y, h in ((-11.4, -9.8, 23.4), (-3.4, -9.8, 15.2), (4.4, -9.8, 9.6), (-11.4, 0, 27), (-2.6, .4, 23), (6, .4, 13), (11.2, 1, 6), (-11.4, 9.8, 28), (-3, 9.8, 24.6), (5.4, 9.8, 17), (11.4, 9.8, 11)): a.box(1.5, 1.5, h, (x, y, 0), 'conc', ch=.1); rebar(a, [(x + .4 * i, y + .4 * j, h) for i in (-1, 1) for j in (-1, 1)], .09, 1.4) if h not in (23.4, 28) else None
     wall(a, (-12.2, 10.6), (-12.2, -10.6), .8, jag(a, (0, 28), (12, 26), (16, 22), (21.2, 21)), [(s, s + 4.4, z, z + 3.6) for s in (2, 8.4, 14.6) for z in (2.6, 10.4, 18.2)], 'plaster', glass='glass'); wall(a, (12.2, 10.6), (-12.2, 10.6), .8, jag(a, (0, 10), (6, 13), (10, 19), (15, 25), (24.4, 28)), [(s, s + 4.4, z, z + 3.6) for s in (3, 10, 17) for z in (2.6, 10.4, 18.2)], 'plaster', glass='glass')
     wall(a, (-12.2, -10.6), (4, -10.6), .8, jag(a, (0, 14), (6, 11), (10, 5), (16.2, 2.6)), [(2, 6, 2.6, 6.2), (9.6, 13.4, 2.6, 6.2)], 'plaster')
     a.prism([(-6, 0), (6, 0), (6.6, 5), (4, 8), (-3, 8.4), (-6.4, 5)], .9, (7.4, -5.4, 4.0), ax='z', mat='conc', rot=(14, 38, 20)); rubble(a, 8, -7, 8, 6.4, 3.4, 12, ('conc', 'conc2', 'plaster'), 5, 'conc2'); rubble(a, -4, -3, 6, 5, 1.8, 5, ('conc', 'conc2'), 6, 'conc2')
-    rebar(a, [(6.4, -10, 8.1), (7.4, -7.6, 8.1), (8.6, -4.6, 8.1), (10.6, -2.4, 8.1), (0, -9, 15.7), (.9, -6, 15.7), (3.4, -2.4, 15.7), (5.8, 0, 15.7), (-4.2, -1, 23.3), (-3.4, 3, 23.3), (-1, 6.8, 23.3)], .1, 2.4); a.soot((-2, -6, 12), 12, .45)
+    a.soot((-2, -6, 12), 12, .45)
 
 
 def p_pillbox():

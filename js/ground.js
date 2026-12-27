@@ -5,7 +5,7 @@
    Smaller than modelled, so that blades, pebbles and slabs have the right size beside a soldier. Roads and the yards of the bases (G_YARD) keep their width */
 const G_TW=192,G_TILE=128,G_SLAB=128,G_SL=1.5;
 /* average colour (used until the pictures have loaded), height range in game units, how many times finer than G_TILE it is laid */
-const G_TEX={grass:[[.32,.38,.16],4.55],dry:[[.46,.42,.24],3.84],dirt:[[.48,.36,.24],3.35],gravel:[[.45,.43,.41],4.33],sand:[[.71,.58,.40],3.76,1.5],crack:[[.60,.47,.33],2.93,1.7],snow:[[.76,.79,.84],4.26,1.2],
+const G_TEX={grass:[[.32,.38,.16],4.55],dry:[[.46,.42,.24],3.84],dirt:[[.48,.36,.24],3.35],gravel:[[.48,.44,.38],3.36],sand:[[.71,.58,.40],3.76,1.5],crack:[[.60,.47,.33],2.93,1.7],snow:[[.76,.79,.84],4.26,1.2],
   mud:[[.32,.27,.20],2.23],forest:[[.32,.26,.14],3.47,1.6],conc:[[.50,.49,.46],1.7],rock:[[.45,.42,.38],17.5],infest:[[.17,.27,.17],4.69],asphalt:[[.36,.36,.35],1.6],roads:[[.38,.37,.34],2.91]};
 /* which ground lies where. a, b, c: the open country (b and c appear where the two numbers of mix are exceeded by slow noise: lower = more);
    g around rocks, m river banks, f under trees, k steep slopes. Each: texture, tint r g b, roughness */
@@ -299,7 +299,7 @@ const G_MAIN=`
  diffuseColor.rgb=gC;`;
 function groundCompile(inside){return sh=>{cfCompile(sh);Object.assign(sh.uniforms,GU);sh.uniforms.uGIn={value:inside};
   sh.vertexShader='varying vec3 vGN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGN=normal;');
-  sh.fragmentShader=G_PARS+sh.fragmentShader.replace('#include <map_fragment>',G_MAIN)
+  sh.fragmentShader=G_PARS+sh.fragmentShader.replace('#include <map_fragment>',G_MAIN).replace('texture2D(uCfTb,vCfW.xz/uCfSize).r','tb.r')
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=cfRgh;')
     .replace('#include <normal_fragment_maps>','{vec3 b=gB*'+G_SL.toFixed(1)+'*(1.-cfPud*.92);normal=normalize(normal+(viewMatrix*vec4(b,0.)).xyz);}')
     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=gE;')
