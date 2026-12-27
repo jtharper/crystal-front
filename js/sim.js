@@ -6,13 +6,48 @@ function addUnit(type,side,x,y){
   if(d.air){u.air=true;u.alt=0;u.v=0;u.ammo=d.ammo||0;u.padI=-1;u.home=null;u.dest=null;u.as='fly'}
   u.tang=u.ang;units.push(u);return u;
 }
-function dims(t,rot){const d=BDEF[t];return rot&1?{w:d.h,h:d.w}:{w:d.w,h:d.h}}
+/* rot counts quarter turns clockwise and may lie anywhere between them, to the degree. tx, ty, w and h of a building are the
+   tiles it covers at the nearest quarter turn; b.cells are the tiles it really blocks, b.edge those that only a corner reaches into */
+const ROT1=90,rotFix=r=>{const n=Number.isFinite(+r)?Math.round(r*ROT1)%(4*ROT1):0;return (n<0?n+4*ROT1:n)/ROT1};
+const skew=rot=>(rot||0)%1!==0;
+function dims(t,rot){const d=BDEF[t];return Math.round(rot)&1?{w:d.h,h:d.w}:{w:d.w,h:d.h}}
 const DOOR=[[0,1],[-1,0],[0,-1],[1,0]];
-function doorPt(b){const r=b.rot||0;return r===0?[b.tx+b.w/2,b.ty+b.h+.5]:r===1?[b.tx-.5,b.ty+b.h/2]:r===2?[b.tx+b.w/2,b.ty-.5]:[b.tx+b.w+.5,b.ty+b.h/2]}
+/* the way the door looks, and the point in front of it (in tiles) */
+const doorDir=b=>{const r=b.rot||0;return skew(r)?[-Math.sin(r*Math.PI/2),Math.cos(r*Math.PI/2)]:DOOR[r]};
+function doorPt(b){const r=b.rot||0;if(skew(r)){const d=doorDir(b),l=BDEF[b.type].h/2+.5;return [b.tx+b.w/2+d[0]*l,b.ty+b.h/2+d[1]*l]}
+  return r===0?[b.tx+b.w/2,b.ty+b.h+.5]:r===1?[b.tx-.5,b.ty+b.h/2]:r===2?[b.tx+b.w/2,b.ty-.5]:[b.tx+b.w+.5,b.ty+b.h/2]}
+/* the outline of a building: middle, half width and depth, turn */
+const boxOf=(t,tx,ty,rot)=>{const d=dims(t,rot),B=BDEF[t],a=-(rot||0)*Math.PI/2;return {x:(tx+d.w/2)*T,y:(ty+d.h/2)*T,hw:B.w*T/2,hh:B.h*T/2,c:Math.cos(a),s:Math.sin(a)}};
+const boxB=b=>boxOf(b.type,b.tx,b.ty,b.rot);
+/* a point seen from a building: x along its front, z out of the door (the reverse of refLocal) */
+const boxLoc=(q,x,y)=>{const dx=x-q.x,dy=y-q.y;return [dx*q.c-dy*q.s,dx*q.s+dy*q.c]};
+/* do two outlines overlap by more than m? */
+function boxHit(a,b,m){const dx=b.x-a.x,dy=b.y-a.y;
+  for(const q of [a,b])for(const [ux,uy] of [[q.c,-q.s],[q.s,q.c]]){
+    const r=o=>o.hw*Math.abs(o.c*ux-o.s*uy)+o.hh*Math.abs(o.s*ux+o.c*uy);if(Math.abs(dx*ux+dy*uy)>r(a)+r(b)-m)return false}
+  return true}
+function footprint(t,tx,ty,rot){
+  const d=dims(t,rot),cells=[],edge=[];
+  if(!skew(rot)){for(let y=ty;y<ty+d.h;y++)for(let x=tx;x<tx+d.w;x++)cells.push([x,y]);return {cells,edge}}
+  const q=boxOf(t,tx,ty,rot),R=Math.hypot(q.hw,q.hh)/T,cx=q.x/T,cy=q.y/T;
+  for(let y=Math.floor(cy-R);y<=Math.floor(cy+R);y++)for(let x=Math.floor(cx-R);x<=Math.floor(cx+R);x++){const [lx,lz]=boxLoc(q,(x+.5)*T,(y+.5)*T);
+    if(Math.abs(lx)<=q.hw+T*.2&&Math.abs(lz)<=q.hh+T*.2)cells.push([x,y]);
+    else if(boxHit(q,{x:(x+.5)*T,y:(y+.5)*T,hw:T/2,hh:T/2,c:1,s:0},2.5))edge.push([x,y])}
+  return {cells,edge}}
+/* corners of turned buildings: tile -> buildings that reach into it. Units drive through such a tile, but not through the corner */
+const corners=new Map();
+const inCorner=(x,y)=>{if(!corners.size)return false;const l=corners.get(ti(x,y));return !!l&&l.some(b=>{const [lx,lz]=boxLoc(b.box,x,y);return Math.abs(lx)<b.box.hw&&Math.abs(lz)<b.box.hh})};
+const solid=(x,y)=>occ[ti(x,y)]!==0||inCorner(x,y);
+function holdTiles(b){for(const [x,y] of b.cells)occ[y*MW+x]=2;
+  if(b.edge.length){b.box=boxB(b);for(const [x,y] of b.edge){const i=y*MW+x,l=corners.get(i);if(l)l.push(b);else corners.set(i,[b])}}}
+function freeTiles(b){for(const [x,y] of b.cells)occ[y*MW+x]=0;
+  for(const [x,y] of b.edge){const i=y*MW+x,l=(corners.get(i)||[]).filter(o=>o!==b);if(l.length)corners.set(i,l);else corners.delete(i)}}
+/* how far out from the middle of a building a point in its own frame has to lie to be clear of the tiles it blocks */
+function clearOf(b,lx,lz){if(!skew(b.rot))return lz;for(let k=0;k<8;k++,lz+=6){const p=refLocal(b,lx,lz),x=p.x/T|0,y=p.y/T|0;if(!b.cells.some(c=>c[0]===x&&c[1]===y))break}return lz}
 function addBld(type,side,tx,ty,rot){
   rot=rot||0;const d=dims(type,rot);
-  const b={id:nid++,k:'b',type,side,tx,ty,rot,w:d.w,h:d.h,x:(tx+d.w/2)*T,y:(ty+d.h/2)*T,hp:BDEF[type].hp,mhp:BDEF[type].hp,cool:0,tang:Math.PI/2,flash:0,seen:side===ME,cand:null,scan:0};
-  for(let y=ty;y<ty+d.h;y++)for(let x=tx;x<tx+d.w;x++)occ[y*MW+x]=2;
+  const b={id:nid++,k:'b',type,side,tx,ty,rot,w:d.w,h:d.h,x:(tx+d.w/2)*T,y:(ty+d.h/2)*T,hp:BDEF[type].hp,mhp:BDEF[type].hp,cool:0,tang:Math.PI/2+rot*Math.PI/2,flash:0,seen:side===ME,cand:null,scan:0,...footprint(type,tx,ty,rot)};
+  holdTiles(b);if(type==='refinery')b.appr=clearOf(b,DOCK.lx,DOCK.appr);
   blds.push(b);return b;
 }
 function findFree(tx,ty){
@@ -30,6 +65,7 @@ function findFree(tx,ty){
 }
 function edgeDist(u,t){
   if(t.k==='u')return Math.hypot(t.x-u.x,t.y-u.y)-8;
+  if(skew(t.rot)){const q=t.box||boxB(t),[lx,lz]=boxLoc(q,u.x,u.y);return Math.hypot(Math.max(0,Math.abs(lx)-q.hw),Math.max(0,Math.abs(lz)-q.hh))}
   const dx=Math.max(t.tx*T-u.x,0,u.x-(t.tx+t.w)*T),dy=Math.max(t.ty*T-u.y,0,u.y-(t.ty+t.h)*T);
   return Math.hypot(dx,dy);
 }
@@ -59,7 +95,7 @@ function hurt(e,dmg,from){
 function kill(e){
   e.dead=true;if(e.q&&e.q.length)sides[e.side].credits+=e.q.reduce((a,i)=>a+i.paid,0);sfx(e.k==='b'?'boomBig':'boomSmall',e.x,e.y);
   if(e.k==='b'){
-    for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)occ[y*MW+x]=0;
+    freeTiles(e);
     for(let i=0;i<5+e.w*e.h;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*e.w*T,y:e.y+(rng()-.5)*e.h*T,age:-rng()*.6,life:.7,r:18+rng()*18,src:e});
   }else if(e.air&&e.alt>8){for(let i=0;i<3;i++)fxs.push({t:'boom',x:e.x+(rng()-.5)*14,y:e.y+(rng()-.5)*14,h:e.alt+(rng()-.5)*8,age:-rng()*.2,life:.6,r:17,src:e})}
   else fxs.push({t:'boom',x:e.x,y:e.y,age:0,life:.5,r:UDEF[e.type].armor==='inf'?10:UDEF[e.type].r*2.4,src:e});
@@ -69,7 +105,7 @@ function kill(e){
 function los(x0,y0,x1,y1){
   const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy),n=Math.ceil(L/8),px=-dy/(L||1)*6,py=dx/(L||1)*6;
   for(let i=1;i<=n;i++){const t=i/n,x=x0+dx*t,y=y0+dy*t;
-    if(occ[ti(x,y)]||occ[ti(x+px,y+py)]||occ[ti(x-px,y-py)])return false}
+    if(solid(x,y)||solid(x+px,y+py)||solid(x-px,y-py))return false}
   return true;
 }
 function smooth(sx,sy,pts){
@@ -113,8 +149,8 @@ const goalOf=o=>o.path?o.path[o.path.length-1]:o;
 /* nearest spot around (x,y) on open ground that no other unit stands on or is heading to */
 function openSpot(x,y,u,taken){
   const r0=sepR(u),step=Math.max(12,r0*2.1);
-  const clear=(px,py)=>{if(px<T||py<T||px>WW-T||py>WH-T)return false;const i=ti(px,py);if(occ[i]||ter[i]===2)return false;
-    for(const [ax,ay] of [[-r0*.7,0],[r0*.7,0],[0,-r0*.7],[0,r0*.7]])if(occ[ti(px+ax,py+ay)])return false;
+  const clear=(px,py)=>{if(px<T||py<T||px>WW-T||py>WH-T)return false;if(solid(px,py)||ter[ti(px,py)]===2)return false;
+    for(const [ax,ay] of [[-r0*.7,0],[r0*.7,0],[0,-r0*.7],[0,r0*.7]])if(solid(px+ax,py+ay))return false;
     for(const o of units){if(o===u||o.dead||o.docked||o.air)continue;const g=goalOf(o),m=r0+sepR(o);if(Math.abs(g.x-px)<m&&Math.abs(g.y-py)<m&&Math.hypot(g.x-px,g.y-py)<m)return false}
     if(taken)for(const t of taken)if(Math.hypot(t.x-px,t.y-py)<r0+t.r)return false;return true};
   if(clear(x,y))return {x,y};
@@ -271,13 +307,13 @@ function updHarv(u,dt){
     case 'return':{
       if(!u.ref||u.ref.dead)u.ref=nearestRefinery(u);
       const r=u.ref;if(!r){u.hs='seek';break}
-      const ap=refLocal(r,DOCK.lx,DOCK.appr),apOk=ap.x>T&&ap.y>T&&ap.x<WW-T&&ap.y<WH-T&&!occ[ti(ap.x,ap.y)];
+      const ap=refLocal(r,DOCK.lx,r.appr),apOk=ap.x>T&&ap.y>T&&ap.x<WW-T&&ap.y<WH-T&&!occ[ti(ap.x,ap.y)];
       if(!apOk){if(edgeDist(u,r)<T*1.1){u.hs='unload';break}if(u.rep<=0){u.rep=.5;const dp=doorPt(r);setPath(u,dp[0]*T,dp[1]*T)}break}
       if(r.dock&&(r.dock.dead||r.dock.ref!==r||!r.dock.docked))r.dock=null;
       const dAp=Math.hypot(u.x-ap.x,u.y-ap.y);
       if(dAp<T*1.3&&!r.dock){r.dock=u;u.docked=true;u.hs='dockalign';u.path=[{x:ap.x,y:ap.y}];u.pi=0;break}
       /* it waits beside the way out, on the side it comes from */
-      if(u.rep<=0){u.rep=.6;const w=[-DOCK.wait,DOCK.wait].map(k=>refLocal(r,DOCK.lx+k,DOCK.appr+DOCK.wait)).filter(p=>p.x>T&&p.y>T&&p.x<WW-T&&p.y<WH-T&&!occ[ti(p.x,p.y)]).sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y))[0]||ap;
+      if(u.rep<=0){u.rep=.6;const w=[-DOCK.wait,DOCK.wait].map(k=>refLocal(r,DOCK.lx+k,r.appr+DOCK.wait)).filter(p=>p.x>T&&p.y>T&&p.x<WW-T&&p.y<WH-T&&!occ[ti(p.x,p.y)]).sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y))[0]||ap;
         if(r.dock?Math.hypot(w.x-u.x,w.y-u.y)>T*1.7:dAp>=T*1.3)setPath(u,w.x,w.y)}
       break}
     case 'dockalign':{const r=u.ref;if(!r||r.dead){relDock(u);u.hs='seek';break}const fa=refFace(r);u.ang=turn(u.ang,fa,dt*UDEF.harv.turn);
@@ -286,7 +322,7 @@ function updHarv(u,dt){
     case 'unload':{
       const take=Math.min(u.cargo,160*dt);u.cargo-=take;s.credits+=take*(s.ai?DIFF[s.diff||diffKey].inc:1);
       if(u.cargo<=.01){u.cargo=0;
-        if(u.docked&&u.ref&&!u.ref.dead){const ap=refLocal(u.ref,DOCK.lx,DOCK.appr);u.rev=true;u.hs='dockout';u.path=[{x:ap.x,y:ap.y}];u.pi=0}else{relDock(u);u.hs='seek'}}
+        if(u.docked&&u.ref&&!u.ref.dead){const ap=refLocal(u.ref,DOCK.lx,u.ref.appr);u.rev=true;u.hs='dockout';u.path=[{x:ap.x,y:ap.y}];u.pi=0}else{relDock(u);u.hs='seek'}}
       break}
     case 'dockout':{relDock(u);u.hs='seek';break}
     case 'harvest':{
@@ -339,9 +375,9 @@ function separate(){
       const d=Math.sqrt(d2)||.01,push=(m-d)/2;let ux=dx/d*push,uy=dy/d*push;
       /* who drives straight at another slips past it, and two that meet head-on both keep to the right */
       const fa=a.path?heads(a,dx/d,dy/d):0,fb=b.path?heads(b,-dx/d,-dy/d):0;
-      if(fa||fb){const k=fa&&fb?.9:(fa||fb)*.9,vx=ux-uy*k,vy=uy+ux*k;if(!occ[ti(a.x-vx,a.y-vy)]&&!occ[ti(b.x+vx,b.y+vy)]){ux=vx;uy=vy}}
-      if(!occ[ti(a.x-ux,a.y-uy)]){a.x-=ux;a.y-=uy}
-      if(!occ[ti(b.x+ux,b.y+uy)]){b.x+=ux;b.y+=uy}
+      if(fa||fb){const k=fa&&fb?.9:(fa||fb)*.9,vx=ux-uy*k,vy=uy+ux*k;if(!solid(a.x-vx,a.y-vy)&&!solid(b.x+vx,b.y+vy)){ux=vx;uy=vy}}
+      if(!solid(a.x-ux,a.y-uy)){a.x-=ux;a.y-=uy}
+      if(!solid(b.x+ux,b.y+uy)){b.x+=ux;b.y+=uy}
     }
   }
   separateAir();
@@ -382,9 +418,9 @@ function spawnUnit(s,t,pp){
   const pt=CAT[t]==='i'?'barracks':'factory';
   const p=pp&&!pp.dead?pp:blds.find(b=>b.side===s.id&&b.type===pt&&!b.dead);
   if(!p)return false;
-  {const bar_=p.type==='barracks',bi=bar_?(p.dn=((p.dn||0)+1)%2):0,lx=bar_?(bi?10:-10):0,a=refLocal(p,lx,bar_?21:24),o=refLocal(p,lx+(rng()-.5)*8,bar_?44:62);
+  {const bar_=p.type==='barracks',bi=bar_?(p.dn=((p.dn||0)+1)%2):0,lx=bar_?(bi?10:-10):0,a=refLocal(p,lx,bar_?21:24),ox=lx+(rng()-.5)*8,o=refLocal(p,ox,clearOf(p,ox,bar_?44:62));
     if(o.x>T&&o.y>T&&o.x<WW-T&&o.y<WH-T&&!occ[ti(o.x,o.y)]){const u=addUnit(t,s.id,a.x,a.y);u.ang=u.tang=refFace(p)+Math.PI;{const sp=openSpot(o.x,o.y,u);u.path=[{x:o.x,y:o.y}];if(Math.hypot(sp.x-o.x,sp.y-o.y)>2)u.path.push(sp)}u.pi=0;u.exitB=p;u.exitT=3.5;p.doorT=2.4;p.doorI=bi;if(p.rally&&t!=='harv')u.rally={x:p.rally.x+(rng()-.5)*T*2,y:p.rally.y+(rng()-.5)*T*2};return true}}
-  const dp=doorPt(p),dv=DOOR[p.rot||0],gi=findFree(dp[0]+(rng()-.5)*(dv[0]?0:2),dp[1]+(rng()-.5)*(dv[1]?0:2)),c=tc(gi);
+  const dp=doorPt(p),dv=doorDir(p),gi=findFree(dp[0]+(rng()-.5)*Math.abs(dv[1])*2,dp[1]+(rng()-.5)*Math.abs(dv[0])*2),c=tc(gi);
   const u=addUnit(t,s.id,c.x,c.y);u.ang=Math.atan2(dv[1],dv[0]);u.tang=u.ang;p.doorT=2.4;
   if(t!=='harv')setPath(u,c.x+dv[0]*T*2+(rng()-.5)*T*1.5,c.y+dv[1]*T*2+(rng()-.5)*T*1.5);
   if(p.rally&&t!=='harv')u.rally={x:p.rally.x+(rng()-.5)*T*2,y:p.rally.y+(rng()-.5)*T*2};
@@ -414,13 +450,20 @@ function tickProd(s,dt){
 function validPlace(sid,t,tx,ty,margin,rot){
   const d=dims(t,rot||0);margin=margin||0;
   if(tx<1||ty<1||tx+d.w>MW-1||ty+d.h>MH-1)return false;
+  /* outlines are compared only where one of the two stands at an angle; everywhere else the tiles say it all */
+  const sk=skew(rot),clash=()=>{const q=boxOf(t,tx,ty,rot);return blds.some(b=>!b.dead&&(sk||skew(b.rot))&&boxHit(q,b.box||boxB(b),4))};
+  if(sk){const F=footprint(t,tx,ty,rot);let x0=1e9,y0=1e9,x1=-1,y1=-1;
+    for(const L of [F.cells,F.edge])for(const [x,y] of L){if(x<1||y<1||x>=MW-1||y>=MH-1)return false;const i=y*MW+x;
+      if(occ[i]&&(L===F.cells||occ[i]!==2)||ter[i]===5||cry[i]>0)return false;
+      if(L===F.cells){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1)}}
+    return inBuildZone(sid,x0,y0,x1-x0,y1-y0)&&!clash()}
   for(let y=ty-margin;y<ty+d.h+margin;y++)for(let x=tx-margin;x<tx+d.w+margin;x++){
     if(x<0||y<0||x>=MW||y>=MH)continue;
     const i=y*MW+x;if(occ[i]||ter[i]===5)return false;
     if(margin&&(y<ty||y>=ty+d.h||x<tx||x>=tx+d.w))continue;
     if(cry[i]>0)return false;
   }
-  return inBuildZone(sid,tx,ty,d.w,d.h);
+  return inBuildZone(sid,tx,ty,d.w,d.h)&&!clash();
 }
 /* structures may only go up inside the build zone around one of your Command Yards */
 const BUILD_R=12;
@@ -435,7 +478,8 @@ function inBuildZone(sid,tx,ty,w,h){
 function deploySpot(u){
   const w=BDEF.outpost.w,h=BDEF.outpost.h,bx=Math.round(u.x/T-w/2),by=Math.round(u.y/T-h/2);
   const ok=(tx,ty)=>{if(tx<1||ty<1||tx+w>MW-1||ty+h>MH-1)return false;
-    for(let y=ty;y<ty+h;y++)for(let x=tx;x<tx+w;x++){const i=y*MW+x;if(occ[i]||ter[i]===5||ter[i]===2||cry[i]>0)return false}return true};
+    for(let y=ty;y<ty+h;y++)for(let x=tx;x<tx+w;x++){const i=y*MW+x;if(occ[i]||ter[i]===5||ter[i]===2||cry[i]>0)return false}
+    const q=boxOf('outpost',tx,ty,0);return !blds.some(b=>!b.dead&&skew(b.rot)&&boxHit(q,b.box,4))};
   for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]])if(ok(bx+dx,by+dy))return {tx:bx+dx,ty:by+dy};
   return null;
 }
@@ -446,9 +490,9 @@ function doDeploy(u){
   return true;
 }
 function placeBuilding(s,t,tx,ty,rot){
-  const b=addBld(t,s.id,tx,ty,rot),dp=doorPt(b),dv=DOOR[b.rot];b.born=time;  /* buildup.js shows how it is put together */
+  const b=addBld(t,s.id,tx,ty,rot),dp=doorPt(b),dv=doorDir(b);b.born=time;  /* buildup.js shows how it is put together */
   for(const u of units){if(u.dead)continue;
-    if(u.x>=tx*T-6&&u.x<=(tx+b.w)*T+6&&u.y>=ty*T-6&&u.y<=(ty+b.h)*T+6){const c=tc(findFree(dp[0],dp[1]));u.x=c.x;u.y=c.y;u.path=null}}
+    if(skew(b.rot)?edgeDist(u,b)<=6||!u.air&&b.cells.some(c=>c[0]===(u.x/T|0)&&c[1]===(u.y/T|0)):u.x>=tx*T-6&&u.x<=(tx+b.w)*T+6&&u.y>=ty*T-6&&u.y<=(ty+b.h)*T+6){const c=tc(findFree(dp[0],dp[1]));u.x=c.x;u.y=c.y;u.path=null}}
   if(t==='refinery'){const c=tc(findFree(dp[0],dp[1]));const h=addUnit('harv',s.id,c.x,c.y);h.ang=Math.atan2(dv[1],dv[0])}
   clearDetail(b);
   return b;

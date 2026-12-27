@@ -63,6 +63,12 @@ there at the start and `script(m)`, a generator: `yield 3` waits three seconds, 
 After new or changed lines, run `python3 tools/voices.py <model folder>` to record them (see the top of that file). The voices are made by
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). A line without a recording is read by the browser's own voice.
 
+## Placing and turning buildings
+Press to set the spot, drag to turn the front towards the cursor, release to build (`js/input.js`). `rot` counts quarter turns and may
+lie anywhere between them, to the degree. At a quarter turn a building covers whole tiles; at any other angle `footprint` (`js/sim.js`)
+decides which tiles it blocks (`cells`) and into which only a corner reaches (`edge`), and outlines are compared so that two buildings
+never overlap. Use `boxB` and `boxLoc` for anything that depends on the shape of a building.
+
 ## Single-file build
 `npm run build && python3 tools/bundle.py` writes `dist/crystal-front.html` for the iOS wrapper or offline play: everything
 is inside, nothing is downloaded. It holds the half-size model textures; `--full` adds the full-size ones.

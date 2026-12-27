@@ -60,9 +60,9 @@ function conOff(r){const c=r.con;if(!c)return;r.con=null;CON.on.delete(c);c.r=nu
 function conClear(){for(const c of [...CON.on])conOff(c.r)}
 /* progress p of building e. Sparks fly where panels are being welded, dust hangs around the foot */
 function conStep(r,e,p,out){
-  const c=r.con,U=c.U,q=Math.max(0,Math.min(1,p)),hx=e.w*T*.40,hz=e.h*T*.40,y0=footY(e);U.uCon.value.x=q;U.uPow.value=out?0:Math.max(0,(q-.86)/.14)*(((sides[e.side]||{}).low)?.12:1);
+  const c=r.con,U=c.U,q=Math.max(0,Math.min(1,p)),hx=BDEF[e.type].w*T*.40,hz=BDEF[e.type].h*T*.40,y0=footY(e);U.uCon.value.x=q;U.uPow.value=out?0:Math.max(0,(q-.86)/.14)*(((sides[e.side]||{}).low)?.12:1);
   if(state!=='play'||!(fdt>0)||!fxOn())return;
-  const top=U.uCon.value.y,big=e.w*e.h,edge=()=>vr()<.5?[(vr()<.5?-1:1)*hx,(vr()*2-1)*hz]:[(vr()*2-1)*hx,(vr()<.5?-1:1)*hz];
+  const top=U.uCon.value.y,big=e.w*e.h,edge=()=>{const o=vr()<.5?[(vr()<.5?-1:1)*hx,(vr()*2-1)*hz]:[(vr()*2-1)*hx,(vr()<.5?-1:1)*hz],p=refLocal(e,o[0],o[1]);return [p.x-e.x,p.y-e.y]};
   if(!c.r.dusty){c.r.dusty=1;for(let i=6+big*2;i>0;i--){const [x,z]=edge();fxSmoke(e.x+x*1.12,y0+3,e.y+z*1.12,4.5+vr()*3,1.4+vr(),0,.62,{c:dirtC(1.18),vx:x*.5,vz:z*.5,vy:4+vr()*4,d:1.7})}}
   if(q>=1)return;
   if(vr()<fdt*(3+big)*.9){const [x,z]=edge();fxSmoke(e.x+x*1.05,y0+2,e.y+z*1.05,3.2+vr()*2,1.2+vr()*.6,0,.36,{c:dirtC(1.15),vy:4+vr()*3})}
