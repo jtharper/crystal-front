@@ -50,7 +50,7 @@ function frameBody(now){
     if(ptrMouse&&mouse.in&&!drag&&!rot){const m=16;if(mouse.x<m)mxv-=1;if(mouse.x>W-m)mxv+=1;if(mouse.y<m)myv+=1;if(mouse.y>H-m)myv-=1}
     cam.x+=(Math.cos(yaw)*mxv-Math.sin(yaw)*myv)*sp;cam.y+=(-Math.sin(yaw)*mxv-Math.cos(yaw)*myv)*sp;
     if(keys['q'])yaw-=1.5*dt;if(keys['e'])yaw+=1.5*dt;
-    clampCam();
+    clampCam();campCam(dt);
     /* fixed-step simulation: catch up on real time (a slow frame runs several steps), never more than 1/4 s at once */
     simAcc+=Math.min(rdt,.25)+netBoost();let n=0;
     while(simAcc>=TICK&&simCanStep()){simStep();simAcc-=TICK;if(++n>=15){simAcc=0;break}}
@@ -155,7 +155,7 @@ else{
   $('#backBtn').addEventListener('click',()=>showPanel('home'));
   $('#startBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(pickDiff);plRequest()});
   $('#againBtn').addEventListener('click',()=>{audioInit();sfx('click');startMatch(diffKey);plRequest()});
-  $('#menuBtn2').addEventListener('click',()=>{netReset();showPanel('home');menuScene()});
+  $('#menuBtn2').addEventListener('click',()=>{netReset();showPanel('home');menuScene();campQuit()});
   setupPost();
   $('#escGfx').addEventListener('click',()=>{const i=GFX_LEVELS.findIndex(g=>g[0]===GFX);setGfx(GFX_LEVELS[(i+1)%GFX_LEVELS.length][0]);sfx('click')});setGfx(GFX);
   $('#maPic').src='tex/menu/'+(TOUCH||W*(devicePixelRatio||1)<1300?'key2':'key')+'.webp';

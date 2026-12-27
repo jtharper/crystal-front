@@ -43,6 +43,9 @@
       <div id="selChip" class="glass" hidden></div>
       <section id="selBar" class="glass" hidden aria-label="Selected units"></section>
       <div id="msgs"></div>
+      <div id="mClock" class="mClock glass" hidden><span></span><b></b></div>
+      <section id="goals" class="goals glass" hidden aria-label="Objectives"><button id="goalBtn" type="button">Objectives</button><ul id="goalList" class="goalList" aria-live="polite"></ul></section>
+      <div id="comms" class="comms glass" aria-live="polite"><div class="feed"><img id="cmPic" alt=""></div><div class="cmBody"><b id="cmName"></b><span id="cmRole"></span><p id="cmText"></p></div></div>
       <div id="netWait" class="netWait glass" hidden><i></i>Waiting for opponent...</div>
       <button id="alertBtn" class="alertBtn" type="button" hidden>&#9888; Under attack <b>View</b></button>
       <div id="placeHint" class="placebar glass" hidden>
@@ -65,6 +68,25 @@
       </div>
       <div class="ldFoot"><p id="ldTip"></p><div class="ldLine"><div class="ldTrack"><i id="ldBar"></i></div><span id="ldTxt"></span></div>
         <div class="ldBtns"><button id="ldBack2" class="lbBtn" type="button">Back</button><button id="ldGo" class="lbBtn play" type="button" hidden>Start now</button></div></div>
+    </div>
+    <div id="camp" class="camp" hidden>
+      <div class="cpMap"><img id="cpBack" alt=""><div id="cpNodes"></div><div id="cpActs" class="cpActs"></div></div>
+      <aside class="cpSide">
+        <div id="cpMission">
+          <span class="cpNo" id="cpNo"></span><h2 id="cpTitle"></h2>
+          <div class="cpRow"><div class="cpPic"><img id="cpImg" alt=""></div><div id="cpMedal" class="cpMedal"></div></div>
+          <p id="cpText"></p>
+          <ul id="cpGoals" class="goalList"></ul>
+          <div id="cpDiff" class="seg" role="group" aria-label="Difficulty"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
+        </div>
+        <div id="cpIntel" hidden><h2>Intelligence</h2><div id="cpIntelList" class="cpIntelList"></div></div>
+        <div class="cpFoot"><button id="cpIntelBtn" class="lbBtn" type="button">Intelligence</button><button id="cpMain" class="lbBtn" type="button">Main menu</button><button id="cpGo" class="lbBtn play" type="button">Start mission</button></div>
+      </aside>
+    </div>
+    <div id="brief" class="brief" hidden>
+      <div id="brFeed" class="feed brFeed"><img id="brPic" alt=""></div>
+      <div class="brBody"><span class="cpNo" id="brTitle"></span><b id="brName"></b><span id="brRole"></span><p id="brText" aria-live="polite"></p>
+        <div class="brBtns"><button id="brSkip" class="lbBtn" type="button">Skip briefing</button><button id="brNext" class="lbBtn play" type="button">Next</button></div></div>
     </div>
 <div id="escMenu" class="esc" hidden>
       <div class="escCard gframe" role="dialog" aria-label="Game menu">
@@ -114,7 +136,8 @@
         <h1 id="ovTitle" hidden>Victory</h1>
         <p id="ovText" class="tag">Harvest. Build. Conquer.</p>
         <div id="pHome" class="pnl">
-          <button id="playBtn" class="mbtn go" type="button">Skirmish</button>
+          <button id="playCampBtn" class="mbtn go" type="button">Campaign</button>
+          <button id="playBtn" class="mbtn" type="button">Skirmish</button>
           <button id="playOnBtn" class="mbtn" type="button">Online 1v1</button>
           <button id="fullBtn" class="mbtn" type="button" hidden>Full screen: Off</button>
           <details class="howto">
@@ -179,6 +202,7 @@
           </div>
         </div>
         <div id="pEnd" class="pnl" hidden>
+          <div id="mResult" class="mResult" hidden></div>
           <div class="setupBtns"><button id="menuBtn2" class="mbtn" type="button">Main menu</button><button id="againBtn" class="mbtn go" type="button">Play again</button></div>
         </div>
       </div>
@@ -221,6 +245,8 @@
 <script src="js/fx.js"></script>
 <script src="js/buildup.js"></script>
 <script src="js/loading.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/campaign.js"></script>
 <script src="js/main.js"></script>
 <script src="js/lock.js"></script>
 <script src="js/diag.js"></script>

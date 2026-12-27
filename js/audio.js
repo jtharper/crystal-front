@@ -80,7 +80,7 @@ function pickVoice(){if(!('speechSynthesis' in window))return null;const vs=spee
   for(const r of [/Google UK English Male/i,/Daniel/i,/Microsoft (Guy|Ryan|George|Mark|David)/i,/Alex/i,/en[-_]GB/i,/en[-_]US/i,/^en/i]){const v=vs.find(v=>r.test(v.name)||r.test(v.lang));if(v)return v}return vs[0]}
 if('speechSynthesis' in window){try{speechSynthesis.onvoiceschanged=()=>{annV=pickVoice()};annV=pickVoice()}catch(e){}}
 function say(text,key,cd){
-  if(muted||!('speechSynthesis' in window)||state!=='play')return;
+  if(muted||!('speechSynthesis' in window)||state!=='play'||campTalking())return;
   const now=performance.now()/1000;key=key||text;if(now-(annLast[key]||-99)<(cd==null?1.2:cd))return;annLast[key]=now;
   try{if(speechSynthesis.pending||speechSynthesis.speaking)speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text);if(!annV)annV=pickVoice();if(annV)u.voice=annV;u.rate=1.04;u.pitch=.72;u.volume=.95;

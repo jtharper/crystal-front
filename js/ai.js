@@ -69,7 +69,9 @@ function aiSide(s,A,dt){
   const harvs=units.reduce((n,u)=>n+(u.side===me&&u.type==='harv'&&!u.dead?1:0),0)+qAll(s,'v').filter(i=>i.t==='harv').length;
   if(has(s,'factory')&&has(s,'refinery')&&harvs<cnt('refinery')+1+(A.wave>2?1:0)&&qAll(s,'v').length<2*prods(s,'v').length)enqueue(s,'harv');
   if(A.saving)A.saveT=(A.saveT||0)+1;else A.saveT=0;
-  const spend=(!A.saving||A.saveT>25)&&!A.broke;
+  /* a mission can limit how many fighting units a side keeps in the field */
+  const full=s.max>0&&units.reduce((n,u)=>n+(u.side===me&&!u.dead&&u.type!=='harv'&&u.type!=='eng'?1:0),0)>=s.max;
+  const spend=(!A.saving||A.saveT>25)&&!A.broke&&!full;
   if(spend&&has(s,'barracks')&&qAll(s,'i').length<2*prods(s,'i').length){const r=rng();enqueue(s,s.fac===2&&r<.15?'rift':r<(eAir?.62:.4)?'rocket':r<.55?'gren':has(s,'tech')&&r<.65?'sniper':'rifle')}
   if(spend&&has(s,'factory')&&qAll(s,'v').length<2*prods(s,'v').length){const r=rng(),tc=has(s,'tech');enqueue(s,s.fac===1&&r<.2?'stank':tc&&r<.38?'htank':tc&&r<.5?'arty':r<.62?'mlrs':r<.78?'buggy':'tank')}
   /* Secret Shrine: research every upgrade in turn */
@@ -87,7 +89,7 @@ function aiSide(s,A,dt){
       else if(!u.path){if(Math.hypot(u.x-u.goal.x,u.y-u.goal.y)>T*3&&u.goal.tries<3){u.goal.tries++;setPath(u,u.goal.x,u.goal.y)}
         else if(!doDeploy(u)){u.goal.tries++;if(u.goal.tries>8)u.goal=null;else setPath(u,u.x+(rng()-.5)*T*5,u.y+(rng()-.5)*T*5)}}}}
   /* aircraft: a couple of gunships, and bombers while there are free pads */
-  if(!A.broke&&has(s,'airfield')&&!qAll(s,'a').length&&s.credits>150){const gs=units.filter(u=>u.side===me&&!u.dead&&u.type==='gunship').length;
+  if(!A.broke&&!full&&has(s,'airfield')&&!qAll(s,'a').length&&s.credits>150){const gs=units.filter(u=>u.side===me&&!u.dead&&u.type==='gunship').length;
     if(bomberRoom(s)>0&&rng()<.5)enqueue(s,'bomber');else if(gs<2+A.wave/2)enqueue(s,'gunship')}
   {const tg=blds.filter(b=>!b.dead&&BDEF[b.type].cap&&!ally(me,b.side)),engs=units.filter(u=>u.side===me&&!u.dead&&u.type==='eng');
     if(tg.length&&has(s,'barracks')&&A.t>40&&engs.length<1&&!qAll(s,'i').some(i=>i.t==='eng')&&s.credits>600)enqueue(s,'eng');

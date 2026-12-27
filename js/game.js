@@ -15,13 +15,14 @@ function newWorld(sd0,facs,opt){SIMIN++;try{newWorld0(sd0,facs,opt)}finally{SIMI
 function newWorld0(sd0,facs,opt){
   opt=opt||{};
   curMap=MAPS[pickMap];setMapSize(mapSize(curMap));
+  OP=opt.mis?new Mission(campMission(opt.mis)):null;
   units=[];blds=[];projs=[];fxs=[];fxClear();sqClear();sel=[];groups={};nid=1;time=0;fogT=0;winT=0;regT=0;cmdQueue=[];paused=false;mode=null;place=null;drag=null;lastAlert=-99;alertPos=null;alerts=[];
   /* a map is the same in every match, just as its picture shows it */
   seed(MAP_SEED[curMap.key]||1);genMap();seed(sd0>>>0);
   const pc=playerCol(),cols=opt.cols||[pc,...COL_ORDER.filter(c=>c!==pc)],cor=opt.corners||[0,1,2,3];
-  sides=facs.map((fc,id)=>({id,fac:fc,col:cols[id],corner:cor[id],team:(opt.teams||[])[id]||0,ai:opt.ai&&opt.ai[id]!=null?!!opt.ai[id]:id!==0,diff:(opt.diffs||[])[id]||diffKey,credits:opt.credits||2500,q:{b:[],d:[],i:[],v:[]},up:{},rs:null,ready:null,readyD:null,pw:0,use:0,low:false}));
+  sides=facs.map((fc,id)=>({id,fac:fc,col:cols[id],corner:cor[id],team:(opt.teams||[])[id]||0,ai:opt.ai&&opt.ai[id]!=null?!!opt.ai[id]:id!==0,diff:(opt.diffs||[])[id]||diffKey,credits:opt.credits||2500,max:(opt.max||[])[id]||0,q:{b:[],d:[],i:[],v:[]},up:{},rs:null,ready:null,readyD:null,pw:0,use:0,low:false}));
   for(const sd of sides)artNeed(sd.fac);
-  for(const sd of sides){
+  for(const sd of sides)if(!(opt.noYard&&opt.noYard[sd.id])){
     const c=sd.corner,m=(tx,ty,w,h)=>cornerBox(c,tx,ty,w,h),r0=CROT[c];
     addBld('yard',sd.id,...m(5,MH-12,3,3),r0);
   }
@@ -35,6 +36,7 @@ function newWorld0(sd0,facs,opt){
   for(const [x,y] of LY.radars||[[MW/2-1,17]]){const p=spot(x,y);if(!p)continue;addBld('radar',-1,p[0],p[1],0);
     const [mx,my]=cornerBox(1,p[0],p[1],2,2);if(!LY.radarOnce&&(mx!==p[0]||my!==p[1])&&[0,1,2,3].every(k=>{const i=(my+(k>>1))*MW+mx+(k&1);return !ter[i]&&!occ[i]&&!(cry[i]>0)}))addBld('radar',-1,mx,my,0)}
   vis=new Uint8Array(MW*MH);visT=new Float32Array(MW*MH).fill(-1e9);cryMem=cry.slice();cryMax=cry.slice();mmCryN=0;radarPhoto();cryIdle=new Float32Array(MW*MH);memB.clear();
+  if(OP)campSetup();
   if(!fogC||fogC.width!==MW){fogC=document.createElement('canvas');fogC.width=MW;fogC.height=MH;fogX=fogC.getContext('2d');fogImg=fogX.createImageData(MW,MH)}
 }
 /* ---------- the main menu: a picture of the front made of the game's own models (blender/keyart.py), with sparks drifting past it.
@@ -89,12 +91,12 @@ function startGame(dk,cfg,res){
   {const im=$('#hudEmb');im.src=emblemURL(sides[ME].fac,sides[ME].col);im.alt=FACTIONS[sides[ME].fac].name;im.hidden=false}
   for(const b of blds)if(b.side!==ME)remember(b);showPanel(null);
   SIMIN++;try{aiInit()}finally{SIMIN--}state='play';CFE.value=.42;simTick=0;simAcc=0;
-  {const c=sides[ME].corner,y=blds.find(b=>b.side===ME&&b.type==='yard');yaw=CYAW[c];lastRot=CROT[c];mmRot=NaN;
+  {const c=sides[ME].corner,y=blds.find(b=>b.side===ME&&b.type==='yard')||units.find(u=>u.side===ME);yaw=CYAW[c];lastRot=CROT[c];mmRot=NaN;
    const ux=-Math.sin(yaw),uy=-Math.cos(yaw),rx=Math.cos(yaw),ry=-Math.sin(yaw);cam.x=y.x+ux*T*1.5+rx*T*.5;cam.y=y.y+uy*T*1.5+ry*T*.5}
   camDist=zDef();camH=hAt(cam.x,cam.y);build3D();clampCam();updateCamera();updFog();if(typeof warmShaders==='function')warmShaders();
   $('#overlay').hidden=true;escEl.hidden=true;$('#cv').classList.remove('fadeOut');
   trayOpen=true;showTab('b');$('#alertBtn').hidden=true;
-  msg(SANDBOX?'Sandbox: everything is free and instant':'Build a Power Plant, then a Refinery','');
+  if(OP)campStart();else msg(SANDBOX?'Sandbox: everything is free and instant':'Build a Power Plant, then a Refinery','');
 }
 function endGame(win){
   say(win?'Mission accomplished':'Mission failed','end',0);state='over';document.body.classList.add('over');sfx(win?'win':'lose');
@@ -143,7 +145,8 @@ function update(dt){
   regT-=dt;if(regT<=0&&cryMax){const st=1-regT;regT=1;
     for(let i=0;i<cryMax.length;i++){const mx=cryMax[i];if(!mx||cry[i]>=mx)continue;
       if(occ[i]){continue}cryIdle[i]+=st;if(cryIdle[i]<CRY_WAIT)continue;cry[i]=Math.min(mx,cry[i]+mx/CRY_REGROW*st)}}
-  winT-=dt;if(winT<=0){winT=1;
+  if(OP)OP.tick(dt);
+  else if((winT-=dt)<=0){winT=1;
     /* a side is out when it has no real buildings left or has surrendered */
     const alive=sd=>!sd.resigned&&blds.some(b=>b.side===sd.id&&!BDEF[b.type].cap);
     if(!sides.some(sd=>enemy(ME,sd.id)&&alive(sd)))endGame(true);
@@ -158,6 +161,7 @@ function updFog(){
   const rev=(e,r)=>{const cx=(e.x/T)|0,cy=(e.y/T)|0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+r)continue;const x=cx+dx,y=cy+dy;if(x>=0&&y>=0&&x<MW&&y<MH){vis[y*MW+x]=2;visT[y*MW+x]=time}}};
   for(const u of units)if(ally(ME,u.side))rev(u,UDEF[u.type].vis);
   for(const b of blds)if(ally(ME,b.side))rev(b,BDEF[b.type].vis);
+  if(OP)for(const e of OP.eyes)rev(e,e.r);
   if(REVEAL)vis.fill(2);
   for(let i=0;i<vis.length;i++)if(vis[i]===1&&time-visT[i]<FOG_LINGER)vis[i]=2;
   for(const b of blds)if(b.side!==ME&&visNow(b)){b.seen=true;remember(b)}
