@@ -77,6 +77,7 @@ function onBuild(t){
   if(isStruct(c)&&s[RD(c)]===t){place={t,rot:lastRot};mode=null;if(!TOUCH&&turnTip-->0)msg('Click to build. Hold and drag to turn it first.','');mouse={x:W/2,y:H*.42,in:true};sfx('click');return}
   if(t==='bomber'&&atCap(s,t)&&has(s,'airfield')){msg('Every landing pad is taken: each Airfield holds two bombers.','bad');sfx('err');return}
   if(atCap(s,t)&&BDEF[t]){msg('Limit reached: only one '+BDEF[t].name+' allowed.','bad');sfx('err');return}
+  if(OP&&!OP.allow.has(t)){msg('Not available in this mission','bad');sfx('err');return}
   if(!canBuild(s,t)){msg('Requires '+((def(t).req||[]).concat(isUnitCat(c)?[PRODB[c]]:[]).map(r=>BDEF[r].name).join(', ')),'bad');sfx('err');return}
   if(isStruct(c)&&s.q[c].length){msg(c==='b'?'Already building a structure.':'Already building a defense.','bad');sfx('err');say('Unable to comply','err',2);return}
   const cp=isUnitCat(c)?curProd(c):null;if(cp&&prodQ(cp).length>=6){msg('Queue is full.','bad');sfx('err');return}
@@ -124,13 +125,14 @@ function updUI(){
     /* how many of this unit are waiting, across every barracks / war factory (shown even for a single one) */
     const tot=isStruct(c)?0:qAll(s,c).filter(i=>i.t===t).length,qn=b.querySelector('.qn');qn.hidden=!tot;qn.textContent=tot||'';
     if(!badge&&atCap(s,t))badge='MAX';
+    if(OP)b.hidden=!OP.allow.has(t);
     b.classList.toggle('locked',!canBuild(s,t));
     b.classList.toggle('ready',isStruct(c)&&s[RD(c)]===t);
     b.querySelector('.bd').textContent=badge;
     b.querySelector('.pg').style.height=(first?100-pg:0)+'%';b.querySelector('.pgb').style.width=pg+'%';
   }
   /* Secret Shrine: its card is revealed by a Tech Center */
-  if(btn.shrine)btn.shrine.hidden=!has(s,'tech')&&!has(s,'shrine')&&!SANDBOX;
+  if(btn.shrine&&!OP)btn.shrine.hidden=!has(s,'tech')&&!has(s,'shrine')&&!SANDBOX;
   /* the research panel belongs to the selected Shrine: leave it when the Shrine is no longer selected */
   if(curTab==='r'&&!sel.some(e=>e.type==='shrine'&&e.side===ME&&!e.dead)){showTab('b');if(DESK)trayOpen=false}
   {const on=has(s,'shrine');
@@ -147,7 +149,7 @@ function updUI(){
     for(const b of el.children){const p=ps.find(x=>x.id===+b.dataset.id);if(!p)continue;const q=prodQ(p);
       b.classList.toggle('on',p===cur);b.querySelector('i').style.width=(q[0]?q[0].prog*100:0)+'%';b.querySelector('b').textContent=q.length?q.length:''}
   }
-  updSel();
+  updSel();campHud();
 }
 const ROLE={gren:['Heavy trooper, area damage','Infantry · Buildings','Tanks'],htank:['Slow twin-cannon heavy tank','Tanks · Buildings','Infantry'],mlrs:['Long-range missile carrier','Tanks · Aircraft','Infantry'],shield:['Halves damage to nearby buildings','',''],stank:['Invisible until it fires or is spotted','',''],rift:['Teleports nearby squads','',''],eng:['Captures buildings','',''],spike:['Generates income when captured','',''],radar:['Reveals the area when captured','',''],sniper:['Long-range marksman','Infantry','Tanks · Buildings'],buggy:['Fast raider','Infantry','Tanks'],arty:['Long-range siege gun','Buildings · Infantry','Fast units'],
   guard:['Anti-infantry tower','Infantry','Tanks'],missile:['Anti-armor, anti-air tower','Vehicles · Aircraft','Infantry'],tech:['Unlocks advanced units','',''],
@@ -192,7 +194,7 @@ function buildSelBar(us){
   if(us.length===1){
     const e=us[0],ro=ROLE[e.type]||[''],hint=UDEF[e.type].deploy?'Drive to open ground, then deploy (D) to build a Forward Base':e.type==='eng'?PRESS2+' an enemy or map building to capture it':e.type==='harv'?PRESS2+' crystals to harvest there':PRESS2+' the ground to move, an enemy to attack';
     sp.innerHTML=`<div class="sbOne"><div class="sbPort"><img alt="" src="${thumb(e.type,skinOf(e.side),220)}"></div>
-      <div class="sbInfo"><div class="sbName">${nm(e.type,e.side)}</div><div class="sbRole">${ro[0]}</div>
+      <div class="sbInfo"><div class="sbName">${e.nm||nm(e.type,e.side)}</div><div class="sbRole">${ro[0]}</div>
       <div class="sbRow"><span class="lbl">Health</span><span class="sbV ht"></span></div><div class="hp hpm"><i></i></div>`+
       (e.type==='harv'?`<div class="sbRow"><span class="lbl">Cargo</span><span class="sbV ct"></span></div><div class="hp cargo"><i></i></div>`:'')+
       `<div class="sbHint">${hint}</div>`+(UDEF[e.type].deploy&&e.side===ME?`<div class="sbBtns"><button type="button" class="scBtn sbDep">Deploy</button></div>`:'')+`</div></div>`+desel;

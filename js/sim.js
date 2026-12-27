@@ -389,7 +389,7 @@ const has=(s,t)=>blds.some(b=>b.side===s.id&&b.type===t&&!b.dead);
 function atCap(s,t){if(t==='bomber')return bomberRoom(s)<=0;const d=BDEF[t];if(!d||!d.max)return false;const c=CAT[t];
   let n=blds.filter(b=>b.side===s.id&&b.type===t&&!b.dead).length;if(s[RD(c)]===t)n++;if(s.q[c]&&s.q[c].some(i=>i.t===t))n++;return n>=d.max}
 function canBuild(s,t){
-  const c=CAT[t];if(def(t).fac!=null&&s.fac!==def(t).fac)return false;if(atCap(s,t))return false;
+  const c=CAT[t];if(def(t).fac!=null&&s.fac!==def(t).fac)return false;if(OP&&s.id===ME&&!OP.allow.has(t))return false;if(atCap(s,t))return false;
   if(c==='i'&&!has(s,'barracks'))return false;
   if(c==='v'&&!has(s,'factory'))return false;
   if(c==='a'&&!has(s,'airfield'))return false;

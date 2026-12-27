@@ -292,14 +292,14 @@ function togglePause(){if(state!=='play')return;escEl.hidden?openEsc():closeEsc(
 function showPanel(n){
   for(const [k,id] of [['home','#pHome'],['setup','#pSetup'],['end','#pEnd'],['online','#pOnline']])$(id).hidden=k!==n;
   $('.card').classList.toggle('setup',n==='setup'||n==='online');
-  $('#ovTitle').hidden=n!=='end';
+  $('#ovTitle').hidden=n!=='end';campEndClear();
   if(n==='home'||n==='setup')$('#ovText').textContent='Harvest. Build. Conquer.';
 }
 function exitToMenu(){
   if(NET.on)netResign();netReset();
   closeEsc();sel=[];place=null;mode=null;
   $('#overlay').hidden=false;showPanel('home');
-  menuScene();
+  menuScene();campQuit();
 }
 $('#escResume').addEventListener('click',closeEsc);
 $('#escSound').addEventListener('click',()=>{toggleMute();syncEscSound()});

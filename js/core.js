@@ -191,6 +191,8 @@ const DIFF={easy:{wave:8,speed:.7,inc:.8,first:140},normal:{wave:6,speed:1,inc:1
 let rng,ter,cry,occ,vis,mmTerrain;
 let alerts=[],units,blds,projs,fxs,sides,sel,groups,nid,time,paused,state='menu',lastAlert=-99,alertPos=null,diffKey='normal';
 let cam={x:0,y:0},W=800,H=600,dpr=1,mode=null,place=null,drag=null,mouse={x:0,y:0,in:false};
+/* the campaign mission being played (campaign.js), null in every other match */
+let OP=null;
 let PLAZAS=[],ai,fogT=0,winT=0,fogC,fogX,fogImg,cryMem=null,cryMax=null,cryIdle=null,regT=0;
 const memB=new Map(),memG=new Map();
 const keys={};

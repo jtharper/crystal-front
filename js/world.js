@@ -753,7 +753,7 @@ function draw(){
   updateCamera();syncEntities();syncProj();syncFx();syncSel();syncRange();syncGhost();
   curTick();
   cullTick();shadowTick();reflectTick();renderScene();
-  drawOverlay();if(fcount%3===0)drawMini();
+  drawOverlay();campMarks();if(fcount%3===0)drawMini();
 }
 /* the ground of the radar is the battlefield photographed from above (the picture of the lobby, tex/maps), darker than it is, so that everything on it
    stands out. The small relief of miniTerrain (ground.js) stands in until it is loaded */
@@ -784,6 +784,7 @@ function drawMini(){
   /* a dark rim keeps units visible on the crystals, for a green player too */
   for(const u of units)if(seenBy0(u)){const x=u.x/T*S,y=u.y/T*S;mx.fillStyle='rgba(0,0,0,.6)';mx.fillRect(x-2*q,y-2*q,5*q,5*q);mx.fillStyle=TCOL(u.side);mx.fillRect(x-q,y-q,3*q,3*q)}
   mx.imageSmoothingEnabled=true;mx.drawImage(fogC,0,0,mm.width,mm.height);
+  campRadar(S,q);
   alerts=alerts.filter(a=>time-a.t<12);
   for(const a of alerts){const ax=a.x/T*S,ay=a.y/T*S,k=((time-a.t0)*1.4)%1;
     mx.save();mx.translate(ax,ay);mx.scale(q,q);

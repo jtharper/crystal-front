@@ -35,6 +35,10 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
   - `buildup.js` – a placed building goes up as a steel frame that gets its panels welded on (Helix: grows out of a web of light); a sold
     one comes apart the same way
   - `loading.js` – loading screen
+  - `missions.js` – the campaign as data: characters, acts, intelligence, and one script per mission
+  - `voices.js` – list of the recorded lines in `voice/`, made by `tools/voices.py`
+  - `campaign.js` – runs a mission's script inside the simulation (class `Mission`: objectives, radio, reinforcements, attacks, timers), and
+    the campaign map, briefing and result screens. Progress is kept in the browser (`cf-campaign`)
   - `main.js` – main loop and menu wiring
   - `lock.js` – keeps the mouse inside the game during a match (desktop)
   - `diag.js` – F3 performance overlay, GPU warning
@@ -50,6 +54,14 @@ about 30 units long and a soldier stands 8 units tall.
   the viewing angle (`js/render.js`).
 - The desktop interface grows with the window: `uiSize()` in `js/main.js` sets `--ui` (sidebar and panels) and `--mui` (menus), and
   `css/style.css` measures everything in them. Phones keep their own layout.
+
+## Adding a mission
+Add an entry to `MISSIONS` in `js/missions.js`: `map`, `sides` (faction, colour, corner, `ai` for a computer that builds a base, `yard`, `max` for
+the most fighting units it keeps), `needs` (missions to finish first), `pos` (place on the campaign map in %), `brief`, `setup(m)` for what stands
+there at the start and `script(m)`, a generator: `yield 3` waits three seconds, `yield ()=>test` waits until the test is true,
+`yield m.talk([...])` until everybody has spoken. Places are tiles. `m.n(x)` and `m.k` scale numbers with the difficulty.
+After new or changed lines, run `python3 tools/voices.py <model folder>` to record them (see the top of that file). The voices are made by
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). A line without a recording is read by the browser's own voice.
 
 ## Placing and turning buildings
 Press to set the spot, drag to turn the front towards the cursor, release to build (`js/input.js`). `rot` counts quarter turns and may
@@ -75,6 +87,8 @@ Python 3.13). No Blender window is needed, and nothing is drawn by hand or downl
 - `ground.py` – ground textures, roads, craters and tracks; `trees.py` – trees, bushes and grass.
 - `fx.py` – the films of fire, smoke and dirt, computed by a small gas simulation.
 - `ui.py` – the metal frames and buttons of the interface, one set for each faction (`tex/ui/`).
+- `campaign.py` – the campaign's pictures (`tex/campaign/`): the characters, modelled as distance fields, and the map of the Front;
+  names pick single ones, `--draft` is a quick small one
 - `keyart.py` – the picture behind the main menu and the title in metal (`tex/menu/`), made of the game's own models; `--draft` is a quick
   look. It takes about ten minutes at full size.
 - `node tools/map-photos.mjs` photographs the maps for the lobby and the loading screen (after `npm run build`).
