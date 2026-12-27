@@ -11,7 +11,7 @@ const campMission=k=>MISSIONS.find(m=>m.key===k),campMap=d=>MAPS.findIndex(M=>M.
 const campOpen=d=>(d.needs||[]).every(k=>CAMP.save.done[k]);
 const commander=()=>LOBBY.name||'Commander';
 /* {name} in a text is the name the player gave in the lobby */
-const campTxt=s=>s.replace(/\{name\}/g,commander());
+const campTxt=s=>{const n=commander();return s.replace(/Commander \{name\}/g,/^commander$/i.test(n)?'Commander':'Commander '+n).replace(/\{name\}/g,n)};
 
 /* ---------- voices: the browser's speech, a different one for every character ---------- */
 const VOICE_F=/female|samantha|karen|serena|zira|hazel|susan|moira|tessa|fiona|libby|sonia|jenny|aria|victoria/i,VOICE_M=/\bmale|daniel|alex|guy|ryan|george|mark|david|fred|oliver|thomas/i;
@@ -97,7 +97,7 @@ class Mission{
 }
 /* called by newWorld (game.js) once the empty battlefield stands, and by startGame when it can be seen */
 function campSetup(){OP.d.setup(OP);for(const b of blds)if(b.side===ME)b.seen=true}
-function campStart(){const s=OP.d.start;if(s){const c=OP.p(...s);cam.x=c.x;cam.y=c.y;clampCam()}OP.go(OP.d.script(OP));OP.dirty=true;commsShow(null);document.body.classList.add('mission')}
+function campStart(){const s=OP.d.start;if(s){const c=OP.p(...s);cam.x=c.x;cam.y=c.y;clampCam()}OP.go(OP.d.script(OP));OP.dirty=true;commsShow(null);document.body.classList.add('mission');if(!DESK&&!OP.allow.size)trayOpen=false}
 /* the camera glides to a place the script points at; any order of the player's own takes it back */
 function campCam(dt){const g=OP&&OP.look_;if(!g)return;if(drag||keys['arrowleft']||keys['arrowright']||keys['arrowup']||keys['arrowdown']){OP.look_=null;return}
   const k=1-Math.exp(-dt*3.2);cam.x+=(g.x-cam.x)*k;cam.y+=(g.y-cam.y)*k;if(Math.hypot(g.x-cam.x,g.y-cam.y)<6)OP.look_=null}
