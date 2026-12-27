@@ -51,6 +51,12 @@ about 30 units long and a soldier stands 8 units tall.
 - The desktop interface grows with the window: `uiSize()` in `js/main.js` sets `--ui` (sidebar and panels) and `--mui` (menus), and
   `css/style.css` measures everything in them. Phones keep their own layout.
 
+## Placing and turning buildings
+Press to set the spot, drag to turn the front towards the cursor, release to build (`js/input.js`). `rot` counts quarter turns and may
+lie anywhere between them, to the degree. At a quarter turn a building covers whole tiles; at any other angle `footprint` (`js/sim.js`)
+decides which tiles it blocks (`cells`) and into which only a corner reaches (`edge`), and outlines are compared so that two buildings
+never overlap. Use `boxB` and `boxLoc` for anything that depends on the shape of a building.
+
 ## Single-file build
 `npm run build && python3 tools/bundle.py` writes `dist/crystal-front.html` for the iOS wrapper or offline play: everything
 is inside, nothing is downloaded. It holds the half-size model textures; `--full` adds the full-size ones.

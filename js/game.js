@@ -168,7 +168,7 @@ function updFog(){
   fogX.putImageData(fogImg,0,0);visX.putImageData(visImg,0,0);visTex.needsUpdate=true;
   refreshInst();
 }
-function visNow(b){for(let y=b.ty;y<b.ty+b.h;y++)for(let x=b.tx;x<b.tx+b.w;x++)if(vis[y*MW+x]===2)return true;return false}
-function remember(b){const m=memB.get(b.id)||{id:b.id,type:b.type,side:b.side,tx:b.tx,ty:b.ty,w:b.w,h:b.h,rot:b.rot||0,x:b.x,y:b.y};memB.set(b.id,m)}
+function visNow(b){for(const [x,y] of b.cells)if(vis[y*MW+x]===2)return true;return false}
+function remember(b){const m=memB.get(b.id)||{id:b.id,type:b.type,side:b.side,tx:b.tx,ty:b.ty,w:b.w,h:b.h,rot:b.rot||0,cells:b.cells,x:b.x,y:b.y};memB.set(b.id,m)}
 function forget(id){memB.delete(id);const g=memG.get(id);if(g){if(g.parent)g.parent.remove(g);memG.delete(id)}}
 const seenBy0=e=>ally(ME,e.side)||(e.k==='b'?(memB.has(e.id)||visNow(e)):vis[ti(e.x,e.y)]===2&&!e.cloaked);
