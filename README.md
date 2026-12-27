@@ -36,6 +36,7 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
     one comes apart the same way
   - `loading.js` – loading screen
   - `missions.js` – the campaign as data: characters, acts, intelligence, and one script per mission
+  - `voices.js` – list of the recorded lines in `voice/`, made by `tools/voices.py`
   - `campaign.js` – runs a mission's script inside the simulation (class `Mission`: objectives, radio, reinforcements, attacks, timers), and
     the campaign map, briefing and result screens. Progress is kept in the browser (`cf-campaign`)
   - `main.js` – main loop and menu wiring
@@ -59,6 +60,8 @@ Add an entry to `MISSIONS` in `js/missions.js`: `map`, `sides` (faction, colour,
 the most fighting units it keeps), `needs` (missions to finish first), `pos` (place on the campaign map in %), `brief`, `setup(m)` for what stands
 there at the start and `script(m)`, a generator: `yield 3` waits three seconds, `yield ()=>test` waits until the test is true,
 `yield m.talk([...])` until everybody has spoken. Places are tiles. `m.n(x)` and `m.k` scale numbers with the difficulty.
+After new or changed lines, run `python3 tools/voices.py <model folder>` to record them (see the top of that file). The voices are made by
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). A line without a recording is read by the browser's own voice.
 
 ## Single-file build
 `npm run build && python3 tools/bundle.py` writes `dist/crystal-front.html` for the iOS wrapper or offline play: everything

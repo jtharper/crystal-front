@@ -13,17 +13,37 @@ const commander=()=>LOBBY.name||'Commander';
 /* {name} in a text is the name the player gave in the lobby */
 const campTxt=s=>{const n=commander();return s.replace(/Commander \{name\}/g,/^commander$/i.test(n)?'Commander':'Commander '+n).replace(/\{name\}/g,n)};
 
-/* ---------- voices: the browser's speech, a different one for every character ---------- */
+/* ---------- voices: recordings (voice/, made by tools/voices.py), and the browser's speech for a line that has none ---------- */
+/* the name of a line's recording: a hash of who says it and the text as written in missions.js */
+function voxId(who,text){const s=who+'|'+text;let h=0x811c9dc5;for(let i=0;i<s.length;i++)h=Math.imul(h^(s.charCodeAt(i)&255),0x01000193)>>>0;return h.toString(16).padStart(8,'0')}
+const voxFile={};
+function voxGet(id){return voxFile[id]||(voxFile[id]=fetch('voice/'+id+'.mp3?v='+VOX[id][1]).then(r=>{if(!r.ok)throw new Error('voice '+r.status);return r.arrayBuffer()}).catch(e=>{delete voxFile[id];throw e}))}
+/* fetch a mission's lines ahead of time, a few at once, so that nobody waits for a voice */
+function voxPreload(key){const L=(VOX_MIS[key]||[]).filter(id=>VOX[id]),next=()=>{const id=L.shift();if(id)voxGet(id).catch(()=>{}).then(next)};next();next();next()}
+let vox=null;
+const voxDuck=v=>{if(duck)duck.gain.setTargetAtTime(v,AC.currentTime,.12)};
+/* silence the recording that plays. tell: whoever waits for its end hears that it was cut short */
+function voxStop(tell){const v=vox;if(!v)return;vox=null;voxDuck(1);if(v.src)try{v.src.stop()}catch(e){}if(tell&&v.done)v.done(false)}
+function voxPlay(id,done,fail){
+  const v=vox={done,src:null};
+  Promise.race([voxGet(id),new Promise((_,no)=>setTimeout(no,3000,new Error('voice: too slow')))]).then(b=>new Promise((ok,no)=>AC.decodeAudioData(b.slice(0),ok,no))).then(buf=>{
+    if(vox!==v)return;const s=v.src=AC.createBufferSource();s.buffer=buf;s.connect(voxOut);s.onended=()=>{if(vox!==v)return;vox=null;voxDuck(1);if(done)done(true)};voxDuck(.45);s.start()
+  }).catch(()=>{if(vox===v){vox=null;voxDuck(1);fail()}})}
 const VOICE_F=/female|samantha|karen|serena|zira|hazel|susan|moira|tessa|fiona|libby|sonia|jenny|aria|victoria/i,VOICE_M=/\bmale|daniel|alex|guy|ryan|george|mark|david|fred|oliver|thomas/i;
 function campVoice(who){
   if(!('speechSynthesis' in window))return null;const C=CAST[who],vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;
   const fit=vs.filter(v=>C.fem?VOICE_F.test(v.name):VOICE_M.test(v.name)&&!VOICE_F.test(v.name)),L=fit.length?fit:vs;return L[(C.pick||0)%L.length]}
 let campUtter=null;
-function campSpeak(who,text,done){
-  const end=()=>{if(campUtter===u){campUtter=null;if(done)done()}};let u=null;
+function campSynth(who,text,done){
+  const end=()=>{if(campUtter===u){campUtter=null;if(done)done(true)}};let u=null;
   if(muted||!('speechSynthesis' in window))return false;
   try{speechSynthesis.cancel();u=new SpeechSynthesisUtterance(text);const v=campVoice(who),C=CAST[who];if(!v)return false;u.voice=v;u.pitch=C.pitch||1;u.rate=C.rate||1;u.volume=1;u.onend=end;u.onerror=end;campUtter=u;speechSynthesis.speak(u);return true}catch(e){campUtter=null;return false}}
-function campHush(){campUtter=null;if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}}
+/* speak a line; false: nobody can. done(true) when it has been said, done(false) when it was not or not to its end */
+function campSpeak(who,text,done,id){
+  campHush();if(muted)return false;
+  if(!VOX[id]||!AC||AC.state!=='running')return campSynth(who,text,done);
+  voxPlay(id,done,()=>{if(!campSynth(who,text,done)&&done)done(false)});return true}
+function campHush(){voxStop();campUtter=null;if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}}
 /* the announcer keeps quiet while somebody is on the radio (say, audio.js) */
 const campTalking=()=>!!(OP&&OP.line);
 
@@ -45,12 +65,13 @@ class Mission{
   win(){if(!this.over)this.over={win:true}}
   lose(why){if(!this.over)this.over={win:false,why}}
   /* --- radio --- */
-  radio(who,text){this.lines.push({who,text:campTxt(text)})}
+  radio(who,text){this.lines.push({who,text:campTxt(text),vox:voxId(who,text)})}
   talk(...L){for(const [who,text] of L)this.radio(who,text);return this.quiet}
   tickRadio(dt){
     if(this.line){this.lineT-=dt;if(this.lineT<=0&&!(this.voiced&&this.lineT>-4)){this.line=null;this.gap=.35;commsShow(null)}return}
     if((this.gap=(this.gap||0)-dt)>0||!this.lines.length)return;
-    const l=this.line=this.lines.shift();this.lineT=1.3+l.text.length*.058;sfx('radio');commsShow(l);this.voiced=campSpeak(l.who,l.text,()=>{if(this.line===l){this.voiced=false;this.lineT=Math.min(this.lineT,.5)}})}
+    const l=this.line=this.lines.shift();this.lineT=1.3+l.text.length*.058;sfx('radio');commsShow(l);
+    this.voiced=campSpeak(l.who,l.text,said=>{if(this.line===l){this.voiced=false;if(said)this.lineT=Math.min(this.lineT,.5)}},l.vox);if(this.voiced&&VOX[l.vox])this.lineT=Math.max(this.lineT,VOX[l.vox][0]+.6)}
   /* --- places: tiles in, world units out --- */
   p(x,y){return {x:(x+.5)*T,y:(y+.5)*T}}
   look(x,y){this.look_=this.p(x,y)}
@@ -171,8 +192,8 @@ function briefNext(){
   const C=CAST[l[0]],text=campTxt(l[1]),E=$('#brief'),same=E.dataset.who===l[0];E.dataset.who=l[0];if(!same){$('#brPic').src=campPic(l[0]);const f=$('#brFeed');f.classList.remove('cut');void f.offsetWidth;f.classList.add('cut');sfx('radio')}
   $('#brName').textContent=campTxt(C.name);$('#brRole').textContent=C.role;const T_=$('#brText');T_.textContent='';let n=0;$('#brNext').textContent=i===BRIEF.L.length-1?'Continue':'Next';
   BRIEF.iv=setInterval(()=>{n+=2;T_.textContent=text.slice(0,n);if(n>=text.length)clearInterval(BRIEF.iv)},34);
-  const on=()=>{BRIEF.to=setTimeout(()=>{if(BRIEF.i===i&&!$('#brief').hidden)briefNext()},700)};BRIEF.full=()=>{clearInterval(BRIEF.iv);T_.textContent=text};
-  if(!campSpeak(l[0],text,on))BRIEF.to=setTimeout(on,900+text.length*62)}
+  const on=said=>{if(BRIEF.i!==i)return;BRIEF.to=setTimeout(()=>{if(BRIEF.i===i&&!$('#brief').hidden)briefNext()},said===false?900+text.length*62:700)};BRIEF.full=()=>{clearInterval(BRIEF.iv);T_.textContent=text};
+  if(!campSpeak(l[0],text,on,voxId(...l)))BRIEF.to=setTimeout(on,900+text.length*62)}
 function briefEnd(){clearInterval(BRIEF.iv);clearTimeout(BRIEF.to);campHush();delete $('#brief').dataset.who;const g=BRIEF.go;BRIEF.go=null;if(g)g()}
 
 /* out of a mission (Exit, or the result's button): back to the campaign map instead of the main menu */
@@ -201,7 +222,7 @@ function campPane(p){$('#cpMission').hidden=p!=='mission';$('#cpIntel').hidden=p
   $('#cpNodes').addEventListener('click',e=>{const b=e.target.closest('.node[data-k]');if(!b)return;audioInit();sfx('click');CAMP.sel=b.dataset.k;campRender()});
   on('#cpDiff',e=>{const b=e.target.closest('button');if(!b)return;CAMP.diff=b.dataset.v;campStore();campRender()});
   on('#cpIntelBtn',()=>campPane($('#cpIntel').hidden?'intel':'mission'));
-  on('#cpGo',()=>{const d=campMission(CAMP.sel);CAMP.cur=d.key;matchAsk(MAPS[campMap(d)],d.sides.map(s=>s.fac));$('#camp').hidden=true;briefShow(d.brief,d.title,campLaunch)});
+  on('#cpGo',()=>{const d=campMission(CAMP.sel);CAMP.cur=d.key;voxPreload(d.key);matchAsk(MAPS[campMap(d)],d.sides.map(s=>s.fac));$('#camp').hidden=true;briefShow(d.brief,d.title,campLaunch)});
   on('#brNext',briefNext);on('#brSkip',()=>briefEnd());
   $('#goalBtn').addEventListener('click',()=>{$('#goals').classList.toggle('shut');sfx('click')});
   /* the keys of the briefing: on with space, out with Escape */

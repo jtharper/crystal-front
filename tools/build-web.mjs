@@ -1,6 +1,6 @@
 // Build the deployable website into dist/web (used by Cloudflare Pages on every push).
 //   npm run build      (runs: node tools/build-web.mjs)
-// - copies index.html, css/, js/, tex/, fonts/ and the models the game uses
+// - copies index.html, css/, js/, tex/, fonts/, voice/ and the models the game uses
 // - adds a content hash to the address of every model, texture and film, so a changed file is never served from a cache
 // - serves three.js r128 from the site itself (from node_modules/three) instead of public CDNs
 // - adds _headers so Cloudflare caches models/textures/libraries but always revalidates the page and game code
@@ -15,7 +15,7 @@ const rel = (...p) => path.join(ROOT, ...p);
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'models'), { recursive: true });
-for (const d of ['css', 'js', 'tex', 'fonts']) fs.cpSync(rel(d), path.join(OUT, d), { recursive: true });
+for (const d of ['css', 'js', 'tex', 'fonts', 'voice']) fs.cpSync(rel(d), path.join(OUT, d), { recursive: true });
 
 const { createHash: mkHash } = await import('node:crypto');
 // --- models (js/art.js): every model in ART_LIST has six files ---
@@ -79,6 +79,8 @@ fs.writeFileSync(path.join(OUT, '_headers'), `/models/*
 /tex/*
   Cache-Control: public, max-age=86400
 /fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/voice/*
   Cache-Control: public, max-age=31536000, immutable
 /vendor/*
   Cache-Control: public, max-age=604800

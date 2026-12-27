@@ -1,5 +1,5 @@
 """Pack the website into one self-contained HTML file (for the iOS app or offline play): scripts, styles, fonts, models,
-textures and films are all inside, nothing is downloaded.
+textures, films and voices are all inside, nothing is downloaded.
 usage: npm run build && python3 tools/bundle.py [out.html] [--full]
 Half-size model textures (what phones use) go in by default; --full adds the full-size ones for big screens."""
 import base64, os, re, sys
@@ -11,7 +11,7 @@ full = '--full' in sys.argv
 out = args[0] if args else os.path.join(D, 'dist', 'crystal-front.html')
 if not os.path.exists(os.path.join(WEB, 'index.html')):
     sys.exit('Run `npm install && npm run build` first (dist/web is missing).')
-MIME = {'.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2'}
+MIME = {'.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg'}
 read = lambda *p: open(os.path.join(WEB, *p), encoding='utf-8').read()
 b64 = lambda *p: base64.b64encode(open(os.path.join(WEB, *p), 'rb').read()).decode()
 
@@ -25,7 +25,7 @@ html = re.sub(r'<link rel="preload"[^>]*>\n?', '', html)   # everything is insid
 
 # models and pictures: kept as text until the game asks for them
 files = []
-for d in ('models', 'tex'):
+for d in ('models', 'tex', 'voice'):
     for root, _, names in os.walk(os.path.join(WEB, d)):
         for n in sorted(names):
             p = os.path.relpath(os.path.join(root, n), WEB).replace(os.sep, '/')

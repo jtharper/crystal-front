@@ -1,11 +1,13 @@
 'use strict';
 /* ---------- audio (synthesized, no files) ---------- */
-let AC=null,master=null,noiseBuf=null,rvb=null,muted=false;const lastSnd={};
+let AC=null,master=null,duck=null,voxOut=null,noiseBuf=null,rvb=null,muted=false;const lastSnd={};
 function audioInit(){
   if(!AC){
     try{
       AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=muted?0:.55;
-      const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=8;comp.ratio.value=5;comp.attack.value=.002;comp.release.value=.22;master.connect(comp);comp.connect(AC.destination);
+      const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=8;comp.ratio.value=5;comp.attack.value=.002;comp.release.value=.22;
+      /* recorded voices go around the volume of everything else, which steps back while somebody speaks (campaign.js) */
+      duck=AC.createGain();master.connect(duck);duck.connect(comp);voxOut=AC.createGain();voxOut.gain.value=.95;voxOut.connect(comp);comp.connect(AC.destination);
       rvb=AC.createConvolver();{const L=(AC.sampleRate*1.9)|0,ib=AC.createBuffer(2,L,AC.sampleRate);for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.4)*(i<AC.sampleRate*.012?i/(AC.sampleRate*.012):1)}rvb.buffer=ib}
       const rg=AC.createGain();rg.gain.value=.32;rvb.connect(rg);rg.connect(master);
       noiseBuf=AC.createBuffer(1,AC.sampleRate*1.5,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -21,7 +23,7 @@ function startAmbient(){
   f.connect(g);g.connect(master);
 }
 function toggleMute(){
-  muted=!muted;if(master)master.gain.value=muted?0:.55;if(muted&&'speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}
+  muted=!muted;if(master)master.gain.value=muted?0:.55;if(muted){voxStop(true);if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}}
   $('#muteBtn').textContent='Sound: '+(muted?'Off':'On');
 }
 function dst(v,p,wet){
