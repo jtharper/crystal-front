@@ -8,9 +8,6 @@ const CAST={
   kadlec:{name:'The Foreman',role:'Iron Syndicate',pic:'kadlec',fem:true,pick:1,pitch:.72,rate:.98},
   lund:{name:'The Archivist',role:'Helix Collective',pic:'lund',fem:true,pick:2,pitch:1.2,rate:.9},
   echo:{name:'Commander {name}',role:'Origin unknown',pic:'echo',pitch:.4,rate:.82}};
-const ACTS=[{name:'Hold the line',fac:0},{name:'The wrong side of the gate',fac:1},{name:'What the ground remembers',fac:2}];
-/* acts that are written but not built yet: marks on the campaign map */
-const LATER=[{act:'Act 2',pos:[47,69]},{act:'Act 3',pos:[63,33]},{act:'Crater Rim',pos:[55,49]}];
 const INTEL={
   surveyA:{title:'Survey 114, west village',text:'Fourteen houses, one well, one chapel. The chapel roof is broken in two places on the south side. Surveyed on foot. S. Keroua.'},
   surveyB:{title:'Survey 115, east village',text:'Fourteen houses, one well, one chapel. The chapel roof is broken in two places on the south side. I checked twice that I had crossed the river. S. Keroua.'},
@@ -31,7 +28,7 @@ const MISSIONS=[
 /* ================================================================== 1: a small force finds the way home, then a base and a first enemy camp */
 {key:'quiet',no:1,title:'Quiet Sector',place:'Verdant Valley',map:'valley',pos:[14,60],credits:2600,start:[36,64],intel:['surveyA','surveyB'],
  text:'Outpost Four has gone off the air. Take a patrol home, put the base back to work and push the raiders back over the river.',
- goals:['Relieve Outpost Four','Rebuild the base','Destroy the Syndicate camp across the river'],
+ goals:['Relieve Outpost Four','Rebuild the base','Destroy the Syndicate camp'],
  after:'The west bank is quiet again. Nobody at command has an answer for Sami\u2019s survey.',
  sides:[{fac:F_VAN,col:BLUE,corner:0,yard:1},{fac:F_SYN,col:RED,corner:3,name:'Raiders'}],
  brief:[['brandt','Commander {name}. Welcome to the quiet end of the Crystal Front. Twenty-two years of war, and this stretch of river has never once made the news.'],

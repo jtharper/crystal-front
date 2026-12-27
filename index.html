@@ -70,17 +70,20 @@
         <div class="ldBtns"><button id="ldBack2" class="lbBtn" type="button">Back</button><button id="ldGo" class="lbBtn play" type="button" hidden>Start now</button></div></div>
     </div>
     <div id="camp" class="camp" hidden>
-      <div class="cpMap"><img id="cpBack" alt=""><div id="cpNodes"></div><div id="cpActs" class="cpActs"></div></div>
+      <div class="cpMap"><img id="cpBack" alt=""><div id="cpNodes"></div>
+        <button id="cpMain" class="cpLink cpHome" type="button">Main menu</button></div>
       <aside class="cpSide">
         <div id="cpMission">
           <span class="cpNo" id="cpNo"></span><h2 id="cpTitle"></h2>
-          <div class="cpRow"><div class="cpPic"><img id="cpImg" alt=""></div><div id="cpMedal" class="cpMedal"></div></div>
+          <p id="cpMedal" class="cpMedal"></p>
           <p id="cpText"></p>
-          <ul id="cpGoals" class="goalList"></ul>
-          <div id="cpDiff" class="seg" role="group" aria-label="Difficulty"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
+          <ul id="cpGoals" class="cpGoals"></ul>
         </div>
         <div id="cpIntel" hidden><h2>Intelligence</h2><div id="cpIntelList" class="cpIntelList"></div></div>
-        <div class="cpFoot"><button id="cpIntelBtn" class="lbBtn" type="button">Intelligence</button><button id="cpMain" class="lbBtn" type="button">Main menu</button><button id="cpGo" class="lbBtn play" type="button">Start mission</button></div>
+        <div class="cpFoot">
+          <div id="cpDiff" class="cpDiff" role="group" aria-label="Difficulty"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div>
+          <button id="cpGo" class="cpGo" type="button">Start mission</button>
+          <button id="cpIntelBtn" class="cpLink" type="button">Intelligence</button></div>
       </aside>
     </div>
     <div id="brief" class="brief" hidden>

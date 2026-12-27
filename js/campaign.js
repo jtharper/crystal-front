@@ -184,15 +184,15 @@ function campScreen(k){
   CAMP.sel=k||CAMP.sel||(MISSIONS.find(d=>campOpen(d)&&!CAMP.save.done[d.key])||MISSIONS[0]).key;campRender()}
 function campRender(){
   const d=campMission(CAMP.sel),r=CAMP.save.done[d.key];campPane('mission');
-  $('#cpNodes').innerHTML=MISSIONS.map(m=>{const op=campOpen(m),q=CAMP.save.done[m.key];return `<button type="button" class="node${m===d?' on':''}${q?' done':op?' open':' shut'}" data-k="${m.key}" style="left:${m.pos[0]}%;top:${m.pos[1]}%" aria-label="Mission ${m.no}: ${m.title}${op?'':' (locked)'}"><i></i><span><small>${m.no}</small>${op?m.title:'Classified'}</span></button>`}).join('')+
-    LATER.map(m=>`<div class="node far" style="left:${m.pos[0]}%;top:${m.pos[1]}%"><i></i><span>${m.act}</span></div>`).join('');
-  $('#cpActs').innerHTML=ACTS.map((a,i)=>`<span class="act${i?'':' on'}"><b>Act ${i+1}</b>${a.name}<em>${i?'In production':FACTIONS[a.fac].name}</em></span>`).join('');
+  $('#cpNodes').innerHTML=MISSIONS.map(m=>{const op=campOpen(m),q=CAMP.save.done[m.key];return `<button type="button" class="node${m===d?' on':''}${q?' done':op?' open':' shut'}" data-k="${m.key}" style="left:${m.pos[0]}%;top:${m.pos[1]}%" aria-label="Mission ${m.no}: ${m.title}${q?' (finished)':op?'':' (locked)'}"><i></i><span>${op?m.title:'Locked'}</span></button>`}).join('');
   $('#cpNo').textContent='Mission '+d.no+' \u00b7 '+d.place;$('#cpTitle').textContent=d.title;$('#cpText').textContent=campOpen(d)?d.text:'Finish '+d.needs.filter(k=>!CAMP.save.done[k]).map(k=>campMission(k).title).join(' and ')+' to open this mission.';
-  $('#cpImg').src=mapImage(campMap(d));$('#cpGoals').innerHTML=d.goals.map(g=>`<li class="open"><i></i><span>${g}</span></li>`).join('');
-  $('#cpMedal').innerHTML=medalSvg(medalOf(r))+`<div>${RIBBON(r&&r.bonus,'Bonus objectives')}${RIBBON(d.intel.every(k=>CAMP.save.intel.includes(k)),'Intelligence')}</div>`;
-  for(const b of $('#cpDiff').children)b.classList.toggle('on',b.dataset.v===CAMP.diff);
-  $('#cpGo').disabled=!campOpen(d);$('#cpIntelBtn').textContent=`Intelligence (${CAMP.save.intel.length})`}
-function campPane(p){$('#cpMission').hidden=p!=='mission';$('#cpIntel').hidden=p!=='intel';$('#cpIntelBtn').classList.toggle('on',p==='intel');
+  $('#cpGoals').hidden=!campOpen(d);$('#cpGoals').innerHTML=d.goals.map(g=>`<li>${g}</li>`).join('');
+  /* what is left of an earlier win: one line, and nothing at all before the first */
+  const won=r&&[`Finished on ${{easy:'Easy',normal:'Normal',hard:'Hard'}[r.diff]}`,r.bonus&&'all bonuses',d.intel.every(k=>CAMP.save.intel.includes(k))&&'all intelligence'].filter(Boolean).join(', ');
+  $('#cpMission').classList.toggle('won',!!r);$('#cpMedal').hidden=!r;$('#cpMedal').innerHTML=r?medalSvg(medalOf(r))+`<span>${won}</span>`:'';
+  for(const b of $('#cpDiff').children){b.classList.toggle('on',b.dataset.v===CAMP.diff);b.setAttribute('aria-pressed',b.dataset.v===CAMP.diff)}
+  $('#cpGo').disabled=!campOpen(d);$('#cpGo').textContent=r?'Play again':'Start mission'}
+function campPane(p){$('#cpMission').hidden=p!=='mission';$('#cpIntel').hidden=p!=='intel';$('#cpDiff').hidden=$('#cpGo').hidden=p==='intel';$('#cpIntelBtn').textContent=p==='intel'?'Back to the mission':'Intelligence'+(CAMP.save.intel.length?` (${CAMP.save.intel.length})`:'');
   if(p==='intel')$('#cpIntelList').innerHTML=CAMP.save.intel.filter(k=>INTEL[k]).map(k=>`<details><summary>${INTEL[k].title}</summary><p>${campTxt(INTEL[k].text)}</p></details>`).join('')||'<p class="cpNone">Nothing yet. Data you recover on the battlefield is filed here.</p>'}
 {
   const on=(id,f)=>$(id).addEventListener('click',e=>{audioInit();sfx('click');f(e)});

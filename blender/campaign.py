@@ -472,28 +472,25 @@ def front():
     # fields around the places that are still lived in
     for n_ in ('valley', 'cross', 'delta'):
         p = PLACES[n_]; q = r.uniform(0, 3); a = (u - p[0]) * asp * math.cos(q) + (v - p[1]) * math.sin(q); b = -(u - p[0]) * asp * math.sin(q) + (v - p[1]) * math.cos(q); T = np.random.default_rng(5).random((64, 64)); i = np.floor(a * 70 + np.floor(b * 46) * .37).astype(int) % 64; j = np.floor(b * 46).astype(int) % 64; f = S(-ds(p) + (n1 - .5) * .12, -.105, -.075) * (1 - S(slope, .10, .2)) * (wat < .1); c = mx(c, np.stack([.13 + .13 * T[j, i], .13 + .09 * T[i, j], .055 + .03 * T[j, i]], -1), f * .72)
-    snow = S(-v + .06 * np.abs(u - .4) + (n1 - .5) * .22 + (h - 60) / 700., -.27, -.17) * (1 - .75 * S(slope, .45, .95)); c = mx(c, (.60, .66, .74), snow); c = mx(c, (.016, .034, .042), np.clip(wat * 1.6, 0, 1) * (1 - .55 * snow))
+    snow = S(-v + .06 * np.abs(u - .4) + (n1 - .5) * .22 + (h - 60) / 700., -.27, -.17) * (1 - .75 * S(slope, .45, .95)); c = mx(c, (.34, .38, .43), snow); c = mx(c, (.016, .034, .042), np.clip(wat * 1.6, 0, 1) * (1 - .55 * snow))
     img = c * (sun[..., None] * np.array((1.50, 1.08, .74)) * .62 + (ao[..., None] ** 1.3) * np.array((.34, .54, .86)) * .30)
     # the crystal: thick near the crater, in the valleys and cracks farther out, single fields at the edge
     vein = 1 - np.abs(warp(noise(16, 5, .55, 21)) * 2 - 1); vein = S(vein, .80, .985); fine = noise(150, 3, .7, 22); Rr = .455 + (noise(3.4, 4, .5, 23) - .5) * .30; e = d / Rr; cov = S(1.02 - e, 0., .75); valley = 1 - S(h, 26, 88)
     dens = np.clip(vein * (1.25 - e) * S(1.06 - e, 0, .16) * (.35 + .9 * valley) + S(.36 - e + (n1 - .5) * .5, 0, .22) * .55 * valley, 0, 1); dens *= (.45 + 1.1 * fine); hole = S(.055 - q, 0, .02)
-    kill = S(1.10 - e, 0, .5); img = mx(img, (.030, .046, .034), kill * .50 * (1 - .4 * snow)); em = dens ** 1.25 * 1.5 + S(q, .040, .056) * S(.070 - q, 0, .012) * 1.2 + hole * (.35 + .8 * S(noise(26, 4, .6, 9), .5, .72)); spark = (r.random((H, W)) > .9955) * dens * 6
-    em = em + gf(spark, .8 * k) * 2.; g = np.array((.030, .60, .13)); img = img + em[..., None] * g * .60 + np.clip(em - .85, 0, 2)[..., None] * np.array((.30, .42, .26)); img = img + (gf(em, 9 * k) * .30 + gf(em, 34 * k) * .32)[..., None] * g * (.25 + .9 * np.clip(c / .15, 0, 1.6))
+    kill = S(1.10 - e, 0, .5); img = mx(img, (.030, .046, .034), kill * .50 * (1 - .4 * snow)); em = dens ** 1.25 * 1.5 + S(q, .040, .056) * S(.070 - q, 0, .012) * 1.2 + hole * (.35 + .8 * S(noise(26, 4, .6, 9), .5, .72)); spark = (r.random((H, W)) > .9955) * dens * 1.5
+    em = em + gf(spark, .8 * k) * 2.; g = np.array((.07, .52, .30)); img = img + em[..., None] * g * .13 + np.clip(em - .85, 0, 2)[..., None] * np.array((.03, .05, .035)); img = img + (gf(em, 9 * k) * .07 + gf(em, 34 * k) * .10)[..., None] * g * (.25 + .9 * np.clip(c / .15, 0, 1.6))
     # roads and the lights of the towns
     P_ = PLACES; lit = np.zeros((H, W), np.float32); warm = np.array((1., .62, .27))
     road = np.maximum.reduce([mask(path(a, 300, .003, i), 1.6, .5) for i, a in enumerate(([P_['frost'], (.26, .24), P_['delta'], (.17, .47), P_['valley'], (.19, .71), P_['cross'], (.24, 1.02)], [P_['cross'], (.16, .84), (-.02, .80)], [P_['delta'], (.06, .38), (-.02, .36)], [P_['valley'], (.06, .56), (-.02, .59)], [P_['cross'], (.36, .76), P_['act2']], [P_['frost'], (.36, .06), (.38, -.02)]))])
     img = mx(img, (.30, .25, .18), road * .5 * (1 - S(1.0 - e, 0, .2)))
     for (px, py), n_, s_ in [(P_['valley'], 70, .013), (P_['cross'], 170, .019), (P_['delta'], 60, .014), (P_['frost'], 90, .015), ((.045, .57), 130, .017), ((.05, .82), 90, .015), ((.05, .36), 60, .012), ((.30, .93), 60, .012), ((.93, .60), 150, .020), ((.86, .84), 90, .016), ((.95, .22), 70, .014), ((.80, .12), 50, .012)]:
         a = r.normal(size=(n_, 2)) * s_; a = np.round(a / .0042) * .0042; xx = np.clip((px + a[:, 0] / asp) * W, 1, W - 2).astype(int); yy = np.clip((py + a[:, 1]) * H, 1, H - 2).astype(int); np.maximum.at(lit, (yy, xx), r.uniform(.4, 1.6, n_).astype(np.float32))
-    lit = gf(lit, .75 * k) * 3.4 * k ** 2 + gf(lit, 5 * k) * 3.2 * k * k + gf(lit, 16 * k) * 5 * k * k; img = img + lit[..., None] * warm
+    lit = gf(lit, .75 * k) * 3.4 * k ** 2 + gf(lit, 5 * k) * 3.2 * k * k + gf(lit, 16 * k) * 5 * k * k; img = img + lit[..., None] * warm * .30
     # the line of the Front, held by the Vanguard from the ice to the southern hills
-    fr = path([(.445, -.02), (.415, .10), (.375, .24), (.285, .36), (.262, .50), (.300, .62), (.375, .74), (.385, .88), (.42, 1.02)], 900, .006, 5); m = mask(fr, 4.2, .6); img = img + (m * 1.1 + gf(m, 6 * k) * .8 + gf(m, 20 * k) * .5)[..., None] * np.array((1., .34, .05))
-    st = np.r_[0, np.cumsum(np.hypot(np.diff(fr[:, 0]) * asp, np.diff(fr[:, 1])))]; tk = np.zeros((H, W), np.float32)
-    for s_ in np.arange(.01, st[-1], .021): i = min(len(fr) - 2, int(np.searchsorted(st, s_))); e_ = (fr[i + 1] - fr[i]) * (asp, 1); e_ /= np.linalg.norm(e_); n_ = np.array((e_[1], -e_[0])); tk = np.maximum(tk, mask([fr[i], fr[i] + n_ * (.0085 / asp, .0085)], 2.4, .45)) if s_ < 9 else tk
-    img = img + tk[..., None] * np.array((1., .42, .08)) * .9
+    fr = path([(.445, -.02), (.415, .10), (.375, .24), (.285, .36), (.262, .50), (.300, .62), (.375, .74), (.385, .88), (.42, 1.02)], 900, .006, 5); m = mask(fr, 2.2, .5); img = img + (m * .30 + gf(m, 6 * k) * .10)[..., None] * np.array((1., .56, .24))
     # thin cloud and its shadow, dark borders
     cl = S(warp(noise(3.2, 7, .56, 31)), .55, .80) * .42 * S(np.abs(e - .2), .15, .8); img = img * (1 - .35 * np.roll(cl, (int(26 * k), int(30 * k)), (0, 1)))[..., None]; img = mx(img, (.30, .33, .37), cl * .55)
-    vg = 1 - .45 * np.clip(np.hypot((u - .45) * 1.1, v - .5) / .75, 0, 1) ** 2.4; out = film(img * 1.15 * vg[..., None]) ** (1 / 2.2); out = np.clip(out + r.normal(size=(H, W, 1)) * .008, 0, 1); Image.fromarray((out * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'front.webp'), quality=84, method=6); print('front', round(time.time() - t0, 1), 's', flush=True)
+    vg = 1 - .45 * np.clip(np.hypot((u - .45) * 1.1, v - .5) / .75, 0, 1) ** 2.4; out = film((lambda a, y_: y_ + (a - y_) * .55)(img, (img @ np.array((.3, .59, .11)))[..., None]) * np.array((.94, 1., 1.06)) * .80 * vg[..., None]) ** (1 / 2.2); out = np.clip(out + r.normal(size=(H, W, 1)) * .008, 0, 1); Image.fromarray((out * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'front.webp'), quality=84, method=6); print('front', round(time.time() - t0, 1), 's', flush=True)
 
 
 if __name__ == '__main__':
