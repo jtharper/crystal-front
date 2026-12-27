@@ -40,12 +40,15 @@ COMMON = {
     'cloth': dict(col=(.37, .35, .25), col2=(.29, .27, .19), rough=.95, wear=0, edge=.35, streak=.1, bump=.03, bs=6),
     'brick': dict(col=(.43, .265, .195), col2=(.34, .20, .15), rough=.94, panel=(2.1, .85), groove=.6, tone=.22, wear=.35, wcol=(.62, .57, .50), wfin=.5, streak=.65, bump=.05, bs=3, edge=.3, grime=.85),
     'plaster': dict(col=(.60, .55, .455), col2=(.49, .44, .36), rough=.95, wear=.6, wcol=(.41, .26, .195), wfin=.5, streak=.85, bump=.04, edge=.3, grime=.8, var=1),
-    'tile': dict(col=(.46, .25, .17), col2=(.35, .19, .135), rough=.9, panel=(1.1, 1.5), groove=.65, tone=.26, wear=.2, wcol=(.28, .22, .18), wfin=.5, streak=.35, bump=.05, grime=.8, edge=.4),
+    'adobe': dict(col=(.60, .475, .33), col2=(.49, .375, .25), rough=.96, wear=.5, wcol=(.40, .29, .19), wfin=.5, streak=.6, bump=.05, bs=1.4, edge=.35, grime=.7, var=1),
+    'straw': dict(col=(.60, .49, .27), col2=(.46, .37, .19), rough=.97, wear=0, edge=.4, streak=0, bump=.10, bs=5, grime=.8, var=1),
+    'tile': dict(col=(.43, .25, .18), col2=(.33, .195, .145), rough=.9, panel=(1.1, 1.5), groove=.65, tone=.26, wear=.2, wcol=(.28, .22, .18), wfin=.5, streak=.35, bump=.05, grime=.8, edge=.4),
     'char': dict(col=(.105, .095, .088), col2=(.17, .135, .11), rough=.95, wear=.45, wcol=(.38, .22, .14), wfin=.5, streak=.3, var=1, bump=.04, edge=.55, grime=.4),
     'stone': dict(kind='stone', col=(.56, .53, .49), col2=(.40, .375, .345), rough=.93, fin=.5, wear=0, edge=.62, grime=.95, gcol=(.105, .092, .08), streak=.42, bump=.10, bs=1.2, var=1, br=.9),
     'wood': dict(col=(.42, .31, .20), col2=(.31, .22, .14), rough=.85, wear=.2, wcol=(.55, .44, .31), wfin=.5, streak=.3, bump=.03, bs=5),
     'skin': dict(col=(.62, .45, .34), col2=(.55, .38, .28), rough=.6, wear=0, edge=.2, grime=.5, gcol=(.2, .12, .08), streak=0, bump=0, tone=0),
     'crystal': dict(kind='crys', col=(.16, .62, .30), rough=.14, fin=.4, wear=0, edge=.9, grime=.2, streak=0, bump=0, emit=(.10, .62, .22)),
+    'slurry': dict(kind='crys', col=(.05, .17, .085), rough=.10, fin=.4, wear=0, edge=0, grime=0, streak=0, bump=.03, emit=(.015, .115, .038)),
     'purple': dict(col=(.44, .20, .66), rough=.3, wear=0),
     'solar': dict(kind='solar', col=(.10, .15, .27), rough=.18, fin=.3, wear=0, edge=.2, streak=.1, bump=0),
 }
@@ -573,7 +576,7 @@ def do_bake(A, H, L):
         o = mesh_obj('occ', V, F); occ.append(o)
     for o in L.values(): o.hide_render = False
     b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = A.ex; b.max_ray_distance = A.ex * 2.2; b.margin = 0; b.use_clear = False
-    has_e = any(p.mat in cfart_glow() or p.mat == 'crystal' for p in A.pieces)
+    has_e = any(p.mat in cfart_glow() or p.mat in ('crystal', 'slurry') for p in A.pieces)
     for ps, spp, w in (('A', 3, W), ('B', 3, W), ('N', 3, W)) + ((('E', 2, W),) if has_e else ()) + (('P', 1, A.size // 2), ('T', 1, A.size // 2)):
         t = time.time(); img = bpy.data.images.new(ps, w, w, alpha=True, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; img.generated_color = (0, 0, 0, 0)
         node.image = img; use_pass(ps); sc.cycles.samples = spp

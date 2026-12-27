@@ -19,9 +19,9 @@ TAU = 2 * math.pi
 
 
 # ------------------------------------------------------------------------------------------------ fields that repeat
-def spec(beta, seed, lo=1., hi=1e9, n=N):
+def spec(beta, seed, lo=1., hi=1e9, n=None):
     """fractal noise 0..1 (about half above .5); beta: 1 rough .. 3 soft, lo/hi: waves per tile"""
-    g = np.random.default_rng(seed); f = np.fft.fftfreq(n) * n; r = np.hypot(*np.meshgrid(f, f)); r[0, 0] = 1
+    n = n or N; g = np.random.default_rng(seed); f = np.fft.fftfreq(n) * n; r = np.hypot(*np.meshgrid(f, f)); r[0, 0] = 1
     a = np.where((r >= lo) & (r <= hi), r ** (-beta / 2 - .5), 0) * np.exp(1j * g.uniform(0, TAU, (n, n))); a[0, 0] = 0
     h = np.fft.ifft2(a).real; h = (h - h.mean()) / h.std(); return np.clip(h * .23 + .5, 0, 1)
 
@@ -29,12 +29,12 @@ def spec(beta, seed, lo=1., hi=1e9, n=N):
 def step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
-def grid(n=N): a = (np.arange(n) + .5) / n * S; return np.meshgrid(a, a)       # x to the right, y down the rows
+def grid(n=None): n = n or N; a = (np.arange(n) + .5) / n * S; return np.meshgrid(a, a)       # x to the right, y down the rows
 
 
-def cells(count, seed, warp=None, sx=1., sy=1., n=N):
+def cells(count, seed, warp=None, sx=1., sy=1., n=None):
     """scattered cells: distance to the nearest and second nearest centre, which cell, offset from its centre"""
-    g = np.random.default_rng(seed); k = max(1, int(math.sqrt(count * S * sx / (S * sy)))); q = max(1, round(count / k)); P = np.stack([(np.tile(np.arange(k), q) + g.uniform(.08, .92, k * q)) / k * S * sx, (np.repeat(np.arange(q), k) + g.uniform(.08, .92, k * q)) / q * S * sy], 1)
+    n = n or N; g = np.random.default_rng(seed); k = max(1, int(math.sqrt(count * S * sx / (S * sy)))); q = max(1, round(count / k)); P = np.stack([(np.tile(np.arange(k), q) + g.uniform(.08, .92, k * q)) / k * S * sx, (np.repeat(np.arange(q), k) + g.uniform(.08, .92, k * q)) / q * S * sy], 1)
     x, y = grid(n); x, y = x * sx, y * sy
     if warp is not None: x, y = x + warp[0], y + warp[1]
     B = np.array([S * sx, S * sy]); T = cKDTree(P % B, boxsize=B); d, i = T.query(np.stack([x.ravel() % B[0], y.ravel() % B[1]], 1), k=2)
@@ -159,8 +159,8 @@ def vary(base, g, n, v=.12, h=.05):
     c = np.repeat(np.asarray(base, float)[None], n, 0) if np.ndim(base) == 1 else np.asarray(base, float); return np.clip(c * (1 + g.normal(size=(n, 1)) * v) * (1 + g.normal(size=(n, 3)) * h), .01, .98)
 
 
-def stones(g, n, H, r=(.4, 1.5), cols=((.50, .47, .43), (.40, .37, .33), (.58, .54, .48)), mask=None, sink=.35, name='stones', flat=.65, pw=2.2, rough=.85):
-    sh = [ico(g, flat=flat) for _ in range(7)]; x, y = spots(n, g, mask); q = r[0] + (r[1] - r[0]) * g.uniform(0, 1, n) ** pw; R_ = rots(g.uniform(0, TAU, n), g.normal(size=n) * .18, g.normal(size=n) * .18); C = vary(np.asarray(cols)[g.integers(0, len(cols), n)], g, n, .10, .025)
+def stones(g, n, H, r=(.4, 1.5), cols=((.50, .47, .43), (.40, .37, .33), (.58, .54, .48)), mask=None, sink=.35, name='stones', flat=.65, pw=2.2, rough=.85, tint=.025):
+    sh = [ico(g, flat=flat) for _ in range(7)]; x, y = spots(n, g, mask); q = r[0] + (r[1] - r[0]) * g.uniform(0, 1, n) ** pw; R_ = rots(g.uniform(0, TAU, n), g.normal(size=n) * .18, g.normal(size=n) * .18); C = vary(np.asarray(cols)[g.integers(0, len(cols), n)], g, n, .10, tint)
     return scatter(name, sh, x, y, at(H, x, y) + q * (flat * .9 - sink), R_, q, C, g, rad=r[1], rough=rough)
 
 
@@ -189,8 +189,9 @@ def dirt(g):
 
 
 def gravel(g):
-    n1, n2 = spec(2.2, 31, 1, 18), spec(1.3, 32, 4); H = n1 * 2. + n2 * .8; ground(H, mix((.23, .205, .175), (.33, .295, .25), n2)); C = ((.50, .485, .46), (.41, .39, .365), (.58, .55, .51), (.35, .33, .31), (.47, .42, .36))
-    stones(g, 15000, H, (.3, 1.1), C, None, .15, 'fine', .7, 1.4); n3 = spec(1.6, 33, 4, 30); stones(g, 3600, H + .4, (.7, 2.4), C, step(.3, .65, n3), .2, 'mid', .65, 2.4); stones(g, 80, H, (2.2, 4.), C, step(.5, .7, n3), .3, 'big', .6, 1.8); return .435
+    """crushed rock in its own dust: the stones are only a little lighter than the soil, so that units stay easy to see on it"""
+    n1, n2 = spec(2.2, 31, 1, 18), spec(1.3, 32, 4); H = n1 * 2. + n2 * .8; ground(H, mix((.29, .26, .22), (.395, .355, .30), n2)); C = ((.43, .405, .365), (.365, .34, .305), (.48, .45, .405), (.32, .295, .265), (.415, .37, .31))
+    stones(g, 15000, H, (.3, 1.0), C, None, .3, 'fine', .7, 1.6, tint=.010); n3 = spec(1.6, 33, 4, 30); stones(g, 3000, H + .3, (.7, 2.4), C, step(.3, .65, n3), .4, 'mid', .65, 2.6, tint=.012); stones(g, 80, H, (2.2, 4.), C, step(.5, .7, n3), .45, 'big', .6, 1.8, tint=.012); return .435
 
 
 def sand(g):
@@ -225,13 +226,13 @@ def forest(g):
 
 
 def conc(g):
-    """worn slabs, 32 units a side, weeds in the joints"""
-    n1, n2, n3 = spec(2.2, 91, 1, 12), spec(1.1, 92, 8), spec(1.9, 93, 3, 40); x, y = grid(); q = 6; T = S / q; h = np.random.default_rng(94); i, j = (x // T).astype(int), (y // T).astype(int); u, v = x % T, y % T; e = np.minimum(np.minimum(u, T - u), np.minimum(v, T - v)) + (n2 - .5) * .9 + (n3 - .5) * .6
-    t = h.uniform(-1, 1, (q, q, 4)); W = ((n3 - .5) * 9, (n1 - .5) * 9); d1, d2, *_ = cells(120, 95, W); broken = (h.uniform(0, 1, (q, q)) < .34)[j, i]; ck = (1 - step(.05, .42, d2 - d1)) * np.where(broken, 1., (step(.62, .7, n1)) * .8); jo = 1 - step(.10, .46, e); chip = 1 - step(1., 3.4, e + (n2 - .5) * 5.4)
-    H = 3 + t[j, i, 0] * .28 + ((u / T - .5) * t[j, i, 1] + (v / T - .5) * t[j, i, 2]) * .5 - jo * .80 - chip * .25 - ck * .5 + n2 * .16; C = mix((.47, .455, .425), (.575, .56, .525), np.clip(.5 + t[j, i, 3] * .34 + (n2 - .5) * .9, 0, 1)); C = mix(C, (.36, .34, .305), step(.52, .85, n1) * .6)
-    C = mix(C, (.27, .255, .235), step(.60, .92, n3) * .45); C = mix(C, (.42, .395, .355), chip * .5); C = mix(C, (.24, .22, .19), np.maximum(jo * .62, ck * .70))
-    for _ in range(9): a, b, r = h.uniform(0, S), h.uniform(0, S), h.uniform(3, 9); dx, dy = np.abs(x - a), np.abs(y - b); dd = np.hypot(np.minimum(dx, S - dx), np.minimum(dy, S - dy)); C = mix(C, (.15, .14, .13), (1 - step(r * .3, r, dd + (n3 - .5) * r)) * .55)
-    ground(H, C, 900); grassy(g, 900, H, (.27, .30, .12), (.47, .44, .21), n3, np.maximum(jo, ck) * step(.35, .7, n1) + .0005, l=(1.4, 3.), size=(.5, 1.), blades=10); stones(g, 520, H, (.15, .8), ((.45, .43, .40), (.36, .34, .31)), np.maximum(chip, ck) + .03, .2, pw=2.6); return .475
+    """worn slabs, 48 units a side (the game lays them at two thirds of that), cracked here and there, weeds in the joints"""
+    n0, n1, n2, n3, n4 = spec(2.6, 91, 1, 7), spec(2.2, 97, 1, 14), spec(1.1, 92, 8), spec(1.9, 93, 3, 42), spec(2.1, 98, 2, 20); x, y = grid(); q = 4; T = S / q; h = np.random.default_rng(94); i, j = (x // T).astype(int), (y // T).astype(int); u, v = x % T, y % T; e = np.minimum(np.minimum(u, T - u), np.minimum(v, T - v)) + (n3 - .5) * .7 + (n2 - .5) * .6
+    a1, a2, *_ = cells(20, 95, ((n4 - .5) * 15 + (n3 - .5) * 7, (n1 - .5) * 15 + (n3 - .5) * 6)); f = a2 - a1; t = h.uniform(-1, 1, (q, q, 5))[j, i]; broken = (h.uniform(0, 1, (q, q)) < .45)[j, i]; ck = (1 - step(.10, .85, f + (n2 - .5) * .7)) * np.where(broken, 1., step(.60, .66, n0)); jo = (1 - step(.22, .85, e)) * step(.18, .55, n4); chip = (1 - step(.6, 3.6, e + (n2 - .5) * 7 + (n3 - .5) * 4)) * step(.44, .64, n4)
+    H = 3 + t[..., 0] * .28 + ((u / T - .5) * t[..., 1] + (v / T - .5) * t[..., 2]) * .6 + n2 * .20 + (n3 - .5) * .22 - jo * .85 - chip * .32 - ck * .62; C = mix((.445, .43, .40), (.625, .61, .575), np.clip(.5 + t[..., 3] * .22 + (n2 - .5) * .95 + (n4 - .5) * .35, 0, 1)); C = C * np.stack([1 + t[..., 4] * .02, np.ones_like(u), 1 - t[..., 4] * .03], -1)
+    C = mix(C, (.365, .335, .285), step(.50, .85, n0) * .40); C = mix(C, (.29, .27, .24), step(.58, .88, n1) * .38); C = mix(C, (.36, .33, .285), np.exp(-(np.maximum(e, 0) / 2.6) ** 2) * (.12 + .5 * n1)); C = mix(C, (.42, .405, .375), chip * .55); C = mix(C, (.30, .285, .26), step(.70, .84, spec(.7, 99, 30)) * .55)
+    for _ in range(7): a, b, r = h.uniform(0, S), h.uniform(0, S), h.uniform(3, 8); dx, dy = np.abs(x - a), np.abs(y - b); dd = np.hypot(np.minimum(dx, S - dx), np.minimum(dy, S - dy)); C = mix(C, (.15, .14, .13), (1 - step(r * .3, r, dd + (n3 - .5) * r + (n4 - .5) * r)) * .50)
+    C = mix(C, (.215, .195, .165), np.maximum(jo * .60, ck * .74)); ground(H, C, 900); grassy(g, 420, H, (.27, .29, .12), (.50, .46, .23), n3, np.maximum(jo, ck) * step(.35, .7, n1) + .0004, l=(1.4, 3.2), size=(.5, 1.), blades=10); stones(g, 560, H, (.15, .9), ((.52, .505, .47), (.42, .405, .375), (.36, .335, .30)), np.maximum(chip, ck) + .03, .2, pw=2.6); return .455
 
 
 def rock(g):
@@ -310,7 +311,70 @@ def decals(g):
     return .25, A
 
 
-SHEETS = [roads, decals]
+def box(X, Y, a, b, r):
+    """distance to a rectangle with half sides a, b and rounded corners, negative inside"""
+    p, q = np.abs(X) - a + r, np.abs(Y) - b + r; return np.hypot(np.maximum(p, 0), np.maximum(q, 0)) + np.minimum(np.maximum(p, q), 0) - r
+
+
+def letters(items):
+    """painted lettering: (text, x, y, height, degrees) on a sheet of N pixels, 0..1"""
+    from PIL import Image, ImageDraw, ImageFont
+    sys.path.insert(0, HERE); from cfart import font_path
+    im = Image.new('L', (N, N)); f = font_path()
+    for t, a, b, z, turn in items:
+        k = N / S; w = Image.new('L', (int(z * k * (len(t) * .7 + 1)), int(z * k * 1.6))); d = ImageDraw.Draw(w); d.text((w.width / 2, w.height / 2), t, 255, ImageFont.truetype(f, int(z * k * 1.45)) if f else None, anchor='mm'); w = w.rotate(turn, Image.BICUBIC, True); im.paste(255, (int(a * k - w.width / 2), int(b * k - w.height / 2)), w)
+    return np.asarray(im, np.float64) / 255
+
+
+def plaza(g):
+    """the yard of a base, 384 units a side: large slabs laid long ago, some broken up, some mended, with worn paint, oil, tyre marks and weeds.
+    Alpha: how much of the concrete is left"""
+    n0, n1, n2, n3, n4 = spec(2.7, 151, 1, 9), spec(2.2, 152, 2, 26), spec(1.1, 153, 16), spec(1.9, 154, 6, 84), spec(2.1, 160, 3, 40); x, y = grid(); X, Y = x - S / 2, y - S / 2; h = np.random.default_rng(155); T, q = 48., 8
+    i, j, u, v = (x // T).astype(int), (y // T).astype(int), x % T, y % T; e = np.minimum(np.minimum(u, T - u), np.minimum(v, T - v)) + (n3 - .5) * .7 + (n2 - .5) * .6; m = (np.arange(q) + .5) * T - S / 2; far = np.maximum(np.abs(m)[None, :] - 118, np.abs(m)[:, None] - 100)
+    p = h.uniform(0, 1, (q, q)); kind = np.zeros((q, q), int); kind[p < .30 + .2 * (far > 0)] = 1; kind[p > .95 - .16 * (far > 0)] = 2; kind[(p > .70) & (p < .765)] = 3; kind[(p > .62) & (p < .70)] = 4; K = kind[j, i]          # 1 cracked, 2 in pieces, 3 mended with asphalt, 4 newer
+    W = ((n4 - .5) * 15 + (n3 - .5) * 7, (n1 - .5) * 15 + (n3 - .5) * 6); a1, a2, *_ = cells(70, 156, W); b1, b2, ic, ox, oy, k = cells(400, 157, ((n3 - .5) * 5, (n4 - .5) * 6)); d1, d2, *_ = cells(2600, 164, ((n3 - .5) * 4, (n2 - .5) * 3)); f1, f2 = a2 - a1, b2 - b1; r = h.uniform(-1, 1, (k, 4)); br = np.clip((K == 2) + step(.70, .78, n1 * .55 + n3 * .45), 0, 1); f2 = np.minimum(f2, np.where(step(.56, .60, n4 * .6 + n3 * .4) > .5, d2 - d1, 9.))
+    ck = np.maximum((1 - step(.10, .85, f1 + (n2 - .5) * .7)) * np.where(K == 1, 1., step(.60, .66, n0) * .9), (1 - step(.10, .7, f2 + (n2 - .5) * .5)) * br); jo = (1 - step(.22, .85, e)) * step(.18, .55, spec(2., 163, 3, 30)); chip = (1 - step(.6, 3.6, e + (n2 - .5) * 7 + (n3 - .5) * 4)) * step(.42, .62, n4); t = h.uniform(-1, 1, (q, q, 6))[j, i]
+    # height and bare concrete
+    H = 3 + t[..., 0] * .30 + ((u / T - .5) * t[..., 1] + (v / T - .5) * t[..., 2]) * .7 + n2 * .20 + (n3 - .5) * .22 + br * (r[ic, 0] * .55 + (ox * r[ic, 1] + oy * r[ic, 2]) * .07 - .35) - jo * .85 - chip * .32 - ck * .62
+    C = mix((.445, .43, .40), (.625, .61, .575), np.clip(.5 + t[..., 3] * .30 + (n2 - .5) * .95 + (n4 - .5) * .35, 0, 1)); C = C * np.stack([1 + t[..., 4] * .025, np.ones_like(u), 1 - t[..., 4] * .035], -1); C = np.where((K == 4)[..., None], mix(C, (.66, .65, .62), .55), C)
+    ag = mix((.225, .222, .22), (.36, .355, .345), np.clip(.5 + (n2 - .5) * 1.6 + (n4 - .5) * .5, 0, 1)); C = np.where((K == 3)[..., None], ag, C); H = np.where(K == 3, H + .10 - (n1 - .5) * .5, H)
+    C = mix(C, (.365, .335, .285), step(.46, .82, n0) * .50); C = mix(C, (.29, .27, .24), step(.56, .86, n1) * .42); C = mix(C, (.36, .33, .285), np.exp(-(np.maximum(e, 0) / 2.6) ** 2) * (.12 + .5 * n1)); C = mix(C, (.42, .405, .375), chip * .55); C = mix(C, (.30, .285, .26), step(.70, .84, spec(.7, 158, 60)) * .55)
+    # paint, worn by weather and wheels
+    wr = np.clip(step(.30, .56, n2 * .5 + n3 * .5) * .85 + .15, 0, 1) * step(.10, .40, n4) * (1 - .8 * np.maximum(ck, br * .4)); ln = lambda d, w: step(w + .28, w - .28, d + (n2 - .5) * .5); ye, wh = (.80, .60, .15), (.80, .795, .765)
+    L = ln(np.abs(box(X, Y, 152, 133, 16)), 1.25); c1 = np.hypot(X - 101, Y + 80); L = np.maximum(L, ln(np.abs(c1 - 35), 1.5)); d = np.abs(np.hypot(X - 101, Y + 5) - 40.); L = np.maximum(L, ln(d, .8) * (X > 101) * (Y > -45) * (Y < 35)); L = np.maximum(L, ln(np.abs(X + 60), .8) * (Y > 40) * (np.abs((y % 18) - 9) < 5.5))
+    z = box(X - 40, Y - 121, 52, 9, 1.); L = np.maximum(L, np.where(z < 0, step(-.12, .12, np.sin((X + Y) * TAU / 11.)), 0) * (z < -1.8)); L = np.maximum(L, ln(np.abs(z), .7))
+    P = np.zeros_like(X)
+    for a in range(6): P = np.maximum(P, ln(np.abs(Y + 104 - a * 38), .9) * (X > -146) * (X < -100))
+    P = np.maximum(P, ln(np.abs(X + 146), .9) * (Y > -104) * (Y < 86)); P = np.maximum(P, ln(np.abs(c1 - 28.5), .7) * (np.abs(((np.arctan2(Y + 80, X - 101) / TAU * 12) % 1) - .5) < .30))
+    P = np.maximum(P, letters([(str(a + 1), S / 2 - 137, S / 2 - 85 + a * 38, 9, 90) for a in range(5)] + [('07', S / 2 + 101, S / 2 - 80, 24, 0), ('KEEP CLEAR', S / 2 + 40, S / 2 + 104, 9, 0)]))
+    C = mix(C, ye, L * wr * .88); C = mix(C, wh, P * wr * .82)
+    # rubber from wheels, mud from tracks
+    for a in range(26):
+        R, w0, s0, l = h.uniform(46, 210), h.uniform(0, TAU), h.uniform(5.2, 7.4), h.uniform(.5, 1.5); px, py = h.uniform(-120, 120), h.uniform(-105, 105); cx, cy = px + math.cos(w0) * R, py + math.sin(w0) * R; an = (np.arctan2(Y - cy, X - cx) - w0 - math.pi + math.pi) % TAU - math.pi; an = (an + TAU) % TAU - math.pi; d = np.hypot(X - cx, Y - cy) - R + (n1 - .5) * 3.
+        along = step(l * 90 / R, l * 55 / R, np.abs(an)); b = np.clip(1 - (np.abs(np.abs(d) - s0) / (1.7 + (n3 - .5) * .9)) ** 4, 0, 1) * along * step(.22, .62, n4 * .6 + n3 * .4); C = mix(C, (.155, .15, .145), b * h.uniform(.22, .55))
+    for a in range(7):
+        R, w0, l = h.uniform(90, 300), h.uniform(0, TAU), h.uniform(90, 190); px, py = h.uniform(-130, 130), h.uniform(-110, 110); cx, cy = px + math.cos(w0) * R, py + math.sin(w0) * R; an = ((np.arctan2(Y - cy, X - cx) - w0) % TAU) - math.pi; d = np.hypot(X - cx, Y - cy) - R + (n1 - .5) * 2.
+        b = np.clip(1 - (np.abs(np.abs(d) - 9.5) / (2.7 + (n3 - .5) * 1.4)) ** 6, 0, 1) * step(l / R, l * .45 / R, np.abs(an)) * step(.34, .66, n1 * .5 + n3 * .5); cl = (np.sin(an * R * TAU / 1.75 + (n3 - .5) * 3) * .5 + .5) ** .7; C = mix(C, mix((.36, .315, .25), (.27, .235, .185), cl), b * (.26 + .26 * cl)); H = H + b * (.06 - cl * .10)
+    # oil, burnt spots, puddle rims
+    for a in range(30):
+        px, py = (h.uniform(-140, 140), h.uniform(-120, 120)) if a > 11 else (h.uniform(-138, -108), -85 + (a % 5) * 38 + h.uniform(-6, 6)); z = h.uniform(2.5, 7.5); d = np.hypot((X - px) * h.uniform(.8, 1.25), Y - py) + (n4 - .5) * z * 1.9 + (n3 - .5) * z * .9; b = step(z, z * .45, d); C = mix(C, (.135, .125, .112), b * h.uniform(.35, .75)); C = mix(C, (.30, .28, .25), np.exp(-((d - z * 1.05) / (z * .16)) ** 2) * .25)
+    for px, py, z in ((-30, 96, 17.), (128, 62, 21.), (-88, -118, 14.)): d = np.hypot(X - px, Y - py) + (n1 - .5) * z * 1.5 + (n3 - .5) * z * .9; C = mix(C, (.075, .07, .066), step(z * 1.25, z * .2, d) * .82)
+    # joints: earth in some, tar in others; cracks sealed with tar long ago
+    ta = step(.50, .56, spec(2.2, 159, 2, 14)); sn = spec(3.2, 161, 2, 11); gy, gx = np.gradient(sn, S / N); dn = np.abs(sn - .5) / (np.hypot(gx, gy) + 1e-4) + (n2 - .5) * .7; tar = (1 - step(.7, 1.15, dn)) * step(.54, .60, spec(2.4, 162, 1, 10)); jt = (1 - step(.55, 1.35, e)) * ta
+    C = mix(C, (.215, .195, .165), np.maximum(jo * (1 - ta) * .60, ck * .74)); C = mix(C, (.105, .10, .096), np.maximum(tar, jt) * .86); H = H + np.maximum(tar, jt * .8) * .22
+    # drains along one joint, covers of shafts
+    z = box(X + 48, Y - 48, 48, 1.7, .3); C = np.where((z < 0)[..., None], mix((.185, .175, .16), (.05, .047, .043), step(.0, .5, np.sin(X * TAU / 2.4)) * (np.abs(Y - 48) < 1.1)), C); H = np.where(z < 0, 2.95 - step(.0, .5, np.sin(X * TAU / 2.4)) * .9 * (np.abs(Y - 48) < 1.1), H); H = H - np.exp(-((z - .5) / .5) ** 2) * .5
+    for px, py in ((-72, -20), (58, 30), (118, 100), (10, -112), (-120, 112)):
+        d = np.hypot(X - px, Y - py); m_ = d < 3.9; gr = (np.sin(X * TAU / 1.5) * np.sin(Y * TAU / 1.5) > .1) * (d < 3.1); C = np.where(m_[..., None], mix(mix((.235, .215, .19), (.30, .20, .13), step(.5, .8, n3)), (.13, .12, .11), gr * .7), C); H = np.where(m_, 3.05 - gr * .18, H) - np.exp(-((d - 4.05) / .35) ** 2) * .8; C = mix(C, (.12, .11, .10), np.exp(-((d - 4.05) / .4) ** 2) * .8)
+    # what is left of it: ragged borders, some slabs at the rim gone, earth between the pieces
+    out = box(X, Y, 172, 153, 34) + (n1 - .5) * 40 + (n3 - .5) * 11; gone = (np.where((far > 14) & (h.uniform(0, 1, (q, q)) < .34), 1., 0.))[j, i]; A = step(5, -5, out); A = A * (1 - gone * step(.5, 3.5, e + (n3 - .5) * 9) * step(.30, .42, n3 * .5 + n4 * .5)); gap = np.maximum(ck * br, (1 - step(.35, 1.5, f2 + (n2 - .5))) * br); A = A * (1 - gap * .75); A = A * (1 - step(.66, .74, n1 * .5 + n3 * .5) * step(-60, 0, out) * .8)
+    lo = 1 - A; soil = mix((.30, .255, .195), (.42, .37, .29), n2); C = mix(C, soil, step(.2, .7, lo) * .9); H = H - step(.15, .8, lo) * 1.5
+    ground(H, C, 1700, .9); rim = np.clip(step(.1, .5, lo) * step(1., .75, lo) + br * .35 + chip * .25 + ck * .3, 0, 1); grassy(g, 1500, H, (.27, .29, .12), (.50, .46, .23), n3, np.clip(np.maximum(jo * (1 - ta), ck) * step(.42, .75, n1) * .8 + rim * .10 + step(-70, 5, out) * jo, 0, 1) + .0004, l=(1.4, 3.2), size=(.5, 1.), blades=10)
+    cc = ((.52, .505, .47), (.42, .405, .375), (.36, .335, .30)); stones(g, 2600, H, (.15, .9), cc, rim + .015, .2, pw=2.6); stones(g, 260, H, (.8, 2.6), cc, np.clip(br * .5 + gone * .4 + step(.1, .5, lo) * step(1., .8, lo), 0, 1) + 1e-4, .3, 'lumps', .55, 1.8); return .455, np.clip(A, 0, 1)
+
+
+SHEETS = [roads, decals, plaza]
+SIZES = {'plaza': (384., 2048)}          # sheets that cover more ground than the others
 GROUNDS = [grass, dry, dirt, gravel, sand, crack, snow, mud, forest, conc, rock, infest, asphalt_plain]
 
 
@@ -342,4 +406,4 @@ if __name__ == '__main__':
     for i, fn in enumerate(GROUNDS + SHEETS):
         nm = getattr(fn, 'name', fn.__name__)
         if names and nm not in names: continue
-        t = time.time(); clear(); mean = fn(np.random.default_rng(1000 + i)); mean, al = mean if isinstance(mean, tuple) else (mean, None); sc = render(nm, mean, alpha=al); print(f'{nm}: height range {sc:.2f} units, {time.time() - t:.0f}s, {os.path.getsize(os.path.join(OUT, nm + "_c.webp")) // 1024} + {os.path.getsize(os.path.join(OUT, nm + "_h.webp")) // 1024} KB', flush=True)
+        S, N = SIZES.get(nm, (192., 1024)); t = time.time(); clear(); mean = fn(np.random.default_rng(1000 + i)); mean, al = mean if isinstance(mean, tuple) else (mean, None); sc = render(nm, mean, alpha=al); print(f'{nm}: height range {sc:.2f} units, {time.time() - t:.0f}s, {os.path.getsize(os.path.join(OUT, nm + "_c.webp")) // 1024} + {os.path.getsize(os.path.join(OUT, nm + "_h.webp")) // 1024} KB', flush=True)

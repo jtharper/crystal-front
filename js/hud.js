@@ -14,6 +14,16 @@ function onResearch(k){if(state!=='play')return;const s=sides[ME];
   if(!has(s,'shrine')){msg('Requires the Secret Shrine','bad');sfx('err');return}
   if(s.rs){if(s.rs.k===k)return;msg('The Shrine is already researching '+UPG[s.rs.k].name+'.','bad');sfx('err');return}
   issue({c:'research',k});sfx('click');say('Researching','build',.6)}
+/* The command console is made of metal: armour plates, bezels and buttons in the style of the player's faction, rendered from
+   models like everything else (blender/ui.py). Only the player's faction is fetched. Until its pictures are here, or if they
+   cannot be loaded, the console keeps the plain look of style.css */
+const UI_PARTS=['panel','cap','radar','plate','btn','on','bar','barOn','card','cam'],UI_PIC={};
+const uiFrames=f=>{const k='vsh'[f];return UI_PIC[k]||(UI_PIC[k]=UI_PARTS.map(p=>{const im=new Image();im.src=`tex/ui/${k}_${p}.webp`;return im}))};
+function uiSkin(f){
+  const b=document.body,L=uiFrames(f);b.dataset.fac='vsh'[f];
+  const put=()=>{if(b.dataset.fac!=='vsh'[f])return;const ok=L.every(im=>im.complete&&im.naturalWidth);b.classList.toggle('metal',ok);if(ok)UI_PARTS.forEach((p,i)=>b.style.setProperty('--m-'+p,`url("${L[i].src}")`))};
+  put();for(const im of L)if(!im.complete)im.addEventListener('load',put,{once:true});
+}
 const ICONS={
   b:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21V11l5-3v3l5-3v3l5-3V4h3v17z"/></svg>',
   i:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v5H8z M7 9h10l2 6h-3v6h-3v-5h-2v5H8v-6H5z"/></svg>',

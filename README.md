@@ -32,6 +32,8 @@ Browser RTS built with Three.js r128. Plays on desktop and mobile.
   - `squad.js` – infantry squads: places in the formation, marching, shooting and falling one by one
   - `scenery.js` – trees, grass, rocks, cliffs, ruins, crystals and marks on the ground
   - `fx.js` – fire, smoke, dust, sparks and the light of explosions
+  - `buildup.js` – a placed building goes up as a steel frame that gets its panels welded on (Helix: grows out of a web of light); a sold
+    one comes apart the same way
   - `loading.js` – loading screen
   - `main.js` – main loop and menu wiring
   - `lock.js` – keeps the mouse inside the game during a match (desktop)
@@ -54,7 +56,7 @@ about 30 units long and a soldier stands 8 units tall.
 is inside, nothing is downloaded. It holds the half-size model textures; `--full` adds the full-size ones.
 
 ## Models, textures and effects
-Everything is made by scripts in `blender/`, with Blender as a Python module (`pip install bpy==5.3.1 numpy scipy numba pillow`,
+Everything is made by scripts in `blender/`, with Blender as a Python module (`pip install bpy==5.3.1 numpy scipy numba pillow fonttools`,
 Python 3.13). No Blender window is needed, and nothing is drawn by hand or downloaded.
 
 - `python blender/make.py tank_v htank_v` builds models and bakes their textures; without names it builds all of them.
@@ -66,6 +68,9 @@ Python 3.13). No Blender window is needed, and nothing is drawn by hand or downl
     `lod.py` – light copies of the soldiers for squads seen from far away.
 - `ground.py` – ground textures, roads, craters and tracks; `trees.py` – trees, bushes and grass.
 - `fx.py` – the films of fire, smoke and dirt, computed by a small gas simulation.
+- `ui.py` – the metal frames and buttons of the interface, one set for each faction (`tex/ui/`).
+- `keyart.py` – the picture behind the main menu and the title in metal (`tex/menu/`), made of the game's own models; `--draft` is a quick
+  look. It takes about ten minutes at full size.
 - `node tools/map-photos.mjs` photographs the maps for the lobby and the loading screen (after `npm run build`).
 
 Each model has a `.glb` (one mesh per moving part, plus marked points) and textures: `_c` colour with the finish (metal, paint,

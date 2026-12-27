@@ -88,16 +88,14 @@ def refinery_v():
     a.box(3.4, 14, 9, (-45, 22, 27), 'paint2', ch=.4)
     # crystal vat: open tank with glowing slurry, catwalk ring
     vx, vy, vr = 13.5, -9.5, 14.5
-    a.lathe([(vr + 1.4, DEEP), (vr + 1.0, 2.4), (vr, 3.0), (vr, 17.0), (vr + .9, 17.8), (vr + .9, 20), (vr - 1.2, 20), (vr - 1.2, 16.6)], 30, (vx, vy, 0), mat='paint'); a.cyl(vr - 1.1, .3, (vx, vy, 16.4), 'crystal', seg=30, cap=(0, 1))
-    for i in range(7): b = R(51 * i + 8); q = vr * (.32 if i % 2 else .62); a.cyl(1.6, 4.2, (vx + q * math.cos(b), vy + q * math.sin(b), 16.2), 'crystal', seg=6, r2=.3, rot=(12 * math.sin(b), -12 * math.cos(b), 30 * i), smooth=5)
-    for i in range(10): b = R(36 * i); a.light((vx + (vr - 4) * math.cos(b), vy + (vr - 4) * math.sin(b), 18.4), 'glowG', 1.4, 2)
+    a.lathe([(vr + 1.4, DEEP), (vr + 1.0, 2.4), (vr, 3.0), (vr, 17.0), (vr + .9, 17.8), (vr + .9, 20), (vr - 1.2, 20), (vr - 1.2, 16.6)], 30, (vx, vy, 0), mat='paint'); ore(a, vx, vy, vr - 1.1, 15.6)
     a.tube(vr + .25, vr - .5, 3.0, (vx, vy, 11.6), 'team', seg=30); a.tube(vr + 3.0, vr + .6, .5, (vx, vy, 17.2), 'gun', seg=30)
     with a.hi():
         for i in range(15): b = R(24 * i); a.box(1.2, 1.0, 13.4, (vx + (vr + .1) * math.cos(b), vy + (vr + .1) * math.sin(b), 3), 'paint2', rot=(0, 0, 24 * i))
         for z in (18.9, 20.0): a.torus(vr + 2.9, .13, (vx, vy, z), 'yellow', 40, 6)
         for i in range(20): b = R(18 * i); a.cyl(.12, 2.4, (vx + (vr + 2.9) * math.cos(b), vy + (vr + 2.9) * math.sin(b), 17.6), 'yellow', seg=6)
     for i in range(6): b = R(60 * i + 30); a.hull([(vx + r * math.cos(b) + s * .7 * math.sin(b), vy + r * math.sin(b) - s * .7 * math.cos(b), z) for r, z in ((vr, 13), (vr, 17), (vr + 2.8, 17)) for s in (-1, 1)], 'paint2')
-    a.box(2.0, 2.2, 1.2, (vx, vy, 19.6), 'gun'); a.box(2 * vr + 1, 1.6, 1.0, (vx, vy, 19.4), 'gun', rot=(0, 0, 24)); a.cyl(2.0, 2.6, (vx, vy, 19.2), 'paint2', seg=12, ch=.3)
+    a.pipe([(vx - 13.4, vy - 6, 19.6), (vx - 9.5, vy - 4.2, 24.6), (vx - 4.4, vy - 2, 25.4)], 1.1, 'gun', n=8); a.cyl(1.9, 2.4, (vx - 4, vy - 1.8, 23.2), 'paint2', seg=12, ch=.3)
     a.point('vat', (vx, vy, 17)); a.ladder(16, 2, (vx - 3, vy - vr - .3, 1.6))
     # storage silo, twin stacks, pump house
     tank_up(a, 9.6, 34, (37, 14, 0), 'paint'); a.lathe([(10.6, DEEP), (10.6, 2.2), (9.6, 2.8)], 22, (37, 14, 0), mat='conc2'); a.point('silo', (37, 14, 34)); a.ladder(30, 2, (37, 4.2, 1.6)); a.lamp(.6, (37, 14, 34.2), mat='glowR')

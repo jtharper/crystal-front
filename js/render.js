@@ -13,7 +13,8 @@ const sun=new THREE.DirectionalLight(0xfff0d2,.95);
 if(renderer){
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  sun.castShadow=true;const sms=TOUCH?1024:2048;sun.shadow.mapSize.set(sms,sms);sun.shadow.normalBias=.4;
+  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);  /* real size: shadowSize in post.js */
+  sun.shadow.normalBias=.4;
   Object.assign(sun.shadow.camera,{left:-400,right:400,top:400,bottom:-400,near:50,far:2400});sun.shadow.bias=-.0004;
 }
 scene.add(sun,sun.target);
@@ -76,7 +77,7 @@ const CFE={value:1};
 function cfCompile(sh){
   Object.assign(sh.uniforms,CFX);sh.uniforms.uCfVis=CFU;sh.uniforms.uCfTint=CFT;sh.uniforms.uSat=CFS;sh.uniforms.uCfSize=CFZ;sh.uniforms.uCfEdge=CFE;
   sh.vertexShader='varying vec3 vCfW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vec4 cfp=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\n cfp=instanceMatrix*cfp;\n#endif\n vCfW=(modelMatrix*cfp).xyz;');
-  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+SHADE_PARS+sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+SHADE_RIM.replace('CF_RIM','.45'))
+  sh.fragmentShader='uniform float uSat;\nuniform float uCfEdge;\nuniform vec2 uCfSize;\nuniform sampler2D uCfVis;\nuniform vec4 uCfTint;\nvarying vec3 vCfW;\n'+SHADE_PARS+sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+SHADE_RIM.replace('CF_RIM','.45').replace('CF_TB','texture2D(uCfTb,vCfW.xz/uCfSize).r'))
     /* glowing parts keep brightness above white, which only the bloom pass sees */
     .replace('#include <fog_fragment>','gl_FragColor.rgb+=uCfHdr*max(totalEmissiveRadiance-.2,0.);\n#include <fog_fragment>')
     .replace('#include <dithering_fragment>',

@@ -85,9 +85,9 @@ const LAYOUTS={
 /* maps were laid out on a 64-tile grid (48 for the small ones). On today's bigger maps everything within K0 tiles of an edge
    keeps its place (bases, their home crystal fields, the start yard) and the middle stretches, so the battlefield between
    the bases grows while every base keeps the spacing it was balanced for. */
-let curLayout=null,FIELDS=[],BLOCKS=[];
+let curLayout=null,FIELDS=[],BLOCKS=[],HOUSES=[];
 /* what genMap() scatters over a map (towns, copses, rocks, ruins) follows from this number. After a change: node tools/map-photos.mjs */
-const MAP_SEED={valley:6,dunes:14,frost:2,canyon:7,delta:4,bowl:10,cross:6,oasis:15,crater:11,lake:4,sea:12};
+const MAP_SEED={valley:21,dunes:48,frost:19,canyon:7,delta:42,bowl:34,cross:14,oasis:10,crater:31,lake:12,sea:40};
 function layoutOf(M){
   const B=M.base||64,K0=B>=64?20:16,H=B/2,k=(MW/2-K0)/(H-K0);
   const c=v=>{const d=Math.min(v,B-v),dn=d<=K0?d:K0+(d-K0)*k;return v<=H?dn:MW-dn};
@@ -146,7 +146,20 @@ function genMap(noPaint){
     if(x<3||x+w>MW/2-3||y<MH/2+3||y+h>MH-3||segD(x+w/2,y+h/2,L.road)<3.4)continue;
     const Q=[0,1,2,3].map(c=>cornerBox(c,x,y,w,h));if(Q.some(([a,b])=>!open(a,b,w,h,2)||inZone(a+w/2,b+h/2,5)||pendB.some(q=>segD(a+w/2,b+h/2,[q.a,q.b])<5.5)))continue;
     for(const [a,b] of Q){BLOCKS.push([a,b,w,h]);for(let j=0;j<h;j++)for(let i=0;i<w;i++)set(a+i,b+j,4)}n++;p=[x,y];since=0}
-  const inTown=(x,y,g)=>BLOCKS.some(([a,b,w,h])=>x>=a-g&&y>=b-g&&x<a+w+g&&y<b+h+g);
+  /* the houses of a town stand on plots of two by two tiles in rows round its large buildings, with streets of two tiles between (HOUSES: first tile) */
+  HOUSES=[];
+  /* no house may close a passage: whatever a column of tanks, three tiles wide, could reach from the bases stays within its reach */
+  const lane=i=>{for(let b=-MW;b<=MW;b+=MW)if(ter[i+b-1]||ter[i+b]||ter[i+b+1])return false;return true};
+  const reach=()=>{const S=new Uint8Array(MW*MH),q=[];for(const b of BASES){const i=Math.round(b[1])*MW+Math.round(b[0]);S[i]=1;q.push(i)}
+    while(q.length){const i=q.pop();for(const d of [1,-1,MW,-MW]){const j=i+d,x=j%MW;if(S[j]||x<2||x>MW-3||j<2*MW||j>=MW*(MH-2)||!lane(j))continue;S[j]=1;q.push(j)}}return S};
+  let R0=reach();
+  for(let k=0,m=BLOCKS.length;k<m;k+=4){const [x,y,w,h]=BLOCKS[k];
+    for(let n=0,t=0;n<4&&t<18;t++){const sd=rng()*4|0,u=(rng()*3|0)*3-3,a=sd===0?x-4:sd===1?x+w+2:x+u,b=sd===2?y-4:sd===3?y+h+2:y+u;if(segD(a+1,b+1,L.road)<2.7)continue;
+      const Q=[0,1,2,3].map(c=>cornerBox(c,a,b,2,2));if(Q.some(([a,b])=>!open(a,b,2,2,1)||inZone(a+1,b+1,3.6)||pendB.some(q=>segD(a+1,b+1,[q.a,q.b])<4.5)))continue;
+      const put=t=>{for(const [a,b] of Q)for(let i=0;i<4;i++)set(a+(i&1),b+(i>>1),t)};put(4);const R=reach();let cut=0;for(let i=0;i<R.length;i++)if(R0[i]&&!R[i]&&lane(i))cut++;
+      if(cut){put(0);continue}
+      R0=R;HOUSES.push(...Q.map(q=>[q[0],q[1]]));n++}}
+  const inTown=(x,y,g)=>BLOCKS.some(([a,b,w,h])=>x>=a-g&&y>=b-g&&x<a+w+g&&y<b+h+g)||HOUSES.some(([a,b])=>x>=a-g&&y>=b-g&&x<a+2+g&&y<b+2+g);
   /* filler for the stretched middle: mirrored copses and rock outcrops, kept off roads, fields, bases, hills and bridges */
   {const B=M.base||64,K0=B>=64?20:16,dry=!!M.dry,N=Math.round((B>=64?7:3)*(MW/B-1)/.25);
    const busy=(x,y,r)=>BASES.some(b=>Math.hypot(x-b[0],y-b[1])<13+r)||fields.some(f=>Math.hypot(x-f[0],y-f[1])<f[2]+3+r)||HILLS.some(h=>Math.hypot(x-h[0],y-h[1])<h[2]+2+r)||
@@ -163,9 +176,9 @@ function genMap(noPaint){
     for(let d=-1.6;d<=len+1.6;d+=.2)for(let o=-p.w/2;o<=p.w/2;o+=.2){const x=Math.floor(ax+dx*d-dy*o),y=Math.floor(ay+dy*d+dx*o);if(x<1||y<1||x>=MW-1||y>=MH-1)continue;
       const i=y*MW+x;if(d>=0&&d<=len&&ter[i]===2){ter[i]=5;occ[i]=0}else if(ter[i]!==2&&ter[i]!==5){ter[i]=0;occ[i]=0}}
     BRIDGES.push({ax:ax*T,az:ay*T,bx:bx*T,bz:by*T,len:len*T,dx,dz:dy,hw:p.w/2*T,w:p.w*T})}
-  /* smaller ruins, bunkers and wrecks of one tile: half of them in the towns, the others anywhere */
-  for(let n=0,tries=0;n<Math.round(M.ruins*AREA*1.4)&&tries<800;tries++){
-    const B=BLOCKS.length&&rng()<.5?BLOCKS[(rng()*BLOCKS.length)|0]:null,x=B?B[0]+(rng()*15|0)-6:2+(rng()*(MW-4)|0),y=B?B[1]+(rng()*15|0)-6:2+(rng()*(MH-4)|0),pts=[0,1,2,3].map(c=>cornerXY(c,x,y));
+  /* bunkers, wrecks, tanks and remains of one tile: a few of them in the towns, the others anywhere */
+  for(let n=0,tries=0;n<Math.round(M.ruins*AREA)&&tries<800;tries++){
+    const B=BLOCKS.length&&rng()<.3?BLOCKS[(rng()*BLOCKS.length)|0]:null,x=B?B[0]+(rng()*15|0)-6:2+(rng()*(MW-4)|0),y=B?B[1]+(rng()*15|0)-6:2+(rng()*(MH-4)|0),pts=[0,1,2,3].map(c=>cornerXY(c,x,y));
     if(pts.some(([a,b])=>!open(a,b,1,1,1)||inZone(a,b,4)||segD(a,b,L.road)<1.6))continue;
     for(const [a,b] of pts){ter[b*MW+a]=4;occ[b*MW+a]=1}n++;
   }
@@ -182,7 +195,7 @@ function genMap(noPaint){
     for(let n=0;n<L.length;n++){const c=L[n];X+=c%MW+.5;Y+=(c/MW|0)+.5;for(const e of [1,-1,MW,-MW]){const k=c+e;if((ter[k]===2||ter[k]===5)&&!seen[k]&&Math.abs(k%MW-c%MW)<2){seen[k]=1;L.push(k)}}}
     X/=L.length;Y/=L.length;if(HILLS.some(h=>Math.hypot(X-h[0],Y-h[1])<h[2]+3)){for(const c of L){ter[c]=0;occ[c]=0}continue}
     const r=Math.max(...L.map(c=>Math.hypot(c%MW+.5-X,(c/MW|0)+.5-Y)));if(r<5.5)ponds.push([X,Y,r+1])}}
-  genHeights([...clear,...ponds,...BLOCKS.map(([x,y,w,h])=>[x+w/2,y+h/2,3]),...BRIDGES.flatMap(b=>[[b.ax/T,b.az/T,1.2],[b.bx/T,b.bz/T,1.2]])]);
+  genHeights([...clear,...ponds,...BLOCKS.map(([x,y,w,h])=>[x+w/2,y+h/2,3]),...HOUSES.map(([x,y])=>[x+1,y+1,2.2]),...BRIDGES.flatMap(b=>[[b.ax/T,b.az/T,1.2],[b.bx/T,b.bz/T,1.2]])]);
   /* how high the road lies on a bridge (looks only). Where the far end lies in the water and land only beside it, a landing stage fills the gap
      (b.quay, scenery.js) and the bridge proper stops before it, or at the bank before that: b.vis is the length of the bridge as drawn */
   for(const b of BRIDGES){const at=u=>hAt(b.ax+b.dx*u,b.az+b.dz*u);b.hA=Math.max(at(0),0);b.hB=Math.max(at(b.len),0);b.vis=b.len;b.quay=!curMap.chasm&&at(b.len+T)<-3;
