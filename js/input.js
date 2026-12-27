@@ -89,12 +89,12 @@ const placeNow=()=>placeSpot(place.pin||screenToWorld(mouse.x,mouse.y),place.t,p
 function placeFront(q){const l=q.hh+(TOUCH?T:T*.75);return {x:q.x+q.s*l,y:q.y+q.c*l}}
 let lastRot=0;
 function rotatePlace(){if(!place)return;place.rot=(Math.floor(place.rot+.01)+1)%4;lastRot=place.rot;sfx('click')}
-/* turn the front towards a point on the screen. Near a quarter turn it snaps to it */
+/* turn the front towards a point on the screen. It turns freely; less than two degrees off, it stands exactly straight */
 function turnPlace(sx,sy){
   const p=place.pin,w=screenToWorld(sx,sy);if(!p||!w)return;
   const c=toScreen(p.x,hAt(p.x,p.y),p.y);if(Math.hypot(sx-c.x,sy-c.y)<(place.turned?6:16))return;
   const r=Math.atan2(w.y-p.y,w.x-p.x)/(Math.PI/2)-1,n=Math.round(r);
-  place.turned=true;place.rot=rotFix(Math.abs(r-n)<.09?n:r);lastRot=place.rot;
+  place.turned=true;place.rot=rotFix(Math.abs(r-n)<.02?n:r);lastRot=place.rot;
 }
 const unpin=()=>{if(place){place.pin=null;place.turned=false}};
 function tryPlace(){

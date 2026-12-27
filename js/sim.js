@@ -6,9 +6,9 @@ function addUnit(type,side,x,y){
   if(d.air){u.air=true;u.alt=0;u.v=0;u.ammo=d.ammo||0;u.padI=-1;u.home=null;u.dest=null;u.as='fly'}
   u.tang=u.ang;units.push(u);return u;
 }
-/* rot counts quarter turns clockwise and may lie anywhere between them, in steps of 5 degrees. tx, ty, w and h of a building are the
+/* rot counts quarter turns clockwise and may lie anywhere between them, to the degree. tx, ty, w and h of a building are the
    tiles it covers at the nearest quarter turn; b.cells are the tiles it really blocks, b.edge those that only a corner reaches into */
-const ROT1=18,rotFix=r=>{const n=Number.isFinite(+r)?Math.round(r*ROT1)%(4*ROT1):0;return (n<0?n+4*ROT1:n)/ROT1};
+const ROT1=90,rotFix=r=>{const n=Number.isFinite(+r)?Math.round(r*ROT1)%(4*ROT1):0;return (n<0?n+4*ROT1:n)/ROT1};
 const skew=rot=>(rot||0)%1!==0;
 function dims(t,rot){const d=BDEF[t];return Math.round(rot)&1?{w:d.h,h:d.w}:{w:d.w,h:d.h}}
 const DOOR=[[0,1],[-1,0],[0,-1],[1,0]];

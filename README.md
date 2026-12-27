@@ -53,7 +53,7 @@ about 30 units long and a soldier stands 8 units tall.
 
 ## Placing and turning buildings
 Press to set the spot, drag to turn the front towards the cursor, release to build (`js/input.js`). `rot` counts quarter turns and may
-lie between them in steps of 5 degrees. At a quarter turn a building covers whole tiles; at any other angle `footprint` (`js/sim.js`)
+lie anywhere between them, to the degree. At a quarter turn a building covers whole tiles; at any other angle `footprint` (`js/sim.js`)
 decides which tiles it blocks (`cells`) and into which only a corner reaches (`edge`), and outlines are compared so that two buildings
 never overlap. Use `boxB` and `boxLoc` for anything that depends on the shape of a building.
 
