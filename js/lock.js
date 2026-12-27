@@ -20,6 +20,7 @@ const CUR=(()=>{
   return {
     arrow:[2,2,arrow(),'default'],
     place:[2,2,arrow(`<path d="M20 25h4v-4h3v4h4v3h-4v4h-3v-4h-4z" fill="#7dff95" ${ink}/>`),'copy'],
+    turn:[16,16,`<path d="M7.2 19.5A9.4 9.4 0 1 1 24.8 19.5l3.4 1.2-6.6 5.4-2-8.2 2.6.9a6.6 6.6 0 1 0-12.4 0l2.6-.9-2 8.2-6.6-5.4z" fill="#7dff95" ${ink}/>`,'grabbing'],
     select:[16,16,`<g class="cPulse">${four('M5 12V5h7v2.6H7.6V12z',`fill="#d8ffdf" ${ink}`)}</g>`,'pointer'],
     move:[16,16,`<g class="cPulse">${four('M16 1.5l5.2 6-2 1.8L16 5.8l-3.2 3.5-2-1.8z',`fill="#6dff86" ${ink}`)}</g><circle cx="16" cy="16" r="2.1" fill="#d8ffdf" ${ink}/>`,'default'],
     attack:[16,16,`<g class="cTurn">${four('M16 11.6l-3.3-8.4h6.6z',`fill="#ff4b34" ${ink}`)}</g><circle cx="16" cy="16" r="9.6" fill="none" stroke="#0a0c0b" stroke-width="3.4"/><circle cx="16" cy="16" r="9.6" fill="none" stroke="#ff4b34" stroke-width="1.7"/><circle cx="16" cy="16" r="1.7" fill="#ffd9d0" ${ink}/>`,'crosshair'],
@@ -34,7 +35,7 @@ const CUR=(()=>{
 const curSvg=(k,f)=>{const [a,b,c]=CUR_COL[f]||CUR_COL.v;return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><defs><linearGradient id="m" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>${CUR[k][2]}</svg>`};
 const curUrl={};
 function curKind(x,y){
-  if(place)return 'place';if(mode)return CUR[mode]?mode:'arrow';if(drag&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>5)return 'arrow';
+  if(place)return place.turned?'turn':'place';if(mode)return CUR[mode]?mode:'arrow';if(drag&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>5)return 'arrow';
   const us=sel.filter(u=>u.k==='u'&&!u.dead&&u.side===ME),px=pxUnit();
   /* only a building near the cursor is worth a closer look */
   const near=b=>{if(b.k==='u')return true;const p=toScreen(b.x,16,b.y);return !p.behind&&Math.hypot(p.x-x,p.y-y)<Math.max(b.w,b.h)*T*1.1*px};

@@ -70,10 +70,11 @@ for(const c of ['b','d','i','v','a']){
 showTab('b');
 for(const c of ['i','v','a'])$('#sub_'+c).addEventListener('click',e=>{const b=e.target.closest('.stb');if(!b)return;prodSel[c]=+b.dataset.id;sfx('click');updUI()});
 const unlocked={d:false,i:false,v:false,a:false};
+let turnTip=2;
 function onBuild(t){
   if(state!=='play')return;
   const s=sides[ME],c=CAT[t];
-  if(isStruct(c)&&s[RD(c)]===t){place={t,rot:lastRot};mode=null;mouse={x:W/2,y:H*.42,in:true};sfx('click');return}
+  if(isStruct(c)&&s[RD(c)]===t){place={t,rot:lastRot};mode=null;if(!TOUCH&&turnTip-->0)msg('Click to build. Hold and drag to turn it first.','');mouse={x:W/2,y:H*.42,in:true};sfx('click');return}
   if(t==='bomber'&&atCap(s,t)&&has(s,'airfield')){msg('Every landing pad is taken: each Airfield holds two bombers.','bad');sfx('err');return}
   if(atCap(s,t)&&BDEF[t]){msg('Limit reached: only one '+BDEF[t].name+' allowed.','bad');sfx('err');return}
   if(!canBuild(s,t)){msg('Requires '+((def(t).req||[]).concat(isUnitCat(c)?[PRODB[c]]:[]).map(r=>BDEF[r].name).join(', ')),'bad');sfx('err');return}

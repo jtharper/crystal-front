@@ -56,7 +56,7 @@ function pickScreen(sx,sy,pred){
   if(gs.length){ndc.set(sx/W*2-1,-(sy/H)*2+1);ray.setFromCamera(ndc,camera);const hit=ray.intersectObjects(gs,true).find(h=>h.object.name!=='dome'&&h.object.visible); /* clicks pass through shield domes */
     if(hit){let o=hit.object;while(o&&!o.userData.ent)o=o.parent;if(o)return o.userData.ent}}
   const w=screenToWorld(sx,sy);
-  if(w)for(const b of blds)if(pred(b)&&w.x>=b.tx*T&&w.x<(b.tx+b.w)*T&&w.y>=b.ty*T&&w.y<(b.ty+b.h)*T)return b;
+  if(w)for(const b of blds)if(pred(b)){const q=boxB(b),[x,z]=boxLoc(q,w.x,w.y);if(Math.abs(x)<=q.hw&&Math.abs(z)<=q.hh)return b}
   return null;
 }
 function selectAt(sx,sy,add,dbl){
@@ -79,27 +79,39 @@ function boxSelect(x0,y0,x1,y1,add){
   const army=got.filter(u=>u.type!=='harv');for(const u of (army.length?army:got))sel.push(u);
   if(sel.length)sfx('click');
 }
-function placeSpot(sx,sy,t,rot){
-  const w=screenToWorld(sx,sy);if(!w)return null;
-  const d=dims(t,rot||0);return {tx:Math.round(w.x/T-d.w/2),ty:Math.round(w.y/T-d.h/2)};
-}
+/* ---- placing a structure ----
+   place: {t type, rot turn, pin where the button went down, turned the pointer has been dragged since}. Press to set the spot, drag to
+   turn the front towards the pointer, release to build; a plain click builds it as it stands. With a finger the structure is dragged
+   about, the arrow at its front turns it, and the Build button builds it. */
+function placeSpot(w,t,rot){if(!w)return null;const d=dims(t,rot);return {tx:Math.round(w.x/T-d.w/2),ty:Math.round(w.y/T-d.h/2)}}
+const placeNow=()=>placeSpot(place.pin||screenToWorld(mouse.x,mouse.y),place.t,place.rot);
+/* where the arrow stands: in front of the door, a little further out for a finger */
+function placeFront(q){const l=q.hh+(TOUCH?T:T*.75);return {x:q.x+q.s*l,y:q.y+q.c*l}}
 let lastRot=0;
-function rotatePlace(){if(!place)return;place.rot=(place.rot+1)%4;lastRot=place.rot;sfx('click')}
-function tryPlace(sx,sy){
-  const s=sides[ME],t=place.t,sp=placeSpot(sx,sy,t,place.rot);
+function rotatePlace(){if(!place)return;place.rot=(Math.floor(place.rot+.01)+1)%4;lastRot=place.rot;sfx('click')}
+/* turn the front towards a point on the screen. Near a quarter turn it snaps to it */
+function turnPlace(sx,sy){
+  const p=place.pin,w=screenToWorld(sx,sy);if(!p||!w)return;
+  const c=toScreen(p.x,hAt(p.x,p.y),p.y);if(Math.hypot(sx-c.x,sy-c.y)<(place.turned?6:16))return;
+  const r=Math.atan2(w.y-p.y,w.x-p.x)/(Math.PI/2)-1,n=Math.round(r);
+  place.turned=true;place.rot=rotFix(Math.abs(r-n)<.09?n:r);lastRot=place.rot;
+}
+const unpin=()=>{if(place){place.pin=null;place.turned=false}};
+function tryPlace(){
+  const s=sides[ME],t=place.t,sp=placeNow(),rot=place.rot;unpin();
   if(s[RD(CAT[t])]!==t){place=null;return}
   if(!sp)return;
-  if(!validPlace(ME,t,sp.tx,sp.ty,0,place.rot)){msg(inBuildZone(ME,sp.tx,sp.ty,dims(t,place.rot).w,dims(t,place.rot).h)?'Cannot build here: the ground is blocked.':'Too far from your Command Yard. Build inside the marked zone.','bad');sfx('err');return}
-  issue({c:'place',t,x:sp.tx,y:sp.ty,r:place.rot});place=null;sfx('place');
+  if(!validPlace(ME,t,sp.tx,sp.ty,0,rot)){msg(inBuildZone(ME,sp.tx,sp.ty,dims(t,rot).w,dims(t,rot).h)?'Cannot build here: the ground is blocked.':'Too far from your Command Yard. Build inside the marked zone.','bad');sfx('err');return}
+  issue({c:'place',t,x:sp.tx,y:sp.ty,r:rot});place=null;sfx('place');
 }
 const posOf=e=>{const r=cvs.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
 cvs.addEventListener('contextmenu',e=>e.preventDefault());
 mm.addEventListener('contextmenu',e=>e.preventDefault());
 cvs.addEventListener('wheel',e=>{e.preventDefault();camDist=Math.max(ZMIN,Math.min(zMax(),camDist*Math.exp(e.deltaY*.001)))},{passive:false});
 let ptrMouse=false;const ptrs=new Map();let gest=null,gestLock=false,lpT=0,lastTap=null,boxMode=false;
-function startGest(){const [a,b]=[...ptrs.values()];gest={d0:Math.max(20,Math.hypot(b.x-a.x,b.y-a.y)),a0:Math.atan2(b.y-a.y,b.x-a.x),cd:camDist,y0:yaw,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};gestLock=true}
+function startGest(){const [a,b]=[...ptrs.values()];gest={d0:Math.max(20,Math.hypot(b.x-a.x,b.y-a.y)),a0:Math.atan2(b.y-a.y,b.x-a.x),cd:camDist,y0:yaw,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};gestLock=true;unpin()}
 function endPtr(e){if(e.pointerType==='mouse')return false;ptrs.delete(e.pointerId);if(gestLock){if(!ptrs.size){gestLock=false;gest=null}drag=null;clearTimeout(lpT);return true}return false}
-cvs.addEventListener('pointercancel',e=>{if(typeof PL!=='undefined'&&PL.on&&e.isTrusted)return;endPtr(e);drag=null;clearTimeout(lpT)});
+cvs.addEventListener('pointercancel',e=>{if(typeof PL!=='undefined'&&PL.on&&e.isTrusted)return;endPtr(e);drag=null;unpin();clearTimeout(lpT)});
 cvs.addEventListener('pointerdown',e=>{
   if(typeof PL!=='undefined'&&PL.on&&e.isTrusted)return;
   if(state!=='play')return;
@@ -114,14 +126,19 @@ cvs.addEventListener('pointerdown',e=>{
     if(sel.length===1&&isProd(sel[0])){setRally(sel[0],p.x,p.y);return}
     command(p.x,p.y,false);return;
   }
-  drag={sx:p.x,sy:p.y,x:p.x,y:p.y,shift:e.shiftKey,touch:e.pointerType!=='mouse',panned:false,lx:p.x,ly:p.y,box:e.pointerType!=='mouse'&&boxMode,gx:mouse.x,gy:mouse.y};
+  drag={sx:p.x,sy:p.y,x:p.x,y:p.y,shift:e.shiftKey,touch:e.pointerType!=='mouse',panned:false,lx:p.x,ly:p.y,box:e.pointerType!=='mouse'&&boxMode,gx:mouse.x,gy:mouse.y,pl:!!place};
+  if(place){place.turned=false;place.pin=null;
+    if(!drag.touch)place.pin=screenToWorld(p.x,p.y);
+    else{/* a finger on the arrow turns the structure, anywhere else it moves it */
+      const sp=placeNow();if(sp){const q=boxOf(place.t,sp.tx,sp.ty,place.rot),f=placeFront(q),a=toScreen(f.x,hAt(f.x,f.y),f.y),c=toScreen(q.x,hAt(q.x,q.y),q.y),da=Math.hypot(a.x-p.x,a.y-p.y);
+        if(da<44&&da<Math.hypot(c.x-p.x,c.y-p.y))place.pin={x:q.x,y:q.y}}}}
   if(drag.touch&&!place&&!mode&&!drag.box){clearTimeout(lpT);lpT=setTimeout(()=>{const d=drag;if(d&&!d.panned&&!place&&!mode&&sel.some(u=>u.k==='u'&&u.side===ME&&!u.dead)){command(d.x,d.y,true);d.lp=true;sfx('ack');try{navigator.vibrate&&navigator.vibrate(18)}catch(err){}}},520)}
 });
 cvs.addEventListener('pointermove',e=>{
   if(typeof PL!=='undefined'&&PL.on&&e.isTrusted)return;
   const p=posOf(e);ptrMouse=e.pointerType==='mouse';
   if(ptrMouse||!place)mouse={x:p.x,y:p.y,in:true};
-  else if(drag&&drag.touch&&ptrs.size<2){mouse={x:Math.max(0,Math.min(W,drag.gx+p.x-drag.sx)),y:Math.max(0,Math.min(H,drag.gy+p.y-drag.sy)),in:true}}
+  else if(drag&&drag.touch&&ptrs.size<2&&!place.pin){mouse={x:Math.max(0,Math.min(W,drag.gx+p.x-drag.sx)),y:Math.max(0,Math.min(H,drag.gy+p.y-drag.sy)),in:true}}
   if(e.pointerType!=='mouse'&&ptrs.has(e.pointerId)){ptrs.set(e.pointerId,p);
     if(gest&&ptrs.size>=2){const [a,b]=[...ptrs.values()],dd=Math.max(20,Math.hypot(b.x-a.x,b.y-a.y)),aa=Math.atan2(b.y-a.y,b.x-a.x),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
       camDist=Math.max(ZMIN,Math.min(zMax(),gest.cd*gest.d0/dd));yaw=gest.y0+(aa-gest.a0);
@@ -130,6 +147,8 @@ cvs.addEventListener('pointermove',e=>{
   if(rot){yaw+=(p.x-rot.x)*.006;rot.x=p.x;return}
   if(!drag)return;
   drag.x=p.x;drag.y=p.y;
+  if(drag.pl){if(place&&place.pin){if(!drag.touch&&e.buttons&2){place=null;return} /* the right button calls it off */
+    turnPlace(p.x,p.y)}return}
   if(drag.touch&&Math.hypot(p.x-drag.sx,p.y-drag.sy)>9)clearTimeout(lpT);
   if(drag.touch&&!place&&!drag.box&&Math.hypot(p.x-drag.sx,p.y-drag.sy)>8){
     drag.panned=true;const a=screenToWorld(drag.lx,drag.ly),b=screenToWorld(p.x,p.y);
@@ -144,7 +163,8 @@ cvs.addEventListener('pointerup',e=>{
   if(rot){rot=null;return}
   if(!drag||state!=='play'){drag=null;return}
   const d=drag;drag=null;if(e.button===2)return;
-  if(place){if(!d.touch)tryPlace(d.x,d.y);return}
+  if(d.pl&&!place)return; /* called off while the button was down */
+  if(place){if(d.touch)unpin();else if(place.pin)tryPlace();return}
   if(d.touch){
     clearTimeout(lpT);if(d.lp)return;
     if(d.box){if(Math.hypot(d.x-d.sx,d.y-d.sy)>10)boxSelect(d.sx,d.sy,d.x,d.y,false);else selectAt(d.x,d.y,false,false);boxMode=false;return}
@@ -215,7 +235,7 @@ addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const escEl=$('#escMenu');let escAction=null;
 function syncEscSound(){$('#escSound').textContent='Sound: '+(muted?'Off':'On')}
-function openEsc(){if(state!=='play')return;if(typeof plRelease==='function')plRelease();paused=!NET.on;drag=null;escBack();syncEscSound();escEl.hidden=false;$('#escResume').focus()}
+function openEsc(){if(state!=='play')return;if(typeof plRelease==='function')plRelease();paused=!NET.on;drag=null;unpin();escBack();syncEscSound();escEl.hidden=false;$('#escResume').focus()}
 function closeEsc(){escEl.hidden=true;paused=false;if(typeof plRequest==='function')plRequest()}
 function escBack(){$('#escMain').hidden=false;$('#escConfirm').hidden=true;escAction=null}
 function escAsk(q,act){$('#escQ').textContent=q;$('#escMain').hidden=true;$('#escConfirm').hidden=false;escAction=act;$('#escNo').focus()}
@@ -230,7 +250,7 @@ function sellBld(b,side){
   const val=Math.floor((BDEF[b.type].cost||0)*.5),sd=sides[b.side];
   sd.credits+=val;if(b.q&&b.q.length)sd.credits+=b.q.reduce((a,i)=>a+i.paid,0);
   b.sold=true;b.repairing=false;b.dead=true;
-  for(let y=b.ty;y<b.ty+b.h;y++)for(let x=b.tx;x<b.tx+b.w;x++)occ[y*MW+x]=0;
+  freeTiles(b);
   for(let i=0;i<7;i++)fxs.push({t:'dust',x:b.x+(vr()-.5)*b.w*T*.8,y:b.y+(vr()-.5)*b.h*T*.8,h:3,age:-vr()*.5,life:1.8,r:11});
   if(side===ME){msg(`Sold ${BDEF[b.type].name} for $${val}.`,'ok');sfx('place');say('Structure sold','sell',.5)}
 }
@@ -249,10 +269,10 @@ $('#sideTgl').addEventListener('click',()=>{const off=document.body.classList.to
   if(TOUCH&&can&&(de.requestFullscreen||de.webkitRequestFullscreen)){fs.hidden=false;
     fs.addEventListener('click',()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
       else{const r=(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(r&&r.then)r.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(err){}}).catch(()=>{fs.hidden=true})}}catch(err){fs.hidden=true}})}}
-if(TOUCH){$('#placeTxt').textContent='Drag to move';$('#repTxt').textContent='Tap damaged buildings to repair';$('#sellTxt').textContent='Tap a building to sell it for half price'}
+if(TOUCH){$('#placeTxt').textContent='Drag to move · pull the arrow to turn';$('#repTxt').textContent='Tap damaged buildings to repair';$('#sellTxt').textContent='Tap a building to sell it for half price'}
 else{$('#repTxt').textContent='Click damaged buildings to repair';$('#sellTxt').textContent='Click a building to sell it for half price';$('#riftTxt').textContent='Click where the squad should jump';
   const dl=document.querySelector('.howto .keys');if(dl)dl.innerHTML=[['Left-click','Select · drag a box to select many'],['Right-click','Move / attack · cancel placement'],['Double-click','Select all of that unit type'],
-    ['A + click','Attack-move'],['R','Rotate a building while placing'],['Arrows','Scroll (or move the mouse to the screen edge) · Q / E rotate · wheel zoom'],['Ctrl+A','Select whole army'],['Ctrl+1-9','Save a group · 1-9 recall it'],
+    ['A + click','Attack-move'],['Placing','Click to build · hold and drag to turn it first · R quarter turn'],['Arrows','Scroll (or move the mouse to the screen edge) · Q / E rotate · wheel zoom'],['Ctrl+A','Select whole army'],['Ctrl+1-9','Save a group · 1-9 recall it'],
     ['X / G','Sell / repair mode'],['H','Jump to your base'],['Space','Jump to the latest alert'],['Esc / P','Game menu / pause']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
 /* full screen on a desktop: a button in the main menu and one in the game menu. Browsers that can hand Esc over to the game keep it for the game menu */
 {const bs=[$('#fullBtn'),$('#escFull')],can=!TOUCH&&document.fullscreenEnabled,sync=()=>{for(const b of bs)b.textContent='Full screen: '+(document.fullscreenElement?'On':'Off')};
@@ -290,7 +310,7 @@ $('#escYes').addEventListener('click',()=>{const a=escAction;escBack();if(a)a()}
 $('#pauseBtn').addEventListener('click',togglePause);
 $('#rotBtn').addEventListener('click',rotatePlace);
 $('#trayX').addEventListener('click',()=>{trayOpen=false;sfx('click');updUI()});
-$('#placeOk').addEventListener('click',()=>{if(place)tryPlace(mouse.x,mouse.y)});
+$('#placeOk').addEventListener('click',()=>{if(place)tryPlace()});
 $('#alertBtn').addEventListener('click',()=>{const a=alerts[alerts.length-1]||alertPos;if(a){cam.x=a.x;cam.y=a.y;clampCam()}$('#alertBtn').hidden=true});
 
 $('#muteBtn').addEventListener('click',toggleMute);

@@ -169,7 +169,7 @@ function applyBiome(){
 }
 function clearDetail(b){
   /* the slab under a building reaches a little beyond its walls */
-  const w=b.w*T/2+13,h=b.h*T/2+13;for(const c of scat)for(let i=0;i<c.n;i++){const p=c.at(i);if(Math.abs(p[0]-b.x)<w&&Math.abs(p[1]-b.y)<h)c.set(i,zeroM)}
+  const q=boxB(b);for(const c of scat)for(let i=0;i<c.n;i++){const p=c.at(i),[x,z]=boxLoc(q,p[0],p[1]);if(Math.abs(x)<q.hw+13&&Math.abs(z)<q.hh+13)c.set(i,zeroM)}
 }
 /* crystal fields: only tiles whose remembered amount changed are rewritten */
 function refreshInst(){
@@ -299,13 +299,13 @@ function updDying(dt){
       else{g.position.y=d.y0-d.t*d.t*9;g.scale.y=Math.max(.05,1-d.t*.35);if(d.t>2.6)rm()}
     }else{
       /* the building itself sags, leans and loses pieces, then stays as a burnt shell before sinking away */
-      if(d.t<RUBBLE_T&&(d.chk=(d.chk||0)-dt)<=0){d.chk=.5;const o=d.e;if(blds.some(b=>!b.dead&&b!==o&&b.tx<o.tx+o.w&&b.tx+b.w>o.tx&&b.ty<o.ty+o.h&&b.ty+b.h>o.ty))d.t=RUBBLE_T}
+      if(d.t<RUBBLE_T&&(d.chk=(d.chk||0)-dt)<=0){d.chk=.5;const o=d.e;if(blds.some(b=>!b.dead&&b!==o&&boxHit(boxB(b),boxB(o),1)))d.t=RUBBLE_T}
       const k=Math.min(1,d.t/1.6),s=k*k*(3-2*k),sh=(1-k)*3.5;
       g.position.set(d.x0+(vr()-.5)*sh,d.y0-d.sink*s-(d.t>RUBBLE_T?(d.t-RUBBLE_T)*5:0),d.z0+(vr()-.5)*sh);
       g.rotation.x=d.rx*s;g.rotation.z=d.rz*s;g.scale.y=1-.36*s;
       for(const p of d.parts){p.o.rotation.x=p.r0x+p.rx*s;p.o.rotation.z=p.r0z+p.rz*s;p.o.position.y=p.y0-p.dy*s}
       if(d.t<RUBBLE_T){const o=d.e,a=Math.min(1,d.t*2,(RUBBLE_T-d.t)/5),n=o.w*o.h>4?5:o.w*o.h>1?3:1,H=(BTOP[d.type]||40)*.34;
-        for(let i=0;i<n;i++){const u=((o.id*.618+i*.382)%1-.5)*.72,v=(i+.5)/n-.5;fxBurn(d.x0+u*o.w*T,d.y0+H*(.35+((i*.71+o.id*.37)%1)*.7)-d.sink*s*.3,d.z0+v*o.h*T*.8,12+((i*.53+o.id*.29)%1)*9,o.id+i,a)}
+        for(let i=0;i<n;i++){const u=((o.id*.618+i*.382)%1-.5)*.72,v=(i+.5)/n-.5,p=refLocal(o,u*BDEF[d.type].w*T,v*BDEF[d.type].h*T*.8);fxBurn(p.x,d.y0+H*(.35+((i*.71+o.id*.37)%1)*.7)-d.sink*s*.3,p.y,12+((i*.53+o.id*.29)%1)*9,o.id+i,a)}
         if(n>1)fxFireLight(d.x0,d.y0+30,d.z0,o.w*T*1.9,.55*a,o.id)}
       if(d.t<RUBBLE_T-2&&vr()<dt*(d.t<3?10:4))fxs.push({t:'smoke',x:d.e.x+(vr()-.5)*d.e.w*T*.6,y:d.e.y+(vr()-.5)*d.e.h*T*.6,h:14,age:0,life:1.6,r:d.t<6?12:9});
       if(d.t>RUBBLE_T+4)rm();
@@ -380,7 +380,7 @@ function syncEntities(){
     alive.add(e.id);let r=ents.get(e.id);
     if(!r){r=modelBld(e);const fy=footY(e);r.g.position.set(e.x,fy,e.y);r.g.rotation.y=-(e.rot||0)*Math.PI/2;ents.set(e.id,r);entGroup.add(r.g)}
     const v=e.side===ME||visNow(e);r.g.visible=v;if(!v)continue;if(!r.pad){r.pad=1;groundPad(e)}
-    aoAdd(e.x,footY(e)+.5,e.y,e.w*T*1.22,e.h*T*1.22,0);
+    aoAdd(e.x,footY(e)+.5,e.y,BDEF[e.type].w*T*1.22,BDEF[e.type].h*T*1.22,-(e.rot||0)*Math.PI/2);
     const con=e.born!=null&&conSync(r,e);
     /* the turret sits in the building's rotated frame: take the placement rotation out so the barrel faces the target */
     if(r.turret)r.turret.rotation.y=-e.tang+(e.rot||0)*Math.PI/2;
@@ -554,7 +554,9 @@ function applyThumbs(){for(const t in btn){const im=btn[t].querySelector('img');
    with it, and whatever stands on the ground hides them. One draw call for all of them */
 const SEL_RGB={own:[.40,.98,.48],foe:[1,.36,.26],free:[1,.86,.42]};let selM=null,selA=null,selN=0;
 const SEL_VS=`attribute vec4 aP,aS;attribute vec3 aC;varying vec2 vQ,vS;varying vec3 vC;varying float vK;
-void main(){vQ=position.xz*(aS.xy+5.);vS=aS.xy;vK=aP.w;vC=aC;vec4 mv=viewMatrix*vec4(aP.x+vQ.x,aP.y+dot(vQ,aS.zw),aP.z+vQ.y,1.);gl_Position=projectionMatrix*mv;
+void main(){vQ=position.xz*(aS.xy+5.);vS=aS.xy;vK=aP.w;vC=aC;
+ bool b=vK>.5&&vK<1.5;vec2 o=b?vec2(vQ.x*aS.z+vQ.y*aS.w,vQ.y*aS.z-vQ.x*aS.w):vQ; /* buildings: zw is their turn, all others: the slope of the ground */
+ vec4 mv=viewMatrix*vec4(aP.x+o.x,aP.y+(b?0.:dot(vQ,aS.zw)),aP.z+o.y,1.);gl_Position=projectionMatrix*mv;
  /* a little closer to the camera than it is, so bumps in the ground do not cut it */
  vec4 z=projectionMatrix*vec4(mv.xy,mv.z+2.2,1.);gl_Position.z=z.z/z.w*gl_Position.w;}`;
 const SEL_FS=`varying vec2 vQ,vS;varying vec3 vC;varying float vK;
@@ -576,8 +578,8 @@ function selRoom(n){
     blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}));
   selM.frustumCulled=false;selM.renderOrder=2;fxGroup.add(selM);
 }
-function selMark(kind,x,y,z,hw,hh,col){
-  const i=selN++,q=Math.min(hw,14)*.8;let a=0,b=0;
+function selMark(kind,x,y,z,hw,hh,col,turn){
+  const i=selN++,q=Math.min(hw,14)*.8;let a=0,b=0;if(kind===1){a=Math.cos(turn);b=Math.sin(turn)}
   if(!kind||kind>=2){a=(gH(x+q,z)-gH(x-q,z))/(2*q);b=(gH(x,z+q)-gH(x,z-q))/(2*q);if(Math.abs(a)>.9)a=0;if(Math.abs(b)>.9)b=0}
   selA.aP.setXYZW(i,x,y,z,kind);selA.aS.setXYZW(i,hw,hh,a,b);selA.aC.setXYZ(i,col[0],col[1],col[2]);
 }
@@ -591,7 +593,7 @@ function syncSel(){
   for(const e of sel){
     if(e.dead||!seenBy0(e))continue;const r=ents.get(e.id);
     if(e.k==='u'){const R=selR(e),gy=gH(e.x,e.y);selMark(0,e.x,e.air?(r?r.g.position.y:gy)+2:Math.max(gy,r&&!r.sq?r.g.position.y-.8:gy)+.7,e.y,R,R,SEL_RGB.own)}
-    else selMark(1,e.x,(r?r.g.position.y:0)+1.2,e.y,e.w*T/2+3,e.h*T/2+3,e.side<0?SEL_RGB.free:ally(ME,e.side)?SEL_RGB.own:SEL_RGB.foe);
+    else selMark(1,e.x,(r?r.g.position.y:0)+1.2,e.y,BDEF[e.type].w*T/2+3,BDEF[e.type].h*T/2+3,e.side<0?SEL_RGB.free:ally(ME,e.side)?SEL_RGB.own:SEL_RGB.foe,-(e.rot||0)*Math.PI/2);
   }
   selM.material.blendDstAlpha=aoPass?THREE.OneMinusSrcAlphaFactor:THREE.OneFactor; /* like smoke in fx.js: no contact shadows on top of it */
   selM.visible=selN>0;selM.geometry.instanceCount=selN;if(selN)for(const k in selA)selA[k].needsUpdate=true;
@@ -622,7 +624,7 @@ function syncRange(){
   if(state==='play'){
     for(const e of sel){if(e.dead||e.k!=='b'||!seenBy0(e))continue;const R=rangeOf(e.type);if(!R)continue;
       drapeRange(getRange(n++),e.x,e.y,R,ally(ME,e.side)?(sides[e.side].low?0xffb020:0x8dff9f):0xff6a50)}
-    if(place&&mouse.in&&rangeOf(place.t)){const sp=placeSpot(mouse.x,mouse.y,place.t,place.rot);if(sp){const d=dims(place.t,place.rot);
+    if(place&&(mouse.in||place.pin)&&rangeOf(place.t)){const sp=placeNow();if(sp){const d=dims(place.t,place.rot);
       drapeRange(getRange(n++),(sp.tx+d.w/2)*T,(sp.ty+d.h/2)*T,rangeOf(place.t),0x9fd4ff)}}
   }
   for(;n<rangeRings.length;n++){rangeRings[n].g.visible=false;rangeRings[n].key=''}
@@ -639,6 +641,7 @@ function ghostModel(t){
   if(ghostCache[t])return ghostCache[t];
   const f0=skinOf(ME),g=fromTmpl('b:'+t+':'+f0,()=>buildBld(t,f0)),mats=[];
   g.traverse(o=>{if(o.name==='dome'){o.visible=false;return}if(o.isMesh){const m=o.material.clone();m.transparent=true;m.opacity=.78;o.material=m;o.castShadow=false;mats.push(m)}});
+  {const tu=g.getObjectByName('turret');if(tu)tu.rotation.y=-Math.PI/2} /* the gun looks out over the front, as it will when built */
   g.visible=false;world.add(g);return ghostCache[t]={g,mats};
 }
 /* dashed outline of the build zone around each of your yards, shown while placing a structure */
@@ -669,18 +672,22 @@ function syncGhost(){
   phEl.hidden=!place;repHintEl.hidden=mode!=='repair';$('#sellHint').hidden=mode!=='sell';$('#riftHint').hidden=mode!=='rift';
   if(exitMk)exitMk.visible=false;
   if(ghostShown&&(!place||ghostShown!==ghostCache[place.t])){ghostShown.g.visible=false;ghostShown=null}
-  if(!place||!mouse.in){ghost.visible=false;if(ghostShown)ghostShown.g.visible=false;return}
-  const sp=placeSpot(mouse.x,mouse.y,place.t,place.rot);if(!sp){ghost.visible=false;return}
-  const d=dims(place.t,place.rot),ok=validPlace(ME,place.t,sp.tx,sp.ty,0,place.rot);
-  const cx=(sp.tx+d.w/2)*T,cz=(sp.ty+d.h/2)*T,gy=footY({tx:sp.tx,ty:sp.ty,w:d.w,h:d.h,x:cx,y:cz});
+  if(!place||!(mouse.in||place.pin)){ghost.visible=false;if(ghostShown)ghostShown.g.visible=false;return}
+  const sp=placeNow();if(!sp){ghost.visible=false;return}
+  const d=dims(place.t,place.rot),ok=validPlace(ME,place.t,sp.tx,sp.ty,0,place.rot),B=BDEF[place.t],q=boxOf(place.t,sp.tx,sp.ty,place.rot);
+  const cx=q.x,cz=q.y,gy=footY({tx:sp.tx,ty:sp.ty,w:d.w,h:d.h,x:cx,y:cz});
+  /* the model swings round to where it is turned instead of jumping */
+  {const v=place.seen==null?place.rot:place.seen,f=((place.rot-v)%4+6)%4-2;place.seen=Math.abs(f)<.01?place.rot:v+f*Math.min(1,(fdt||.016)*22)}
+  const a=-place.seen*Math.PI/2;
   ghost.visible=true;ghost.material.color.setHex(ok?0x5fd68a:0xff5b44);
-  ghost.scale.set(d.w*T,2,d.h*T);ghost.position.set(cx,gy+1.5,cz);
+  ghost.scale.set(B.w*T,2,B.h*T);ghost.position.set(cx,gy+1.5,cz);ghost.rotation.y=a;
   const gm=ghostModel(place.t);ghostShown=gm;gm.g.visible=true;
-  gm.g.position.set(cx,gy,cz);gm.g.rotation.y=-place.rot*Math.PI/2;
+  gm.g.position.set(cx,gy,cz);gm.g.rotation.y=a;
   for(const m of gm.mats){m.emissive.setHex(ok?0x000000:0x8a1206);m.opacity=ok?.82:.6}
-  if(exitMk&&(place.t==='barracks'||place.t==='factory'||place.t==='refinery')){
-    const dp=doorPt({tx:sp.tx,ty:sp.ty,w:d.w,h:d.h,rot:place.rot}),dv=DOOR[place.rot],ex=dp[0]*T+dv[0]*8,ez=dp[1]*T+dv[1]*8,pl=1+.12*Math.sin(performance.now()/180);
-    exitMk.visible=true;exitMk.position.set(ex,hAt(ex,ez)+2,ez);exitMk.rotation.y=-Math.atan2(dv[1],dv[0]);exitMk.scale.set(pl*1.5,1,pl*1.5);
+  /* the arrow at the front: always for buildings with a door, for all while they are turned, and as a handle for a finger */
+  if(exitMk&&(TOUCH||place.turned||place.t==='barracks'||place.t==='factory'||place.t==='refinery')){
+    const h=placeFront(q),pl=(1+.12*Math.sin(performance.now()/180))*(place.turned?1.9:1.5);
+    exitMk.visible=true;exitMk.position.set(h.x,hAt(h.x,h.y)+2,h.y);exitMk.rotation.y=a-Math.PI/2;exitMk.scale.set(pl,1,pl);
   }
 }
 const WRENCH=new Path2D('M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z');
@@ -731,7 +738,7 @@ function drawOverlay(){
         ox.restore();
       }
     }}
-  if(drag&&(!drag.touch||drag.box)&&!place&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>5){
+  if(drag&&(!drag.touch||drag.box)&&!place&&!drag.pl&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>5){
     ox.strokeStyle='#8dff9f';ox.lineWidth=Math.max(1,Math.round(UIS));ox.fillStyle='rgba(141,255,159,.1)';
     ox.fillRect(drag.sx,drag.sy,drag.x-drag.sx,drag.y-drag.sy);ox.strokeRect(drag.sx+.5,drag.sy+.5,drag.x-drag.sx,drag.y-drag.sy);
   }
@@ -771,7 +778,8 @@ function drawMini(){
     return;
   }
   mx.imageSmoothingEnabled=DESK||!!mmPhoto;mx.drawImage(mmPhoto||mmTerrain,0,0,mm.width,mm.height);mx.imageSmoothingEnabled=true;mx.drawImage(radarCrystals(),0,0,mm.width,mm.height);
-  const bld=(b,sd)=>{mx.fillStyle='rgba(0,0,0,.65)';mx.fillRect(b.tx*S-q,b.ty*S-q,b.w*S+2*q,b.h*S+2*q);mx.fillStyle=TCOL(sd);mx.fillRect(b.tx*S,b.ty*S,b.w*S,b.h*S)};
+  const bld=(b,sd)=>{const sk=skew(b.rot),B=sk?BDEF[b.type]:b,x=sk?-B.w/2*S:b.tx*S,y=sk?-B.h/2*S:b.ty*S;if(sk){mx.save();mx.translate(b.x/T*S,b.y/T*S);mx.rotate(b.rot*Math.PI/2)}
+    mx.fillStyle='rgba(0,0,0,.65)';mx.fillRect(x-q,y-q,B.w*S+2*q,B.h*S+2*q);mx.fillStyle=TCOL(sd);mx.fillRect(x,y,B.w*S,B.h*S);if(sk)mx.restore()};
   for(const b of blds)if(b.side===ME)bld(b,ME);for(const m of memB.values())bld(m,m.side);
   /* a dark rim keeps units visible on the crystals, for a green player too */
   for(const u of units)if(seenBy0(u)){const x=u.x/T*S,y=u.y/T*S;mx.fillStyle='rgba(0,0,0,.6)';mx.fillRect(x-2*q,y-2*q,5*q,5*q);mx.fillStyle=TCOL(u.side);mx.fillRect(x-q,y-q,3*q,3*q)}

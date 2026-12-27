@@ -102,7 +102,7 @@ function layoutOf(M){
 }
 function genMap(noPaint){
   const M=curMap,L=curLayout=layoutOf(M),AREA=MW*MH/((M.base||64)**2);
-  ter=new Uint8Array(MW*MH);cry=new Float32Array(MW*MH);occ=new Uint8Array(MW*MH);
+  ter=new Uint8Array(MW*MH);cry=new Float32Array(MW*MH);occ=new Uint8Array(MW*MH);corners.clear();
   const nE=makeNoise(14);
   const set=(x,y,t)=>{if(x<1||y<1||x>=MW-1||y>=MH-1)return;const i=y*MW+x;ter[i]=t;occ[i]=t?1:0};
   const blob=(cx,cy,r,t)=>{for(let y=Math.floor(cy-r-2);y<=cy+r+2;y++)for(let x=Math.floor(cx-r-2);x<=cx+r+2;x++){

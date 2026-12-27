@@ -47,7 +47,7 @@ function applyCmd(side,c){
       const pb=(c.p!=null?mine(c.p):null)||prods(s,ct)[0];if(!pb)return;const q=prodQ(pb);
       for(let i=q.length-1;i>=0;i--)if(q[i].t===t){s.credits+=q[i].paid;q.splice(i,1);break}
       return}
-    case 'place':{const t=c.t,ct=CAT[t];if(!ct||!isStruct(ct)||s[RD(ct)]!==t)return;const rot=(c.r|0)&3;
+    case 'place':{const t=c.t,ct=CAT[t];if(!ct||!isStruct(ct)||s[RD(ct)]!==t)return;const rot=rotFix(c.r);
       if(!validPlace(side,t,c.x|0,c.y|0,0,rot)){if(side===ME){msg('Cannot build there any more.','bad');sfx('err')}return}
       placeBuilding(s,t,c.x|0,c.y|0,rot);s[RD(ct)]=null;return}
     case 'sell':sellBld(mine(c.b),side);return;

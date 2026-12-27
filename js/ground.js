@@ -232,7 +232,8 @@ function miniTerrain(D1){
 /* what changes on the ground during a match, two points per tile: r = crystal glow (fades as a field is mined), g = slabs under buildings, b = burnt earth, a = lamp light at night */
 function gPut(x0,y0,x1,y1,c,f){const t=GU.uGTb.value;if(!t)return;const d=t.image.data,W=MW*2,H=MH*2;let ch=false;for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)for(let x=Math.max(0,x0);x<Math.min(W,x1);x++){const i=(y*W+x)*4+c,v=Math.max(0,Math.min(255,f(x,y,d[i])|0));if(d[i]!==v){d[i]=v;ch=true}}if(ch)t.needsUpdate=true}
 const groundTib=(i,a)=>{const x=i%MW*2,y=(i/MW|0)*2;gPut(x,y,x+2,y+2,0,()=>a*255)};
-const groundPad=e=>{gPut(e.tx*2,e.ty*2,(e.tx+e.w)*2,(e.ty+e.h)*2,1,()=>255);groundGlow(e.x,e.y+e.h*6,Math.max(e.w,e.h)*16+34,.62)};
+const groundPad=e=>{if(skew(e.rot)){const q=boxB(e),R=Math.hypot(q.hw,q.hh);gPut(Math.floor((q.x-R)/T*2),Math.floor((q.y-R)/T*2),Math.ceil((q.x+R)/T*2),Math.ceil((q.y+R)/T*2),1,(i,j,o)=>{const [x,z]=boxLoc(q,(i+.5)*T/2,(j+.5)*T/2);return Math.max(o,255*Math.min(1,.5+Math.min(q.hw-Math.abs(x),q.hh-Math.abs(z))/(T/2)))})}
+  else gPut(e.tx*2,e.ty*2,(e.tx+e.w)*2,(e.ty+e.h)*2,1,()=>255);groundGlow(e.x,e.y+e.h*6,Math.max(e.w,e.h)*16+34,.62)};
 const groundBurn=(x,z,r,a)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,2,(i,j,o)=>Math.max(o,a*255*Math.min(1,1.6*(1-Math.hypot(i+.5-X,j+.5-Y)/q))))};
 /* light on the ground around a lamp or a building, seen at night; v = 0 takes it away */
 const groundGlow=(x,z,r,v)=>{const X=x/T*2,Y=z/T*2,q=r/T*2;gPut(Math.floor(X-q),Math.floor(Y-q),Math.ceil(X+q)+1,Math.ceil(Y+q)+1,3,(i,j,o)=>{const k=Math.max(0,1-Math.hypot(i+.5-X,j+.5-Y)/q);return v?Math.max(o,v*255*k*k*(3-2*k)):k>0?0:o})};

@@ -132,7 +132,7 @@ function fxShake(x,z,r){if(fxCalm||state!=='play')return;const k=1-Math.hypot(x-
 function fxEvent(f){
   let gy=gH(f.x,f.y),x=f.x,z=f.y,r=f.r;const p=f.hit,b=p&&p.tgt;
   /* a hit on a building shows on the wall or roof facing the shooter, not in the middle of the house */
-  if(b&&b.k==='b'){const dx=p.x0-b.x,dz=p.y0-b.y,k=Math.min(b.w*T*.36/Math.max(1,Math.abs(dx)),b.h*T*.36/Math.max(1,Math.abs(dz)),1),q=vr1()*.22*b.w*T,n=Math.hypot(dx,dz)||1;x=b.x+dx*k-dz/n*q;z=b.y+dz*k+dx/n*q;gy=footY(b)}
+  if(b&&b.k==='b'){const dx=p.x0-b.x,dz=p.y0-b.y,[lx,lz]=boxLoc(boxB(b),p.x0,p.y0),k=Math.min(BDEF[b.type].w*T*.36/Math.max(1,Math.abs(lx)),BDEF[b.type].h*T*.36/Math.max(1,Math.abs(lz)),1),q=vr1()*.22*b.w*T,n=Math.hypot(dx,dz)||1;x=b.x+dx*k-dz/n*q;z=b.y+dz*k+dx/n*q;gy=footY(b)}
   const y=gy+(b&&b.k==='b'?p.h1*(.7+vr()*.9):f.h||0);
   switch(f.t){
     case 'boom':{const s=f.src;if(s&&s.k==='u'&&!s.air&&r<=14&&UDEF[s.type].armor==='inf'){fxSmoke(x,gy+2,z,3.4,.8,0,.45,{c:dirtC(),vy:3});return}
@@ -236,7 +236,7 @@ function fxHurt(e,r,y){const k=e.hp/e.mhp;if(k>.5||!fxOn()||e.cloaked)return;con
 /* damaged buildings: smoke from the roof, below a third open flames */
 const _rc=new THREE.Raycaster(),_ro=new THREE.Vector3(),_rd=new THREE.Vector3(0,-1,0);
 function fxHurtB(e,r){if(!fxOn())return;const k=e.hp/e.mhp,n=e.w*e.h>4?4:e.w*e.h>1?2:1,F=r.fire||(r.fire=[]);
-  if(F.length<n){const i=F.length,a=(e.id*.618+i*.41)%1-.5,b=(i+.5)/n-.5;_ro.set(e.x+a*e.w*T*.6,400,e.y+b*e.h*T*.6);_rc.set(_ro,_rd);r.g.updateMatrixWorld(true);const h=_rc.intersectObject(r.g,true).find(q=>q.object.visible&&q.object.parent&&q.object.name!=='dome'&&q.object.parent.name!=='dome');
+  if(F.length<n){const i=F.length,a=(e.id*.618+i*.41)%1-.5,b=(i+.5)/n-.5;{const p=refLocal(e,a*BDEF[e.type].w*T*.6,b*BDEF[e.type].h*T*.6);_ro.set(p.x,400,p.y)}_rc.set(_ro,_rd);r.g.updateMatrixWorld(true);const h=_rc.intersectObject(r.g,true).find(q=>q.object.visible&&q.object.parent&&q.object.name!=='dome'&&q.object.parent.name!=='dome');
     F.push({x:_ro.x,y:h?h.point.y:footY(e)+(BTOP[e.type]||30)*.5,z:_ro.z,s:9+((i*.53+e.id*.29)%1)*6})}
   for(let i=0;i<F.length;i++){const f=F[i],on=k<.16+.17*(1-i/n);if(vr()<fdt*(on?4.5:1.6))fxSmoke(f.x,f.y+f.s*(on?.8:.1),f.z,on?6:4,2+vr()*.8,on?.17:.40,on?.72:.42,{vy:16+vr()*6});if(on)fxBurn(f.x,f.y-1,f.z,f.s,e.id+i,1)}
   if(k<.33&&n>1)fxFireLight(e.x,F[0].y+12,e.y,e.w*T*1.5,.4,e.id)}
