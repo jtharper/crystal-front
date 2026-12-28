@@ -87,7 +87,7 @@ function hurt(e,dmg,from){
   if(e.side===ME&&from&&from.side!==ME){
     const near=alerts.find(a=>Math.hypot(a.x-e.x,a.y-e.y)<T*10&&time-a.t<12);
     if(near){near.t=time}else{alerts.push({x:e.x,y:e.y,t:time,t0:time});if(alerts.length>6)alerts.shift();alertPos={x:e.x,y:e.y,t:time};
-      if(time-lastAlert>3){lastAlert=time;showAlert();sfx('alert');say(e.k==='b'?'Our base is under attack':'Unit under attack','attack',14)}fxs.push({t:'ping',x:e.x,y:e.y,age:0,life:1.2,r:60,col:'#ff5b44'})}
+      if(time-lastAlert>3&&!(OP&&OP.calm())){lastAlert=time;showAlert();sfx('alert');say(e.k==='b'?'Our base is under attack':'Unit under attack','attack',14)}fxs.push({t:'ping',x:e.x,y:e.y,age:0,life:1.2,r:60,col:'#ff5b44'})}
   }
   if(e.hp<=0){kill(e);return}
   if(e.k==='u'&&from&&!from.dead&&!e.atk&&!e.path&&!e.dest&&UDEF[e.type].dmg&&UDEF[e.type].wt!=='bomb'&&canHit(e,from))e.atk=from;

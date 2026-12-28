@@ -107,7 +107,9 @@ function updUI(){
   for(const c of ['b','d','i','v','a']){
     const tb=tabBtn[c],open=!UNLOCK[c]||has(s,UNLOCK[c]);
     if(UNLOCK[c]){
-      if(open&&!unlocked[c]&&state==='play'){unlocked[c]=true;tb.classList.add('fresh');msg(TITLES[c]+' unlocked','ok')}
+      if(open&&!unlocked[c]&&state==='play'){unlocked[c]=true;
+        /* what is there from the start of a match is no news, and in a mission the tab itself lights up */
+        if(time>2){tb.classList.add('fresh');if(!OP)msg(TITLES[c]+' unlocked','ok')}}
       if(!open)unlocked[c]=false;
     }
     tb.disabled=!open;

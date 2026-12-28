@@ -58,7 +58,11 @@ class Mission{
   step(dt){for(const j of [...this.jobs]){if(this.over)return;if(j.wait>0){j.wait-=dt;continue}if(j.test&&!j.test())continue;j.test=null;const r=j.gen.next();if(r.done){j.end=true;continue}if(typeof r.value==='function')j.test=r.value;else j.wait=+r.value||0}
     this.jobs=this.jobs.filter(j=>!j.end)}
   /* --- objectives. o: {bonus, at:[x,y] tiles or a function giving a unit or building, hide} --- */
-  obj(id,text,o){const x=Object.assign({id,text,st:'open',bonus:false},o);this.objs.push(x);sfx('ready');msg((x.bonus?'Bonus objective: ':'New objective: ')+text,'ok');if(!x.bonus&&this.quiet())say('New objective','obj',2);this.dirty=true;return x}
+  obj(id,text,o){const x=Object.assign({id,text,st:'open',bonus:false,t:time},o);this.objs.push(x);
+    /* the list shows it; the ones a mission starts with come without a sound */
+    if(time<3){this.dirty=true;return x}sfx('ready');if(!x.bonus&&this.quiet())say('New objective','obj',2);this.dirty=true;return x}
+  /* no attack warnings while a mission opens, nor before the player has reached home */
+  calm(){const h=this.find('home');return time<10||!!h&&h.st==='open'}
   find(id){return this.objs.find(o=>o.id===id)}
   text(id,t){const o=this.find(id);if(o&&o.text!==t){o.text=t;this.dirty=true}}
   done(id){const o=this.find(id);if(!o||o.st!=='open')return;o.st='done';this.dirty=true;sfx('ready');msg((o.bonus?'Bonus complete: ':'Objective complete: ')+o.text,'ok');if(this.quiet())say(o.bonus?'Bonus objective complete':'Objective complete','obj',1)}
@@ -134,7 +138,7 @@ function campHud(){
   const on=!!OP&&state==='play';$('#goals').hidden=!on;if(!on){$('#mClock').hidden=true;return}
   const c=OP.clock;$('#mClock').hidden=!c;if(c){$('#mClock b').textContent=clockTxt(c.t);$('#mClock span').textContent=c.label;$('#mClock').classList.toggle('low',c.t<30)}
   if(!OP.dirty)return;OP.dirty=false;
-  const row=o=>`<li class="${o.st}${o.bonus?' bonus':''}"><i></i><span>${o.text}</span></li>`,A=OP.objs.filter(o=>!o.bonus),B=OP.objs.filter(o=>o.bonus);
+  const row=o=>`<li class="${o.st}${o.bonus?' bonus':''}${o.t>3&&time-o.t<1?' new':''}"><i></i><span>${o.text}</span></li>`,A=OP.objs.filter(o=>!o.bonus),B=OP.objs.filter(o=>o.bonus);
   /* what is done stays for the record, but only the last two of them, so that the list does not cover the battlefield */
   const old=A.filter(o=>o.st!=='open').slice(-2),now=A.filter(o=>o.st==='open');
   $('#goalList').innerHTML=[...old,...now].map(row).join('')+(B.length?'<li class="hd">Bonus</li>'+B.map(row).join(''):'')}
