@@ -8,7 +8,9 @@ const CAMP={cur:null,diff:'normal',keep:null,sel:null,save:{done:{},intel:[]}};
 try{const s=JSON.parse(localStorage.getItem('cf-campaign')||'null');if(s&&s.done&&Array.isArray(s.intel))CAMP.save=s;const d=localStorage.getItem('cf-campaign-diff');if(DIFF[d])CAMP.diff=d}catch(e){}
 const campStore=()=>{try{localStorage.setItem('cf-campaign',JSON.stringify(CAMP.save));localStorage.setItem('cf-campaign-diff',CAMP.diff)}catch(e){}};
 const campMission=k=>MISSIONS.find(m=>m.key===k),campMap=d=>MAPS.findIndex(M=>M.key===d.map);
-const campOpen=d=>(d.needs||[]).every(k=>CAMP.save.done[k]);
+/* for testing: every mission is open on a branch's preview (<branch>.crystal-front.pages.dev) and with ?unlock in the address, never on the website itself */
+const CAMP_ALL=/\.crystal-front\.pages\.dev$/.test(location.hostname)||/[?&]unlock\b/.test(location.search);
+const campOpen=d=>CAMP_ALL||(d.needs||[]).every(k=>CAMP.save.done[k]);
 const commander=()=>LOBBY.name||'Commander';
 /* {name} in a text is the name the player gave in the lobby */
 const campTxt=s=>{const n=commander();return s.replace(/Commander \{name\}/g,/^commander$/i.test(n)?'Commander':'Commander '+n).replace(/\{name\}/g,n)};
@@ -56,7 +58,11 @@ class Mission{
   step(dt){for(const j of [...this.jobs]){if(this.over)return;if(j.wait>0){j.wait-=dt;continue}if(j.test&&!j.test())continue;j.test=null;const r=j.gen.next();if(r.done){j.end=true;continue}if(typeof r.value==='function')j.test=r.value;else j.wait=+r.value||0}
     this.jobs=this.jobs.filter(j=>!j.end)}
   /* --- objectives. o: {bonus, at:[x,y] tiles or a function giving a unit or building, hide} --- */
-  obj(id,text,o){const x=Object.assign({id,text,st:'open',bonus:false},o);this.objs.push(x);sfx('ready');msg((x.bonus?'Bonus objective: ':'New objective: ')+text,'ok');if(!x.bonus&&this.quiet())say('New objective','obj',2);this.dirty=true;return x}
+  obj(id,text,o){const x=Object.assign({id,text,st:'open',bonus:false,t:time},o);this.objs.push(x);
+    /* the list shows it; the ones a mission starts with come without a sound */
+    if(time<3){this.dirty=true;return x}sfx('ready');if(!x.bonus&&this.quiet())say('New objective','obj',2);this.dirty=true;return x}
+  /* no attack warnings while a mission opens, nor before the player has reached home */
+  calm(){const h=this.find('home');return time<10||!!h&&h.st==='open'}
   find(id){return this.objs.find(o=>o.id===id)}
   text(id,t){const o=this.find(id);if(o&&o.text!==t){o.text=t;this.dirty=true}}
   done(id){const o=this.find(id);if(!o||o.st!=='open')return;o.st='done';this.dirty=true;sfx('ready');msg((o.bonus?'Bonus complete: ':'Objective complete: ')+o.text,'ok');if(this.quiet())say(o.bonus?'Bonus objective complete':'Objective complete','obj',1)}
@@ -118,7 +124,7 @@ class Mission{
 }
 /* called by newWorld (game.js) once the empty battlefield stands, and by startGame when it can be seen */
 function campSetup(){OP.d.setup(OP);for(const b of blds)if(b.side===ME)b.seen=true}
-function campStart(){const s=OP.d.start;if(s){const c=OP.p(...s);cam.x=c.x;cam.y=c.y;clampCam()}OP.go(OP.d.script(OP));OP.dirty=true;commsShow(null);document.body.classList.add('mission');if(!DESK&&!OP.allow.size)trayOpen=false}
+function campStart(){const s=OP.d.start;if(s){const c=OP.p(...s);cam.x=c.x;cam.y=c.y;clampCam()}OP.go(OP.d.script(OP));OP.dirty=true;commsShow(null);document.body.classList.add('mission');if(!DESK)trayOpen=false}
 /* the camera glides to a place the script points at; any order of the player's own takes it back */
 function campCam(dt){const g=OP&&OP.look_;if(!g)return;if(drag||keys['arrowleft']||keys['arrowright']||keys['arrowup']||keys['arrowdown']){OP.look_=null;return}
   const k=1-Math.exp(-dt*3.2);cam.x+=(g.x-cam.x)*k;cam.y+=(g.y-cam.y)*k;if(Math.hypot(g.x-cam.x,g.y-cam.y)<6)OP.look_=null}
@@ -132,7 +138,7 @@ function campHud(){
   const on=!!OP&&state==='play';$('#goals').hidden=!on;if(!on){$('#mClock').hidden=true;return}
   const c=OP.clock;$('#mClock').hidden=!c;if(c){$('#mClock b').textContent=clockTxt(c.t);$('#mClock span').textContent=c.label;$('#mClock').classList.toggle('low',c.t<30)}
   if(!OP.dirty)return;OP.dirty=false;
-  const row=o=>`<li class="${o.st}${o.bonus?' bonus':''}"><i></i><span>${o.text}</span></li>`,A=OP.objs.filter(o=>!o.bonus),B=OP.objs.filter(o=>o.bonus);
+  const row=o=>`<li class="${o.st}${o.bonus?' bonus':''}${o.t>3&&time-o.t<1?' new':''}"><i></i><span>${o.text}</span></li>`,A=OP.objs.filter(o=>!o.bonus),B=OP.objs.filter(o=>o.bonus);
   /* what is done stays for the record, but only the last two of them, so that the list does not cover the battlefield */
   const old=A.filter(o=>o.st!=='open').slice(-2),now=A.filter(o=>o.st==='open');
   $('#goalList').innerHTML=[...old,...now].map(row).join('')+(B.length?'<li class="hd">Bonus</li>'+B.map(row).join(''):'')}

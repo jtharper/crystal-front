@@ -942,6 +942,7 @@ body.desk.metal .lbMode:not(.on),body.desk.metal .lbTabs button:not(.on){backgro
 .goalList li.bonus{color:#cfe6fb}.goalList li.bonus i{border-color:#7cc8ff}
 .goalList li.done{color:#93a398}.goalList li.done i{border-color:#5fd68a;background:#5fd68a}
 .goalList li.fail{color:#a3837c;text-decoration:line-through}.goalList li.fail i{border-color:#ff5b44;background:#ff5b44}
+.goalList li.new{animation:goalNew 2.4s ease-out}@keyframes goalNew{0%,40%{color:#ffd77a}}
 .goalList li.hd{margin-top:4px;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#7cc8ff}
 .goals{position:absolute;right:calc(var(--sr) + 212px);top:var(--st);width:min(264px,34vw);padding:8px 12px 10px;border-radius:10px;z-index:1}
 .goals[hidden],.mClock[hidden]{display:none}

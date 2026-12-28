@@ -63,6 +63,8 @@ there at the start and `script(m)`, a generator: `yield 3` waits three seconds, 
 After new or changed lines, run `python3 tools/voices.py <model folder>` to record them (see the top of that file). The voices are made by
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). A line without a recording is read by the browser's own voice.
 
+Every mission is open from the start on a branch's preview and with `?unlock` in the address; the website keeps the normal order.
+
 ## Placing and turning buildings
 Press to set the spot, drag to turn the front towards the cursor, release to build (`js/input.js`). `rot` counts quarter turns and may
 lie anywhere between them, to the degree. At a quarter turn a building covers whole tiles; at any other angle `footprint` (`js/sim.js`)
