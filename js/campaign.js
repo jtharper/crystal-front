@@ -8,7 +8,9 @@ const CAMP={cur:null,diff:'normal',keep:null,sel:null,save:{done:{},intel:[]}};
 try{const s=JSON.parse(localStorage.getItem('cf-campaign')||'null');if(s&&s.done&&Array.isArray(s.intel))CAMP.save=s;const d=localStorage.getItem('cf-campaign-diff');if(DIFF[d])CAMP.diff=d}catch(e){}
 const campStore=()=>{try{localStorage.setItem('cf-campaign',JSON.stringify(CAMP.save));localStorage.setItem('cf-campaign-diff',CAMP.diff)}catch(e){}};
 const campMission=k=>MISSIONS.find(m=>m.key===k),campMap=d=>MAPS.findIndex(M=>M.key===d.map);
-const campOpen=d=>(d.needs||[]).every(k=>CAMP.save.done[k]);
+/* for testing: every mission is open on a branch's preview (<branch>.crystal-front.pages.dev) and with ?unlock in the address, never on the website itself */
+const CAMP_ALL=/\.crystal-front\.pages\.dev$/.test(location.hostname)||/[?&]unlock\b/.test(location.search);
+const campOpen=d=>CAMP_ALL||(d.needs||[]).every(k=>CAMP.save.done[k]);
 const commander=()=>LOBBY.name||'Commander';
 /* {name} in a text is the name the player gave in the lobby */
 const campTxt=s=>{const n=commander();return s.replace(/Commander \{name\}/g,/^commander$/i.test(n)?'Commander':'Commander '+n).replace(/\{name\}/g,n)};
